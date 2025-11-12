@@ -1,0 +1,15 @@
+# Ignore subdirectories that are already git repositories
+My Storyboard/
+Reel Minder/
+Strebla Innovation Website/
+
+# Ignore log files
+*.log
+startup.log
+
+# Ignore any other common files
+.DS_Store
+*.swp
+*.swo
+*~
+
