@@ -490,6 +490,144 @@ stop_my_storyboard() {
     fi
 }
 
+# Start The Ministry of Correct Spelling
+# This project uses Vite to run:
+#   - Vite dev server (port 8005)
+start_ministry_of_correct_spelling() {
+    local project_name="The Ministry of Correct Spelling"
+    local project_path="$SCRIPT_DIR/The Ministry of Correct Spelling"
+    local port=8005
+    
+    log_message "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    log_message "${BLUE}Starting: $project_name${NC}"
+    log_message "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    
+    # Check if project directory exists
+    if [ ! -d "$project_path" ]; then
+        log_message "${RED}✗ Error: Project directory not found: $project_path${NC}"
+        return 1
+    fi
+    
+    # Check if Node.js is installed
+    if ! command_exists node; then
+        log_message "${RED}✗ Error: Node.js is not installed or not in PATH${NC}"
+        return 1
+    fi
+    
+    # Check if npm is installed
+    if ! command_exists npm; then
+        log_message "${RED}✗ Error: npm is not installed or not in PATH${NC}"
+        return 1
+    fi
+    
+    # Check if port is already in use and kill existing process
+    if check_port $port; then
+        local pid=$(lsof -ti :$port)
+        if [ -n "$pid" ]; then
+            log_message "${YELLOW}⚠ Warning: Port $port is already in use by process $pid${NC}"
+            log_message "${GREEN}→ Stopping existing process on port $port...${NC}"
+            kill $pid 2>/dev/null
+            
+            # Wait a moment and check if it's stopped
+            sleep 2
+            if ps -p $pid > /dev/null 2>&1; then
+                log_message "${YELLOW}→ Process still running, forcing termination...${NC}"
+                kill -9 $pid 2>/dev/null
+                sleep 1
+            fi
+            
+            # Verify port is now free
+            if check_port $port; then
+                log_message "${RED}✗ Error: Failed to free port $port${NC}"
+                return 1
+            else
+                log_message "${GREEN}✓ Port $port is now free${NC}"
+            fi
+        fi
+    fi
+    
+    # Navigate to project directory
+    cd "$project_path" || {
+        log_message "${RED}✗ Error: Cannot change to project directory${NC}"
+        return 1
+    }
+    
+    # Check if node_modules exists, if not install dependencies
+    if [ ! -d "node_modules" ]; then
+        log_message "${YELLOW}→ Installing dependencies...${NC}"
+        npm install
+        if [ $? -ne 0 ]; then
+            log_message "${RED}✗ Error: Failed to install dependencies${NC}"
+            cd "$SCRIPT_DIR"
+            return 1
+        fi
+    fi
+    
+    log_message "${GREEN}→ Starting Vite dev server...${NC}"
+    
+    if [ "$FOREGROUND_MODE" = true ]; then
+        # Run in foreground - this will block until stopped
+        log_message "${GREEN}Running in foreground mode (Ctrl+C to stop)${NC}"
+        npm run dev
+    else
+        # Run in background
+        nohup npm run dev > "$project_path/ministry-of-correct-spelling.log" 2>&1 &
+        local pid=$!
+        
+        # Wait a moment to check if it started successfully
+        sleep 3
+        
+        if ps -p $pid > /dev/null 2>&1; then
+            log_message "${GREEN}✓ $project_name started successfully (PID: $pid)${NC}"
+            log_message "${GREEN}  Server: http://localhost:$port${NC}"
+            log_message "${GREEN}  Log file: $project_path/ministry-of-correct-spelling.log${NC}"
+        else
+            log_message "${RED}✗ Failed to start $project_name${NC}"
+            log_message "${YELLOW}  Check log file: $project_path/ministry-of-correct-spelling.log${NC}"
+            cd "$SCRIPT_DIR"
+            return 1
+        fi
+    fi
+    
+    # Return to script directory
+    cd "$SCRIPT_DIR"
+    
+    return 0
+}
+
+# Stop The Ministry of Correct Spelling
+stop_ministry_of_correct_spelling() {
+    local project_name="The Ministry of Correct Spelling"
+    local project_path="$SCRIPT_DIR/The Ministry of Correct Spelling"
+    local port=8005
+    
+    log_message "${BLUE}Stopping: $project_name${NC}"
+    
+    if [ ! -d "$project_path" ]; then
+        log_message "${YELLOW}⚠ Project directory not found, skipping...${NC}"
+        return 0
+    fi
+    
+    # Find and kill process using port 8005
+    local pid=$(lsof -ti :$port)
+    
+    if [ -n "$pid" ]; then
+        log_message "${GREEN}→ Stopping process $pid on port $port...${NC}"
+        kill $pid
+        
+        # Wait a moment and check if it's stopped
+        sleep 1
+        if ps -p $pid > /dev/null 2>&1; then
+            log_message "${YELLOW}→ Process still running, forcing termination...${NC}"
+            kill -9 $pid
+        fi
+        
+        log_message "${GREEN}✓ $project_name stopped${NC}"
+    else
+        log_message "${YELLOW}⚠ No process found running on port $port${NC}"
+    fi
+}
+
 ################################################################################
 # ADD MORE PROJECT STARTUP FUNCTIONS HERE
 # 
@@ -538,6 +676,7 @@ start_all() {
     start_strebla_innovations || failed_projects+=("Strebla Innovations Website")
     start_reel_minder || failed_projects+=("Reel Minder")
     start_my_storyboard || failed_projects+=("My Storyboard")
+    start_ministry_of_correct_spelling || failed_projects+=("The Ministry of Correct Spelling")
     
     # Add more projects here as you create their startup functions:
     # start_my_other_project || failed_projects+=("My Other Project")
@@ -573,6 +712,7 @@ stop_all() {
     stop_strebla_innovations
     stop_reel_minder
     stop_my_storyboard
+    stop_ministry_of_correct_spelling
     
     # Add more projects here:
     # stop_my_other_project
@@ -594,6 +734,7 @@ show_status() {
     log_message "Port 8002 (Strebla Backend):  $(check_port 8002 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     log_message "Port 8003 (Reel Minder):      $(check_port 8003 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     log_message "Port 8004 (My Storyboard):    $(check_port 8004 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
+    log_message "Port 8005 (Ministry of Correct Spelling): $(check_port 8005 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     log_message "Port 5432 (PostgreSQL):      $(check_port 5432 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     
     log_message ""
