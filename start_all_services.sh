@@ -628,6 +628,149 @@ stop_ministry_of_correct_spelling() {
     fi
 }
 
+# Start Mailstorm
+# This project uses Node.js/Vite to run:
+#   - Express backend server (port 8006)
+#   - Vite dev server (port 8007)
+start_mailstorm() {
+    local project_name="Mailstorm"
+    local project_path="$SCRIPT_DIR/Mailstorm"
+    local backend_port=8006
+    local frontend_port=8007
+    
+    log_message "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    log_message "${BLUE}Starting: $project_name${NC}"
+    log_message "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    
+    # Check if project directory exists
+    if [ ! -d "$project_path" ]; then
+        log_message "${RED}✗ Error: Project directory not found: $project_path${NC}"
+        return 1
+    fi
+    
+    # Check if Node.js is installed
+    if ! command_exists node; then
+        log_message "${RED}✗ Error: Node.js is not installed or not in PATH${NC}"
+        return 1
+    fi
+    
+    # Check if npm is installed
+    if ! command_exists npm; then
+        log_message "${RED}✗ Error: npm is not installed or not in PATH${NC}"
+        return 1
+    fi
+    
+    # Check if ports are already in use
+    if check_port $backend_port; then
+        local pid=$(lsof -ti :$backend_port)
+        if [ -n "$pid" ]; then
+            log_message "${YELLOW}⚠ Warning: Port $backend_port (backend) is already in use by process $pid${NC}"
+            log_message "${YELLOW}  Skipping startup - backend may already be running${NC}"
+        fi
+    fi
+    
+    if check_port $frontend_port; then
+        local pid=$(lsof -ti :$frontend_port)
+        if [ -n "$pid" ]; then
+            log_message "${YELLOW}⚠ Warning: Port $frontend_port (frontend) is already in use by process $pid${NC}"
+            log_message "${YELLOW}  Skipping startup - frontend may already be running${NC}"
+            return 0
+        fi
+    fi
+    
+    # Navigate to project directory
+    cd "$project_path" || {
+        log_message "${RED}✗ Error: Cannot change to project directory${NC}"
+        return 1
+    }
+    
+    # Check if node_modules exists, if not install dependencies
+    if [ ! -d "node_modules" ]; then
+        log_message "${YELLOW}→ Installing dependencies...${NC}"
+        npm install
+        if [ $? -ne 0 ]; then
+            log_message "${RED}✗ Error: Failed to install dependencies${NC}"
+            cd "$SCRIPT_DIR"
+            return 1
+        fi
+    fi
+    
+    log_message "${GREEN}→ Starting backend and frontend servers...${NC}"
+    
+    if [ "$FOREGROUND_MODE" = true ]; then
+        # Run in foreground - this will block until stopped
+        log_message "${GREEN}Running in foreground mode (Ctrl+C to stop)${NC}"
+        npm run dev:all
+    else
+        # Run in background
+        nohup npm run dev:all > "$project_path/mailstorm.log" 2>&1 &
+        local pid=$!
+        
+        # Wait a moment to check if it started successfully
+        sleep 3
+        
+        if ps -p $pid > /dev/null 2>&1; then
+            log_message "${GREEN}✓ $project_name started successfully (PID: $pid)${NC}"
+            log_message "${GREEN}  Frontend: http://localhost:$frontend_port${NC}"
+            log_message "${GREEN}  Backend API: http://localhost:$backend_port${NC}"
+            log_message "${GREEN}  Log file: $project_path/mailstorm.log${NC}"
+        else
+            log_message "${RED}✗ Failed to start $project_name${NC}"
+            log_message "${YELLOW}  Check log file: $project_path/mailstorm.log${NC}"
+            cd "$SCRIPT_DIR"
+            return 1
+        fi
+    fi
+    
+    # Return to script directory
+    cd "$SCRIPT_DIR"
+    
+    return 0
+}
+
+# Stop Mailstorm
+stop_mailstorm() {
+    local project_name="Mailstorm"
+    local backend_port=8006
+    local frontend_port=8007
+    
+    log_message "${BLUE}Stopping: $project_name${NC}"
+    
+    # Find and kill processes using ports 8006 and 8007
+    local backend_pid=$(lsof -ti :$backend_port)
+    local frontend_pid=$(lsof -ti :$frontend_port)
+    
+    if [ -n "$backend_pid" ]; then
+        log_message "${GREEN}→ Stopping backend process $backend_pid on port $backend_port...${NC}"
+        kill $backend_pid 2>/dev/null
+        
+        # Wait a moment and check if it's stopped
+        sleep 1
+        if ps -p $backend_pid > /dev/null 2>&1; then
+            log_message "${YELLOW}→ Process still running, forcing termination...${NC}"
+            kill -9 $backend_pid 2>/dev/null
+        fi
+    fi
+    
+    if [ -n "$frontend_pid" ]; then
+        log_message "${GREEN}→ Stopping frontend process $frontend_pid on port $frontend_port...${NC}"
+        kill $frontend_pid 2>/dev/null
+        
+        # Wait a moment and check if it's stopped
+        sleep 1
+        if ps -p $frontend_pid > /dev/null 2>&1; then
+            log_message "${YELLOW}→ Process still running, forcing termination...${NC}"
+            kill -9 $frontend_pid 2>/dev/null
+        fi
+    fi
+    
+    if [ -n "$backend_pid" ] || [ -n "$frontend_pid" ]; then
+        log_message "${GREEN}✓ $project_name stopped${NC}"
+    else
+        log_message "${YELLOW}⚠ No processes found running on ports $backend_port or $frontend_port${NC}"
+    fi
+}
+
 ################################################################################
 # ADD MORE PROJECT STARTUP FUNCTIONS HERE
 # 
@@ -677,6 +820,7 @@ start_all() {
     start_reel_minder || failed_projects+=("Reel Minder")
     start_my_storyboard || failed_projects+=("My Storyboard")
     start_ministry_of_correct_spelling || failed_projects+=("The Ministry of Correct Spelling")
+    start_mailstorm || failed_projects+=("Mailstorm")
     
     # Add more projects here as you create their startup functions:
     # start_my_other_project || failed_projects+=("My Other Project")
@@ -713,6 +857,7 @@ stop_all() {
     stop_reel_minder
     stop_my_storyboard
     stop_ministry_of_correct_spelling
+    stop_mailstorm
     
     # Add more projects here:
     # stop_my_other_project
@@ -735,6 +880,8 @@ show_status() {
     log_message "Port 8003 (Reel Minder):      $(check_port 8003 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     log_message "Port 8004 (My Storyboard):    $(check_port 8004 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     log_message "Port 8005 (Ministry of Correct Spelling): $(check_port 8005 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
+    log_message "Port 8006 (Mailstorm Backend): $(check_port 8006 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
+    log_message "Port 8007 (Mailstorm Frontend): $(check_port 8007 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     log_message "Port 5432 (PostgreSQL):      $(check_port 5432 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     
     log_message ""
