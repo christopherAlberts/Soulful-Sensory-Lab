@@ -771,6 +771,172 @@ stop_mailstorm() {
     fi
 }
 
+# Start Shoreline Drift
+# This project uses Docker Compose to run:
+#   - PostgreSQL database (internal, not exposed)
+#   - Backend API server (port 8071)
+#   - Frontend web server (port 8070)
+start_shoreline_drift() {
+    local project_name="Shoreline Drift"
+    local project_path="$SCRIPT_DIR/Shoreline Drift"
+    
+    log_message "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    log_message "${BLUE}Starting: $project_name${NC}"
+    log_message "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    
+    # Check if project directory exists
+    if [ ! -d "$project_path" ]; then
+        log_message "${RED}✗ Error: Project directory not found: $project_path${NC}"
+        return 1
+    fi
+    
+    # Check if Docker is installed and running
+    if ! command_exists docker; then
+        log_message "${RED}✗ Error: Docker is not installed or not in PATH${NC}"
+        return 1
+    fi
+    
+    # Check Docker daemon status with better error detection
+    local docker_error_output
+    docker_error_output=$(docker info 2>&1)
+    local docker_exit_code=$?
+    
+    if [ $docker_exit_code -ne 0 ]; then
+        # Check if Docker service is running via systemctl
+        if command_exists systemctl; then
+            local docker_status
+            docker_status=$(systemctl is-active docker 2>/dev/null)
+            if [ "$docker_status" != "active" ]; then
+                log_message "${RED}✗ Error: Docker daemon is not running${NC}"
+                log_message "${YELLOW}  Docker service status: ${docker_status:-unknown}${NC}"
+                log_message "${YELLOW}  Try: sudo systemctl start docker${NC}"
+                log_message "${YELLOW}  To enable on boot: sudo systemctl enable docker${NC}"
+                return 1
+            fi
+        fi
+        
+        # Check if it's a permission issue
+        if echo "$docker_error_output" | grep -qi "permission denied\|got permission denied"; then
+            log_message "${RED}✗ Error: Permission denied accessing Docker${NC}"
+            log_message "${YELLOW}  Your user needs to be added to the docker group${NC}"
+            log_message "${YELLOW}  Run: sudo usermod -aG docker $USER${NC}"
+            log_message "${YELLOW}  Then: newgrp docker${NC}"
+            log_message "${YELLOW}  Or log out and log back in${NC}"
+            return 1
+        fi
+        
+        # Generic error
+        log_message "${RED}✗ Error: Cannot connect to Docker${NC}"
+        log_message "${YELLOW}  Error details: $docker_error_output${NC}"
+        if command_exists systemctl; then
+            log_message "${YELLOW}  Check Docker status: sudo systemctl status docker${NC}"
+        fi
+        return 1
+    fi
+    
+    # Check if docker-compose is available
+    if ! command_exists docker-compose && ! docker compose version >/dev/null 2>&1; then
+        log_message "${RED}✗ Error: docker-compose is not installed${NC}"
+        return 1
+    fi
+    
+    # Check if ports are already in use
+    if check_port 8070; then
+        log_message "${YELLOW}⚠ Warning: Port 8070 (frontend) is already in use${NC}"
+    fi
+    
+    if check_port 8071; then
+        log_message "${YELLOW}⚠ Warning: Port 8071 (backend) is already in use${NC}"
+    fi
+    
+    # Navigate to project directory
+    cd "$project_path" || {
+        log_message "${RED}✗ Error: Cannot change to project directory${NC}"
+        return 1
+    }
+    
+    # Start services using Docker Compose
+    # Use 'docker compose' (newer) or 'docker-compose' (older) depending on what's available
+    if docker compose version >/dev/null 2>&1; then
+        COMPOSE_CMD="docker compose"
+    else
+        COMPOSE_CMD="docker-compose"
+    fi
+    
+    # Clean up any existing containers first to avoid conflicts
+    log_message "${GREEN}→ Cleaning up existing containers...${NC}"
+    
+    # First, try docker compose down to clean up the compose stack
+    $COMPOSE_CMD down --remove-orphans 2>/dev/null
+    
+    # Explicitly remove containers by name if they still exist (handles containers created outside of compose)
+    local container_names=("shoreline_db" "shoreline_backend" "shoreline_frontend")
+    for container_name in "${container_names[@]}"; do
+        if docker ps -a --format "{{.Names}}" | grep -q "^${container_name}$"; then
+            log_message "${YELLOW}  Removing existing container: ${container_name}${NC}"
+            docker rm -f "${container_name}" 2>/dev/null || true
+        fi
+    done
+    
+    log_message "${GREEN}→ Starting Docker containers...${NC}"
+    
+    if [ "$FOREGROUND_MODE" = true ]; then
+        # Run in foreground - this will block until stopped
+        log_message "${GREEN}Running in foreground mode (Ctrl+C to stop)${NC}"
+        $COMPOSE_CMD up
+    else
+        # Run in background (detached mode)
+        $COMPOSE_CMD up -d
+        
+        if [ $? -eq 0 ]; then
+            log_message "${GREEN}✓ $project_name started successfully${NC}"
+            log_message "${GREEN}  Frontend: http://localhost:8070${NC}"
+            log_message "${GREEN}  Backend API: http://localhost:8071${NC}"
+            log_message "${GREEN}  HTTPS: https://shorelinedrift.streblainnovations.com${NC}"
+        else
+            log_message "${RED}✗ Failed to start $project_name${NC}"
+            return 1
+        fi
+    fi
+    
+    # Return to script directory
+    cd "$SCRIPT_DIR"
+    
+    return 0
+}
+
+# Stop Shoreline Drift
+stop_shoreline_drift() {
+    local project_name="Shoreline Drift"
+    local project_path="$SCRIPT_DIR/Shoreline Drift"
+    
+    log_message "${BLUE}Stopping: $project_name${NC}"
+    
+    if [ ! -d "$project_path" ]; then
+        log_message "${YELLOW}⚠ Project directory not found, skipping...${NC}"
+        return 0
+    fi
+    
+    cd "$project_path" || return 1
+    
+    # Use 'docker compose' (newer) or 'docker-compose' (older)
+    if docker compose version >/dev/null 2>&1; then
+        COMPOSE_CMD="docker compose"
+    else
+        COMPOSE_CMD="docker-compose"
+    fi
+    
+    $COMPOSE_CMD down
+    
+    if [ $? -eq 0 ]; then
+        log_message "${GREEN}✓ $project_name stopped${NC}"
+    else
+        log_message "${RED}✗ Error stopping $project_name${NC}"
+    fi
+    
+    cd "$SCRIPT_DIR"
+}
+
 ################################################################################
 # ADD MORE PROJECT STARTUP FUNCTIONS HERE
 # 
@@ -821,6 +987,7 @@ start_all() {
     start_my_storyboard || failed_projects+=("My Storyboard")
     start_ministry_of_correct_spelling || failed_projects+=("The Ministry of Correct Spelling")
     start_mailstorm || failed_projects+=("Mailstorm")
+    start_shoreline_drift || failed_projects+=("Shoreline Drift")
     
     # Add more projects here as you create their startup functions:
     # start_my_other_project || failed_projects+=("My Other Project")
@@ -858,6 +1025,7 @@ stop_all() {
     stop_my_storyboard
     stop_ministry_of_correct_spelling
     stop_mailstorm
+    stop_shoreline_drift
     
     # Add more projects here:
     # stop_my_other_project
@@ -882,6 +1050,8 @@ show_status() {
     log_message "Port 8005 (Ministry of Correct Spelling): $(check_port 8005 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     log_message "Port 8006 (Mailstorm Backend): $(check_port 8006 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     log_message "Port 8007 (Mailstorm Frontend): $(check_port 8007 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
+    log_message "Port 8070 (Shoreline Drift Frontend): $(check_port 8070 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
+    log_message "Port 8071 (Shoreline Drift Backend): $(check_port 8071 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     log_message "Port 5432 (PostgreSQL):      $(check_port 5432 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     
     log_message ""
