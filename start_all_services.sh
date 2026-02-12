@@ -771,14 +771,12 @@ stop_mailstorm() {
     fi
 }
 
-# Start Shoreline Drift
-# This project uses Docker Compose to run:
-#   - PostgreSQL database (internal, not exposed)
-#   - Backend API server (port 8071)
-#   - Frontend web server (port 8070)
-start_shoreline_drift() {
-    local project_name="Shoreline Drift"
-    local project_path="$SCRIPT_DIR/Shoreline Drift"
+# Start Coastal Hound (Dev)
+# Uses "Coastal Hound Dev" directory (dev branch). Docker Compose: ports 8070, 8071, 8072.
+# Domains: dev.coastalhound.com, dev.coastalhound.co.za
+start_coastal_hound() {
+    local project_name="Coastal Hound (Dev)"
+    local project_path="$SCRIPT_DIR/Coastal Hound Dev"
     
     log_message "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
     log_message "${BLUE}Starting: $project_name${NC}"
@@ -849,6 +847,10 @@ start_shoreline_drift() {
         log_message "${YELLOW}⚠ Warning: Port 8071 (backend) is already in use${NC}"
     fi
     
+    if check_port 8072; then
+        log_message "${YELLOW}⚠ Warning: Port 8072 (notification server) is already in use${NC}"
+    fi
+    
     # Navigate to project directory
     cd "$project_path" || {
         log_message "${RED}✗ Error: Cannot change to project directory${NC}"
@@ -870,7 +872,7 @@ start_shoreline_drift() {
     $COMPOSE_CMD down --remove-orphans 2>/dev/null
     
     # Explicitly remove containers by name if they still exist (handles containers created outside of compose)
-    local container_names=("shoreline_db" "shoreline_backend" "shoreline_frontend")
+    local container_names=("coastal_hound_db" "coastal_hound_backend" "coastal_hound_frontend" "coastal_hound_notification_server")
     for container_name in "${container_names[@]}"; do
         if docker ps -a --format "{{.Names}}" | grep -q "^${container_name}$"; then
             log_message "${YELLOW}  Removing existing container: ${container_name}${NC}"
@@ -892,23 +894,22 @@ start_shoreline_drift() {
             log_message "${GREEN}✓ $project_name started successfully${NC}"
             log_message "${GREEN}  Frontend: http://localhost:8070${NC}"
             log_message "${GREEN}  Backend API: http://localhost:8071${NC}"
-            log_message "${GREEN}  HTTPS: https://shorelinedrift.streblainnovations.com${NC}"
+            log_message "${GREEN}  Notification Server: http://localhost:8072${NC}"
+            log_message "${GREEN}  Dev: https://dev.coastalhound.com / https://dev.coastalhound.co.za${NC}"
         else
             log_message "${RED}✗ Failed to start $project_name${NC}"
             return 1
         fi
     fi
     
-    # Return to script directory
     cd "$SCRIPT_DIR"
-    
     return 0
 }
 
-# Stop Shoreline Drift
-stop_shoreline_drift() {
-    local project_name="Shoreline Drift"
-    local project_path="$SCRIPT_DIR/Shoreline Drift"
+# Stop Coastal Hound (Dev)
+stop_coastal_hound() {
+    local project_name="Coastal Hound (Dev)"
+    local project_path="$SCRIPT_DIR/Coastal Hound Dev"
     
     log_message "${BLUE}Stopping: $project_name${NC}"
     
@@ -919,7 +920,6 @@ stop_shoreline_drift() {
     
     cd "$project_path" || return 1
     
-    # Use 'docker compose' (newer) or 'docker-compose' (older)
     if docker compose version >/dev/null 2>&1; then
         COMPOSE_CMD="docker compose"
     else
@@ -927,6 +927,134 @@ stop_shoreline_drift() {
     fi
     
     $COMPOSE_CMD down
+    
+    if [ $? -eq 0 ]; then
+        log_message "${GREEN}✓ $project_name stopped${NC}"
+    else
+        log_message "${RED}✗ Error stopping $project_name${NC}"
+    fi
+    
+    cd "$SCRIPT_DIR"
+}
+
+# Start Coastal Hound Production
+# Uses "Coastal Hound" directory (main branch). docker-compose.prod.yml: ports 8080, 8081, 8082.
+# Domains: coastalhound.com, coastalhound.co.za
+start_coastal_hound_prod() {
+    local project_name="Coastal Hound (Production)"
+    local project_path="$SCRIPT_DIR/Coastal Hound"
+    
+    log_message "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    log_message "${BLUE}Starting: $project_name${NC}"
+    log_message "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    
+    if [ ! -d "$project_path" ]; then
+        log_message "${RED}✗ Error: Project directory not found: $project_path${NC}"
+        return 1
+    fi
+    
+    if ! command_exists docker; then
+        log_message "${RED}✗ Error: Docker is not installed or not in PATH${NC}"
+        return 1
+    fi
+    
+    if docker compose version >/dev/null 2>&1; then
+        COMPOSE_CMD="docker compose"
+    else
+        COMPOSE_CMD="docker-compose"
+    fi
+    
+    if check_port 8080; then
+        log_message "${YELLOW}⚠ Warning: Port 8080 (prod frontend) is already in use${NC}"
+    fi
+    if check_port 8081; then
+        log_message "${YELLOW}⚠ Warning: Port 8081 (prod backend) is already in use${NC}"
+    fi
+    if check_port 8082; then
+        log_message "${YELLOW}⚠ Warning: Port 8082 (prod notification server) is already in use${NC}"
+    fi
+    
+    cd "$project_path" || {
+        log_message "${RED}✗ Error: Cannot change to project directory${NC}"
+        return 1
+    }
+    
+    # Production runs from main branch only
+    if [ ! -d ".git" ]; then
+        log_message "${RED}✗ Error: Not a git repository. Production must run from a git clone.${NC}"
+        cd "$SCRIPT_DIR"
+        return 1
+    fi
+    if [ -n "$(git status --porcelain)" ]; then
+        log_message "${RED}✗ Error: Coastal Hound has uncommitted changes.${NC}"
+        log_message "${YELLOW}  Commit or stash them before starting production (prod must run main).${NC}"
+        cd "$SCRIPT_DIR"
+        return 1
+    fi
+    log_message "${GREEN}→ Switching to main branch for production...${NC}"
+    git fetch origin
+    if ! git checkout main; then
+        log_message "${RED}✗ Error: Failed to checkout main${NC}"
+        cd "$SCRIPT_DIR"
+        return 1
+    fi
+    if ! git pull origin main; then
+        log_message "${RED}✗ Error: Failed to pull latest main${NC}"
+        cd "$SCRIPT_DIR"
+        return 1
+    fi
+    log_message "${GREEN}✓ Production will run from main branch${NC}"
+    
+    # Create prod volume if it doesn't exist
+    if ! docker volume inspect coastalhound_prod_postgres_data >/dev/null 2>&1; then
+        log_message "${GREEN}→ Creating production database volume...${NC}"
+        docker volume create coastalhound_prod_postgres_data
+    fi
+    
+    log_message "${GREEN}→ Starting production Docker containers...${NC}"
+    
+    if [ "$FOREGROUND_MODE" = true ]; then
+        $COMPOSE_CMD -f docker-compose.prod.yml --project-name coastal-hound-prod up
+    else
+        $COMPOSE_CMD -f docker-compose.prod.yml --project-name coastal-hound-prod up -d
+        
+        if [ $? -eq 0 ]; then
+            log_message "${GREEN}✓ $project_name started successfully${NC}"
+            log_message "${GREEN}  Frontend: http://localhost:8080${NC}"
+            log_message "${GREEN}  Backend API: http://localhost:8081${NC}"
+            log_message "${GREEN}  Notification Server: http://localhost:8082${NC}"
+            log_message "${GREEN}  Production: https://coastalhound.com / https://coastalhound.co.za${NC}"
+        else
+            log_message "${RED}✗ Failed to start $project_name${NC}"
+            return 1
+        fi
+    fi
+    
+    cd "$SCRIPT_DIR"
+    return 0
+}
+
+# Stop Coastal Hound Production
+stop_coastal_hound_prod() {
+    local project_name="Coastal Hound (Production)"
+    local project_path="$SCRIPT_DIR/Coastal Hound"
+    
+    log_message "${BLUE}Stopping: $project_name${NC}"
+    
+    if [ ! -d "$project_path" ]; then
+        log_message "${YELLOW}⚠ Project directory not found, skipping...${NC}"
+        return 0
+    fi
+    
+    cd "$project_path" || return 1
+    
+    if docker compose version >/dev/null 2>&1; then
+        COMPOSE_CMD="docker compose"
+    else
+        COMPOSE_CMD="docker-compose"
+    fi
+    
+    $COMPOSE_CMD -f docker-compose.prod.yml --project-name coastal-hound-prod down
     
     if [ $? -eq 0 ]; then
         log_message "${GREEN}✓ $project_name stopped${NC}"
@@ -987,7 +1115,8 @@ start_all() {
     start_my_storyboard || failed_projects+=("My Storyboard")
     start_ministry_of_correct_spelling || failed_projects+=("The Ministry of Correct Spelling")
     start_mailstorm || failed_projects+=("Mailstorm")
-    start_shoreline_drift || failed_projects+=("Shoreline Drift")
+    start_coastal_hound || failed_projects+=("Coastal Hound (Dev)")
+    start_coastal_hound_prod || failed_projects+=("Coastal Hound (Production)")
     
     # Add more projects here as you create their startup functions:
     # start_my_other_project || failed_projects+=("My Other Project")
@@ -1025,7 +1154,8 @@ stop_all() {
     stop_my_storyboard
     stop_ministry_of_correct_spelling
     stop_mailstorm
-    stop_shoreline_drift
+    stop_coastal_hound
+    stop_coastal_hound_prod
     
     # Add more projects here:
     # stop_my_other_project
@@ -1050,8 +1180,12 @@ show_status() {
     log_message "Port 8005 (Ministry of Correct Spelling): $(check_port 8005 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     log_message "Port 8006 (Mailstorm Backend): $(check_port 8006 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     log_message "Port 8007 (Mailstorm Frontend): $(check_port 8007 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
-    log_message "Port 8070 (Shoreline Drift Frontend): $(check_port 8070 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
-    log_message "Port 8071 (Shoreline Drift Backend): $(check_port 8071 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
+    log_message "Port 8070 (Coastal Hound Dev Frontend): $(check_port 8070 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
+    log_message "Port 8071 (Coastal Hound Dev Backend): $(check_port 8071 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
+    log_message "Port 8072 (Coastal Hound Dev Notification): $(check_port 8072 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
+    log_message "Port 8080 (Coastal Hound Prod Frontend): $(check_port 8080 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
+    log_message "Port 8081 (Coastal Hound Prod Backend): $(check_port 8081 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
+    log_message "Port 8082 (Coastal Hound Prod Notification): $(check_port 8082 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     log_message "Port 5432 (PostgreSQL):      $(check_port 5432 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     
     log_message ""
