@@ -449,6 +449,7 @@
 
 .appointment-dragging {
   opacity: 0.6;
+  touch-action: none;
 }
 
 .day-list-column-drag-over {
@@ -679,6 +680,7 @@
 
 .month-appt.appointment-dragging {
   opacity: 0.6;
+  touch-action: none;
 }
 
 @media (max-width: 768px) {

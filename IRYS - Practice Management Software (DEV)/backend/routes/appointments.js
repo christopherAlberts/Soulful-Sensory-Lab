@@ -18,11 +18,11 @@ router.get('/', async (req, res) => {
     const values = [];
     let i = 1;
     if (start) {
-      query += ` AND a.start_time >= $${i++}`;
+      query += ` AND a.end_time >= $${i++}`;
       values.push(start);
     }
     if (end) {
-      query += ` AND a.end_time <= $${i++}`;
+      query += ` AND a.start_time <= $${i++}`;
       values.push(end);
     }
     query += ' ORDER BY a.start_time';

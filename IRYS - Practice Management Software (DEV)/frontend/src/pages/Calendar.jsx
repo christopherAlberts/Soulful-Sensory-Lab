@@ -1,14 +1,20 @@
-import { useState, useEffect, Fragment } from 'react';
+import { useState, useEffect, Fragment, useRef } from 'react';
 import axios from 'axios';
 import AppointmentForm from '../components/AppointmentForm';
 import './Calendar.css';
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
+const TOUCH_DRAG_DELAY_MS = 400;
+const TOUCH_DRAG_MOVE_THRESHOLD = 10;
 
 const VIEWS = ['day', 'week', 'month', 'year'];
 
 function formatDate(d) {
   return d.toISOString().slice(0, 10);
+}
+
+function isSameLocalDay(d1, d2) {
+  return d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth() && d1.getDate() === d2.getDate();
 }
 
 function getWeekStart(d) {
@@ -47,6 +53,7 @@ export default function Calendar() {
       return saved !== null ? JSON.parse(saved) : true;
     } catch { return true; }
   });
+  const touchDragRef = useRef({ timer: null, data: null, active: false, startX: 0, startY: 0, target: null });
 
   const toggleTimeslots = () => {
     setShowTimeslots((prev) => {
@@ -66,10 +73,8 @@ export default function Calendar() {
     let start, end;
     const d = new Date(currentDate);
     if (view === 'day') {
-      start = new Date(d);
-      start.setHours(0, 0, 0, 0);
-      end = new Date(d);
-      end.setHours(23, 59, 59, 999);
+      start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+      end = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
     } else if (view === 'week') {
       const weekStart = new Date(d);
       weekStart.setDate(d.getDate() - d.getDay() + 1);
@@ -131,7 +136,7 @@ export default function Calendar() {
     const d = new Date(currentDate);
     d.setDate(d.getDate() - d.getDay() + 1 + i);
     return d;
-  }) : view === 'day' ? [new Date(currentDate)] : [];
+  }) : view === 'day' ? [new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate())] : [];
 
   const visibleCategoryIds = selectedCategoryIds && selectedCategoryIds.length > 0
     ? selectedCategoryIds
@@ -230,12 +235,8 @@ export default function Calendar() {
     e.currentTarget.classList.remove('day-slot-drag-over');
   };
 
-  const handleSlotDrop = async (e, day, hour) => {
-    e.preventDefault();
-    e.currentTarget.classList.remove('day-slot-drag-over');
-    const data = e.dataTransfer.getData('application/json');
-    if (!data) return;
-    const { id, start_time, end_time } = JSON.parse(data);
+  const performSlotDrop = async (apptData, day, hour) => {
+    const { id, start_time, end_time } = apptData;
     const durationMs = new Date(end_time) - new Date(start_time);
     const newStart = new Date(day);
     newStart.setHours(hour, 0, 0, 0);
@@ -251,6 +252,14 @@ export default function Calendar() {
     }
   };
 
+  const handleSlotDrop = async (e, day, hour) => {
+    e.preventDefault();
+    e.currentTarget.classList.remove('day-slot-drag-over');
+    const data = e.dataTransfer?.getData('application/json');
+    if (!data) return;
+    performSlotDrop(JSON.parse(data), day, hour);
+  };
+
   const handleListColumnDragOver = (e) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
@@ -263,12 +272,8 @@ export default function Calendar() {
     }
   };
 
-  const handleMonthCellDrop = async (e, targetDate) => {
-    e.preventDefault();
-    e.currentTarget.classList.remove('month-cell-drag-over');
-    const data = e.dataTransfer.getData('application/json');
-    if (!data) return;
-    const { id, start_time, end_time } = JSON.parse(data);
+  const performMonthCellDrop = async (apptData, targetDate) => {
+    const { id, start_time, end_time } = apptData;
     const oldStart = new Date(start_time);
     const durationMs = new Date(end_time) - oldStart;
     const newStart = new Date(targetDate);
@@ -285,13 +290,16 @@ export default function Calendar() {
     }
   };
 
-  const handleListColumnDrop = async (e, day, insertAfterIndex = -1) => {
+  const handleMonthCellDrop = async (e, targetDate) => {
     e.preventDefault();
-    e.stopPropagation();
-    e.currentTarget.closest('.day-list-column')?.classList.remove('day-list-column-drag-over');
-    const data = e.dataTransfer.getData('application/json');
+    e.currentTarget.classList.remove('month-cell-drag-over');
+    const data = e.dataTransfer?.getData('application/json');
     if (!data) return;
-    const { id, start_time, end_time } = JSON.parse(data);
+    performMonthCellDrop(JSON.parse(data), targetDate);
+  };
+
+  const performListColumnDrop = async (apptData, day, insertAfterIndex = -1) => {
+    const { id, start_time, end_time } = apptData;
     const durationMs = new Date(end_time) - new Date(start_time);
     const dayApptsFull = dayApptsFiltered(day).sort((a, b) => new Date(a.start_time) - new Date(b.start_time));
     const draggedIdx = dayApptsFull.findIndex((a) => a.id === id);
@@ -325,10 +333,90 @@ export default function Calendar() {
     }
   };
 
+  const handleListColumnDrop = async (e, day, insertAfterIndex = -1) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget?.closest('.day-list-column')?.classList.remove('day-list-column-drag-over');
+    const data = e.dataTransfer?.getData('application/json');
+    if (!data) return;
+    performListColumnDrop(JSON.parse(data), day, insertAfterIndex);
+  };
+
+  const handleTouchStart = (e, appointment) => {
+    if (touchDragRef.current.active) return;
+    const touch = e.touches[0];
+    touchDragRef.current.startX = touch.clientX;
+    touchDragRef.current.startY = touch.clientY;
+    touchDragRef.current.clientX = touch.clientX;
+    touchDragRef.current.clientY = touch.clientY;
+    touchDragRef.current.timer = setTimeout(() => {
+      touchDragRef.current.data = { id: appointment.id, start_time: appointment.start_time, end_time: appointment.end_time };
+      touchDragRef.current.active = true;
+      touchDragRef.current.target = e.target;
+      touchDragRef.current.clientX = touch.clientX;
+      touchDragRef.current.clientY = touch.clientY;
+      e.target.classList.add('appointment-dragging');
+    }, TOUCH_DRAG_DELAY_MS);
+  };
+
+  const handleTouchMove = (e) => {
+    if (touchDragRef.current.active && e.touches[0]) {
+      touchDragRef.current.clientX = e.touches[0].clientX;
+      touchDragRef.current.clientY = e.touches[0].clientY;
+    } else if (touchDragRef.current.timer && e.touches[0]) {
+      const dx = Math.abs(e.touches[0].clientX - touchDragRef.current.startX);
+      const dy = Math.abs(e.touches[0].clientY - touchDragRef.current.startY);
+      if (dx > TOUCH_DRAG_MOVE_THRESHOLD || dy > TOUCH_DRAG_MOVE_THRESHOLD) {
+        clearTimeout(touchDragRef.current.timer);
+        touchDragRef.current.timer = null;
+      }
+    }
+  };
+
+  const handleTouchEnd = (e) => {
+    if (touchDragRef.current.timer) {
+      clearTimeout(touchDragRef.current.timer);
+      touchDragRef.current.timer = null;
+    }
+    if (!touchDragRef.current.active) return;
+    touchDragRef.current.target?.classList.remove('appointment-dragging');
+    const { data, clientX, clientY } = touchDragRef.current;
+    touchDragRef.current = { timer: null, data: null, active: false, startX: 0, startY: 0, target: null };
+    if (!data) return;
+    const el = document.elementFromPoint(clientX, clientY);
+    if (!el) return;
+    const dropTarget = el.closest('[data-drop-type]');
+    if (!dropTarget) return;
+    const dropType = dropTarget.getAttribute('data-drop-type');
+    if (dropType === 'slot') {
+      const dayStr = dropTarget.getAttribute('data-drop-day');
+      const hour = parseInt(dropTarget.getAttribute('data-drop-hour'), 10);
+      if (dayStr && !isNaN(hour)) performSlotDrop(data, new Date(dayStr), hour);
+    } else if (dropType === 'list') {
+      const dayStr = dropTarget.getAttribute('data-drop-day');
+      const idx = parseInt(dropTarget.getAttribute('data-drop-index'), 10);
+      if (dayStr) performListColumnDrop(data, new Date(dayStr), isNaN(idx) ? -1 : idx);
+    } else if (dropType === 'month') {
+      const dateStr = dropTarget.getAttribute('data-drop-date');
+      if (dateStr) performMonthCellDrop(data, new Date(dateStr));
+    }
+  };
+
+  const handleTouchCancel = (e) => {
+    if (touchDragRef.current.timer) {
+      clearTimeout(touchDragRef.current.timer);
+      touchDragRef.current.timer = null;
+    }
+    touchDragRef.current.target?.classList?.remove('appointment-dragging');
+    touchDragRef.current.active = false;
+    touchDragRef.current.data = null;
+    touchDragRef.current.target = null;
+  };
+
   if (loading) return <div className="calendar-loading">Loading calendar...</div>;
 
   const dayApptsFiltered = (date) =>
-    filteredAppointments.filter((a) => formatDate(new Date(a.start_time)) === formatDate(date));
+    filteredAppointments.filter((a) => isSameLocalDay(new Date(a.start_time), date));
 
   const monthApptsFiltered = (m) =>
     filteredAppointments.filter((a) => {
@@ -428,6 +516,9 @@ export default function Calendar() {
                       <div
                         key={`${day.toISOString()}-${h}`}
                         className="day-slot"
+                        data-drop-type="slot"
+                        data-drop-day={day.toISOString()}
+                        data-drop-hour={h}
                         onClick={() => {
                           if (slotAppts.length === 0) {
                             setSelectedAppointment(null);
@@ -446,6 +537,10 @@ export default function Calendar() {
                             draggable
                             onDragStart={(e) => handleAppointmentDragStart(e, a)}
                             onDragEnd={handleAppointmentDragEnd}
+                            onTouchStart={(e) => handleTouchStart(e, a)}
+                            onTouchMove={handleTouchMove}
+                            onTouchEnd={handleTouchEnd}
+                            onTouchCancel={handleTouchCancel}
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelectedAppointment(a);
@@ -477,6 +572,9 @@ export default function Calendar() {
                     <div
                       key={day.toISOString()}
                       className="day-list-column"
+                      data-drop-type="list"
+                      data-drop-day={day.toISOString()}
+                      data-drop-index={dayAppts.length}
                       onClick={() => {
                         setSelectedAppointment(null);
                         setFormSlot({ date: new Date(day), hour: 9 });
@@ -490,6 +588,9 @@ export default function Calendar() {
                         <Fragment key={a.id}>
                           <div
                             className="day-list-drop-zone"
+                            data-drop-type="list"
+                            data-drop-day={day.toISOString()}
+                            data-drop-index={idx}
                             onClick={(e) => e.stopPropagation()}
                             onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('day-list-drop-zone-active'); }}
                             onDragLeave={(e) => { e.currentTarget.classList.remove('day-list-drop-zone-active'); }}
@@ -502,9 +603,16 @@ export default function Calendar() {
                           />
                           <div
                             className="appointment-block appointment-block-drop-target"
+                            data-drop-type="list"
+                            data-drop-day={day.toISOString()}
+                            data-drop-index={idx}
                             draggable
                             onDragStart={(e) => handleAppointmentDragStart(e, a)}
                             onDragEnd={handleAppointmentDragEnd}
+                            onTouchStart={(e) => handleTouchStart(e, a)}
+                            onTouchMove={handleTouchMove}
+                            onTouchEnd={handleTouchEnd}
+                            onTouchCancel={handleTouchCancel}
                             onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('appointment-block-drag-over'); }}
                             onDragLeave={(e) => { e.currentTarget.classList.remove('appointment-block-drag-over'); }}
                             onDrop={(e) => {
@@ -533,6 +641,9 @@ export default function Calendar() {
                       ))}
                       <div
                         className="day-list-drop-zone day-list-drop-zone-last"
+                        data-drop-type="list"
+                        data-drop-day={day.toISOString()}
+                        data-drop-index={dayAppts.length}
                         onClick={(e) => e.stopPropagation()}
                         onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('day-list-drop-zone-active'); }}
                         onDragLeave={(e) => { e.currentTarget.classList.remove('day-list-drop-zone-active'); }}
@@ -592,6 +703,8 @@ export default function Calendar() {
                   <div
                     key={`pad-${i}`}
                     className="month-cell empty month-cell-clickable"
+                    data-drop-type="month"
+                    data-drop-date={padDate.toISOString()}
                     onClick={() => { setCurrentDate(padDate); setView('day'); }}
                     title="Click to view this day"
                     onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('month-cell-drag-over'); }}
@@ -609,6 +722,8 @@ export default function Calendar() {
                   <div
                     key={d}
                     className="month-cell month-cell-clickable"
+                    data-drop-type="month"
+                    data-drop-date={date.toISOString()}
                     onClick={() => { setCurrentDate(new Date(date)); setView('day'); }}
                     title="Click to view this day"
                     onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('month-cell-drag-over'); }}
@@ -625,6 +740,10 @@ export default function Calendar() {
                             draggable
                             onDragStart={(e) => handleAppointmentDragStart(e, a)}
                             onDragEnd={handleAppointmentDragEnd}
+                            onTouchStart={(e) => handleTouchStart(e, a)}
+                            onTouchMove={handleTouchMove}
+                            onTouchEnd={handleTouchEnd}
+                            onTouchCancel={handleTouchCancel}
                             style={{ backgroundColor: a.category_color || '#3B82F6' }}
                             title={`${a.category_name || 'Appointment'} — ${[a.patient_first_name, a.patient_last_name].filter(Boolean).join(' ') || 'No patient'} (drag to move, click to edit)`}
                             onClick={(e) => {
@@ -653,6 +772,8 @@ export default function Calendar() {
                   <div
                     key={`end-${i}`}
                     className="month-cell empty month-cell-clickable"
+                    data-drop-type="month"
+                    data-drop-date={padDate.toISOString()}
                     onClick={() => { setCurrentDate(padDate); setView('day'); }}
                     title="Click to view this day"
                     onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('month-cell-drag-over'); }}
