@@ -1,0 +1,16 @@
+.admin-layout-nav {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.admin-layout-nav a {
+  color: var(--text-secondary);
+}
+
+.admin-layout-nav a:hover,
+.admin-layout-nav a.active {
+  color: var(--accent);
+}

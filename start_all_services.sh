@@ -1065,6 +1065,296 @@ stop_coastal_hound_prod() {
     cd "$SCRIPT_DIR"
 }
 
+# Start Weather App
+# This project uses Docker to run:
+#   - Nginx serving static Weather Dashboard (port 3030)
+#   - Accessible at http://192.168.0.251:3030
+start_weather_app() {
+    local project_name="Weather App"
+    local project_path="$SCRIPT_DIR/Weather App"
+    
+    log_message "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    log_message "${BLUE}Starting: $project_name${NC}"
+    log_message "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    
+    if [ ! -d "$project_path" ]; then
+        log_message "${RED}✗ Error: Project directory not found: $project_path${NC}"
+        return 1
+    fi
+    
+    if ! command_exists docker; then
+        log_message "${RED}✗ Error: Docker is not installed or not in PATH${NC}"
+        return 1
+    fi
+    
+    if ! command_exists docker-compose && ! docker compose version >/dev/null 2>&1; then
+        log_message "${RED}✗ Error: docker-compose is not installed${NC}"
+        return 1
+    fi
+    
+    if check_port 3030; then
+        log_message "${YELLOW}⚠ Warning: Port 3030 is already in use${NC}"
+    fi
+    
+    cd "$project_path" || {
+        log_message "${RED}✗ Error: Cannot change to project directory${NC}"
+        return 1
+    }
+    
+    if docker compose version >/dev/null 2>&1; then
+        COMPOSE_CMD="docker compose"
+    else
+        COMPOSE_CMD="docker-compose"
+    fi
+    
+    log_message "${GREEN}→ Starting Weather App container...${NC}"
+    
+    if [ "$FOREGROUND_MODE" = true ]; then
+        log_message "${GREEN}Running in foreground mode (Ctrl+C to stop)${NC}"
+        $COMPOSE_CMD up
+    else
+        $COMPOSE_CMD up -d
+        
+        if [ $? -eq 0 ]; then
+            log_message "${GREEN}✓ $project_name started successfully${NC}"
+            log_message "${GREEN}  Weather Dashboard: http://192.168.0.251:3030${NC}"
+        else
+            log_message "${RED}✗ Failed to start $project_name${NC}"
+            cd "$SCRIPT_DIR"
+            return 1
+        fi
+    fi
+    
+    cd "$SCRIPT_DIR"
+    return 0
+}
+
+# Start IRYS Practice Management (Dev)
+# Uses "IRYS - Practice Management Software (DEV)" directory. Docker Compose: ports 3070, 3071.
+start_irys_dev() {
+    local project_name="IRYS Practice Management (Dev)"
+    local project_path="$SCRIPT_DIR/IRYS - Practice Management Software (DEV)"
+    
+    log_message "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    log_message "${BLUE}Starting: $project_name${NC}"
+    log_message "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    
+    if [ ! -d "$project_path" ]; then
+        log_message "${RED}✗ Error: Project directory not found: $project_path${NC}"
+        return 1
+    fi
+    
+    if ! command_exists docker; then
+        log_message "${RED}✗ Error: Docker is not installed or not in PATH${NC}"
+        return 1
+    fi
+    
+    if ! command_exists docker-compose && ! docker compose version >/dev/null 2>&1; then
+        log_message "${RED}✗ Error: docker-compose is not installed${NC}"
+        return 1
+    fi
+    
+    if check_port 3070; then
+        log_message "${YELLOW}⚠ Warning: Port 3070 (frontend) is already in use${NC}"
+    fi
+    if check_port 3071; then
+        log_message "${YELLOW}⚠ Warning: Port 3071 (backend) is already in use${NC}"
+    fi
+    
+    cd "$project_path" || {
+        log_message "${RED}✗ Error: Cannot change to project directory${NC}"
+        return 1
+    }
+    
+    if docker compose version >/dev/null 2>&1; then
+        COMPOSE_CMD="docker compose"
+    else
+        COMPOSE_CMD="docker-compose"
+    fi
+    
+    log_message "${GREEN}→ Starting Docker containers...${NC}"
+    
+    if [ "$FOREGROUND_MODE" = true ]; then
+        log_message "${GREEN}Running in foreground mode (Ctrl+C to stop)${NC}"
+        $COMPOSE_CMD up
+    else
+        $COMPOSE_CMD up -d
+        
+        if [ $? -eq 0 ]; then
+            log_message "${GREEN}✓ $project_name started successfully${NC}"
+            log_message "${GREEN}  Frontend: http://localhost:3070${NC}"
+            log_message "${GREEN}  Backend API: http://localhost:3071${NC}"
+        else
+            log_message "${RED}✗ Failed to start $project_name${NC}"
+            cd "$SCRIPT_DIR"
+            return 1
+        fi
+    fi
+    
+    cd "$SCRIPT_DIR"
+    return 0
+}
+
+# Stop IRYS Practice Management (Dev)
+stop_irys_dev() {
+    local project_name="IRYS Practice Management (Dev)"
+    local project_path="$SCRIPT_DIR/IRYS - Practice Management Software (DEV)"
+    
+    log_message "${BLUE}Stopping: $project_name${NC}"
+    
+    if [ ! -d "$project_path" ]; then
+        log_message "${YELLOW}⚠ Project directory not found, skipping...${NC}"
+        return 0
+    fi
+    
+    cd "$project_path" || return 1
+    
+    if docker compose version >/dev/null 2>&1; then
+        COMPOSE_CMD="docker compose"
+    else
+        COMPOSE_CMD="docker-compose"
+    fi
+    
+    $COMPOSE_CMD down
+    
+    if [ $? -eq 0 ]; then
+        log_message "${GREEN}✓ $project_name stopped${NC}"
+    else
+        log_message "${RED}✗ Error stopping $project_name${NC}"
+    fi
+    
+    cd "$SCRIPT_DIR"
+}
+
+# Start IRYS Practice Management (Production)
+# Uses "IRYS - Practice Management Software" directory. docker-compose.prod.yml: ports 3080, 3081.
+start_irys_prod() {
+    local project_name="IRYS Practice Management (Production)"
+    local project_path="$SCRIPT_DIR/IRYS - Practice Management Software"
+    
+    log_message "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    log_message "${BLUE}Starting: $project_name${NC}"
+    log_message "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    
+    if [ ! -d "$project_path" ]; then
+        log_message "${RED}✗ Error: Project directory not found: $project_path${NC}"
+        log_message "${YELLOW}  Clone the repo to: $project_path${NC}"
+        return 1
+    fi
+    
+    if ! command_exists docker; then
+        log_message "${RED}✗ Error: Docker is not installed or not in PATH${NC}"
+        return 1
+    fi
+    
+    if ! command_exists docker-compose && ! docker compose version >/dev/null 2>&1; then
+        log_message "${RED}✗ Error: docker-compose is not installed${NC}"
+        return 1
+    fi
+    
+    if check_port 3080; then
+        log_message "${YELLOW}⚠ Warning: Port 3080 (frontend) is already in use${NC}"
+    fi
+    if check_port 3081; then
+        log_message "${YELLOW}⚠ Warning: Port 3081 (backend) is already in use${NC}"
+    fi
+    
+    cd "$project_path" || {
+        log_message "${RED}✗ Error: Cannot change to project directory${NC}"
+        return 1
+    }
+    
+    if docker compose version >/dev/null 2>&1; then
+        COMPOSE_CMD="docker compose"
+    else
+        COMPOSE_CMD="docker-compose"
+    fi
+    
+    log_message "${GREEN}→ Starting production Docker containers...${NC}"
+    
+    if [ "$FOREGROUND_MODE" = true ]; then
+        log_message "${GREEN}Running in foreground mode (Ctrl+C to stop)${NC}"
+        $COMPOSE_CMD -f docker-compose.prod.yml --project-name irys-prod up
+    else
+        $COMPOSE_CMD -f docker-compose.prod.yml --project-name irys-prod up -d
+        
+        if [ $? -eq 0 ]; then
+            log_message "${GREEN}✓ $project_name started successfully${NC}"
+            log_message "${GREEN}  Frontend: http://localhost:3080${NC}"
+            log_message "${GREEN}  Backend API: http://localhost:3081${NC}"
+        else
+            log_message "${RED}✗ Failed to start $project_name${NC}"
+            cd "$SCRIPT_DIR"
+            return 1
+        fi
+    fi
+    
+    cd "$SCRIPT_DIR"
+    return 0
+}
+
+# Stop IRYS Practice Management (Production)
+stop_irys_prod() {
+    local project_name="IRYS Practice Management (Production)"
+    local project_path="$SCRIPT_DIR/IRYS - Practice Management Software"
+    
+    log_message "${BLUE}Stopping: $project_name${NC}"
+    
+    if [ ! -d "$project_path" ]; then
+        log_message "${YELLOW}⚠ Project directory not found, skipping...${NC}"
+        return 0
+    fi
+    
+    cd "$project_path" || return 1
+    
+    if docker compose version >/dev/null 2>&1; then
+        COMPOSE_CMD="docker compose"
+    else
+        COMPOSE_CMD="docker-compose"
+    fi
+    
+    $COMPOSE_CMD -f docker-compose.prod.yml --project-name irys-prod down
+    
+    if [ $? -eq 0 ]; then
+        log_message "${GREEN}✓ $project_name stopped${NC}"
+    else
+        log_message "${RED}✗ Error stopping $project_name${NC}"
+    fi
+    
+    cd "$SCRIPT_DIR"
+}
+
+# Stop Weather App
+stop_weather_app() {
+    local project_name="Weather App"
+    local project_path="$SCRIPT_DIR/Weather App"
+    
+    log_message "${BLUE}Stopping: $project_name${NC}"
+    
+    if [ ! -d "$project_path" ]; then
+        log_message "${YELLOW}⚠ Project directory not found, skipping...${NC}"
+        return 0
+    fi
+    
+    cd "$project_path" || return 1
+    
+    if docker compose version >/dev/null 2>&1; then
+        COMPOSE_CMD="docker compose"
+    else
+        COMPOSE_CMD="docker-compose"
+    fi
+    
+    $COMPOSE_CMD down
+    
+    if [ $? -eq 0 ]; then
+        log_message "${GREEN}✓ $project_name stopped${NC}"
+    else
+        log_message "${RED}✗ Error stopping $project_name${NC}"
+    fi
+    
+    cd "$SCRIPT_DIR"
+}
+
 ################################################################################
 # ADD MORE PROJECT STARTUP FUNCTIONS HERE
 # 
@@ -1117,6 +1407,9 @@ start_all() {
     start_mailstorm || failed_projects+=("Mailstorm")
     start_coastal_hound || failed_projects+=("Coastal Hound (Dev)")
     start_coastal_hound_prod || failed_projects+=("Coastal Hound (Production)")
+    start_irys_dev || failed_projects+=("IRYS Practice Management (Dev)")
+    start_irys_prod || failed_projects+=("IRYS Practice Management (Production)")
+    start_weather_app || failed_projects+=("Weather App")
     
     # Add more projects here as you create their startup functions:
     # start_my_other_project || failed_projects+=("My Other Project")
@@ -1156,6 +1449,9 @@ stop_all() {
     stop_mailstorm
     stop_coastal_hound
     stop_coastal_hound_prod
+    stop_irys_dev
+    stop_irys_prod
+    stop_weather_app
     
     # Add more projects here:
     # stop_my_other_project
@@ -1186,6 +1482,11 @@ show_status() {
     log_message "Port 8080 (Coastal Hound Prod Frontend): $(check_port 8080 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     log_message "Port 8081 (Coastal Hound Prod Backend): $(check_port 8081 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     log_message "Port 8082 (Coastal Hound Prod Notification): $(check_port 8082 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
+    log_message "Port 3070 (IRYS Dev Frontend): $(check_port 3070 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
+    log_message "Port 3071 (IRYS Dev Backend): $(check_port 3071 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
+    log_message "Port 3080 (IRYS Prod Frontend): $(check_port 3080 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
+    log_message "Port 3081 (IRYS Prod Backend): $(check_port 3081 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
+    log_message "Port 3030 (Weather App):    $(check_port 3030 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     log_message "Port 5432 (PostgreSQL):      $(check_port 5432 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     
     log_message ""

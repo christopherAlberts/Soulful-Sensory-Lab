@@ -1,0 +1,52 @@
+# IRYS Production Environment
+# Ports: Frontend 3080, Backend 3081
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: irys_prod_db
+    environment:
+      POSTGRES_DB: irys_prod
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - irys_prod_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: irys_prod_backend
+    ports:
+      - "3081:3081"
+    environment:
+      PORT: 3081
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: irys_prod
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      JWT_SECRET: ${JWT_SECRET:-change-this-in-production}
+      NODE_ENV: production
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3080}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+      args:
+        VITE_API_URL: ${VITE_API_URL:-/api}
+    container_name: irys_prod_frontend
+    ports:
+      - "3080:80"
+    depends_on:
+      - backend
+
+volumes:
+  irys_prod_postgres_data:
