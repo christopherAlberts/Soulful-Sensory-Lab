@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import './TodoForm.css';
 
-const STATUSES = ['assigned', 'pending', 'completed', 'resolved'];
+const STATUSES = ['assigned', 'pending', 'rejected', 'completed', 'resolved'];
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 
 export default function TodoForm({ todo, adminUsers, onSave, onClose, onDelete }) {
@@ -10,7 +10,7 @@ export default function TodoForm({ todo, adminUsers, onSave, onClose, onDelete }
     name: '',
     description: '',
     assigned_to_user_id: '',
-    status: 'pending',
+    status: 'assigned',
     priority: 'medium',
     tags: '',
     attachments: '',

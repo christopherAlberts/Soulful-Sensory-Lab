@@ -1,0 +1,14 @@
+---
+description: Scrollbar styling for forms and popups
+globs: ["**/*.css", "**/*.jsx", "**/*.tsx"]
+---
+
+# Scrollbar styling for forms and popups
+
+**Do not use square/default scrollbars** on any form or popup window. The square scrollbar does not fit with the rounded features of the UI.
+
+When adding scrollable content to modals, overlays, or forms:
+- **Hide scrollbars** using `scrollbar-width: none`, `-ms-overflow-style: none`, and `::-webkit-scrollbar { display: none }`
+- Or use **rounded scrollbar styling** if visible scrollbars are needed (e.g. `border-radius` on scrollbar thumb/track)
+
+Apply this to all modal content, form overlays, and popup windows.

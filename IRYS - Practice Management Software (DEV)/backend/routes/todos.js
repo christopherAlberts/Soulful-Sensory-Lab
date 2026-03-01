@@ -6,7 +6,7 @@ const { adminMiddleware } = require('../middleware/auth');
 const router = express.Router();
 router.use(adminMiddleware);
 
-const STATUSES = ['assigned', 'pending', 'completed', 'resolved'];
+const STATUSES = ['assigned', 'pending', 'rejected', 'completed', 'resolved'];
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 
 router.get('/', async (req, res) => {
@@ -47,7 +47,7 @@ router.post(
         `INSERT INTO todos (name, description, assigned_to_user_id, status, priority, tags, attachments, created_by, todo_number)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, (SELECT COALESCE(MAX(todo_number), 0) + 1 FROM todos))
          RETURNING *`,
-        [name, description || null, assigned_to_user_id || null, status || 'pending', priority || 'medium', tagsJson, attachmentsJson, createdBy]
+        [name, description || null, assigned_to_user_id || null, status || 'assigned', priority || 'medium', tagsJson, attachmentsJson, createdBy]
       );
       const todo = rows[0];
       const { rows: withUser } = await pool.query(

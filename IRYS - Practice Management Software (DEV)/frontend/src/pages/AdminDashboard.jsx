@@ -147,34 +147,85 @@ function CategoriesTab({ categories, setCategories, loading }) {
 }
 
 function UsersTab({ users, setUsers, loading }) {
+  const [editingUser, setEditingUser] = useState(null);
+  const [form, setForm] = useState({ email: '', telephone: '', admin: false, active: true });
+
+  useEffect(() => {
+    if (editingUser) {
+      setForm({
+        email: editingUser.email || '',
+        telephone: editingUser.telephone || '',
+        admin: !!editingUser.admin,
+        active: editingUser.active !== false,
+      });
+    }
+  }, [editingUser?.id]);
+
+  const handleSaveUser = async (e) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    try {
+      const res = await axios.patch(`${API_URL}/users/${editingUser.id}`, form);
+      setUsers((prev) => prev.map((u) => (u.id === res.data.id ? { ...u, ...res.data } : u)));
+      setEditingUser(null);
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to update user');
+    }
+  };
+
   if (loading) return <p>Loading...</p>;
 
   return (
     <div className="admin-users">
       <h2>User Management</h2>
-      <div className="users-table-wrap">
-        <table className="users-table">
-          <thead>
-            <tr>
-              <th>Username</th>
-              <th>Email</th>
-              <th>Telephone</th>
-              <th>Admin</th>
-              <th>Active</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id}>
-                <td>{u.username}</td>
-                <td>{u.email}</td>
-                <td>{u.telephone || '—'}</td>
-                <td>{u.admin ? 'Yes' : 'No'}</td>
-                <td>{u.active !== false ? 'Yes' : 'No'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="users-list">
+        {users.map((u) => (
+          <div key={u.id} className={`user-card ${editingUser?.id === u.id ? 'user-card-editing' : ''}`}>
+            {editingUser?.id === u.id ? (
+              <form onSubmit={handleSaveUser} className="user-edit-form">
+                <div className="user-edit-field">
+                  <label>Username</label>
+                  <span className="user-edit-value">{u.username}</span>
+                </div>
+                <div className="user-edit-field">
+                  <label>Email</label>
+                  <input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} required />
+                </div>
+                <div className="user-edit-field">
+                  <label>Telephone</label>
+                  <input type="tel" value={form.telephone} onChange={(e) => setForm((f) => ({ ...f, telephone: e.target.value }))} />
+                </div>
+                <div className="user-edit-field user-edit-checkboxes">
+                  <label>
+                    <input type="checkbox" checked={form.admin} onChange={(e) => setForm((f) => ({ ...f, admin: e.target.checked }))} />
+                    Admin
+                  </label>
+                  <label>
+                    <input type="checkbox" checked={form.active} onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))} />
+                    Active
+                  </label>
+                </div>
+                <div className="user-edit-actions">
+                  <button type="button" onClick={() => setEditingUser(null)}>Cancel</button>
+                  <button type="submit">Save</button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <div className="user-card-main">
+                  <span className="user-card-username">{u.username}</span>
+                  <span className="user-card-email">{u.email}</span>
+                  <span className="user-card-telephone">{u.telephone || '—'}</span>
+                  <span className="user-card-badges">
+                    {u.admin && <span className="user-badge admin">Admin</span>}
+                    {u.active !== false ? <span className="user-badge active">Active</span> : <span className="user-badge inactive">Inactive</span>}
+                  </span>
+                </div>
+                <button type="button" className="user-edit-btn" onClick={() => setEditingUser(u)}>Edit</button>
+              </>
+            )}
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -235,44 +286,76 @@ function TodosTab() {
     }
   };
 
-  const columns = ['assigned', 'pending', 'completed', 'resolved'];
+  const columns = ['assigned', 'pending', 'rejected', 'completed', 'resolved'];
+  const topColumns = ['assigned', 'pending', 'rejected', 'completed'];
+  const resolvedColumn = 'resolved';
 
   if (loading) return <p>Loading...</p>;
 
   return (
     <div className="admin-todos">
       <div className="admin-section-header">
-        <h2>Tasks & Developments</h2>
+        <h2>Todo</h2>
         <button onClick={() => { setEditingTodo(null); setShowForm(true); }}>+ New Task</button>
       </div>
 
       <div className="kanban-board">
-        {columns.map((status) => {
-          const colTodos = todos.filter((t) => t.status === status);
-          return (
-            <div key={status} className="kanban-column" data-status={status}>
-              <div className="kanban-column-header">
-                <span className="kanban-column-title">{status.charAt(0).toUpperCase() + status.slice(1)}</span>
-                <span className="kanban-column-count">{colTodos.length}</span>
+        <div className="kanban-row-top">
+          {topColumns.map((status) => {
+            const colTodos = todos.filter((t) => t.status === status);
+            return (
+              <div key={status} className="kanban-column" data-status={status}>
+                <div className="kanban-column-header">
+                  <span className="kanban-column-title">{status.charAt(0).toUpperCase() + status.slice(1)}</span>
+                  <span className="kanban-column-count">{colTodos.length}</span>
+                </div>
+                <div className="kanban-column-cards">
+                  {colTodos.length === 0 && (
+                    <div className="kanban-empty">No items</div>
+                  )}
+                  {colTodos.map((todo) => (
+                    <TodoCard
+                      key={todo.id}
+                      todo={todo}
+                      onEdit={() => { setEditingTodo(todo); setShowForm(true); }}
+                      onStatusChange={(s) => handleStatusChange(todo, s)}
+                      onDelete={() => handleDelete(todo)}
+                      columns={columns}
+                    />
+                  ))}
+                </div>
               </div>
-              <div className="kanban-column-cards">
-                {colTodos.length === 0 && (
-                  <div className="kanban-empty">No items</div>
-                )}
-                {colTodos.map((todo) => (
-                  <TodoCard
-                    key={todo.id}
-                    todo={todo}
-                    onEdit={() => { setEditingTodo(todo); setShowForm(true); }}
-                    onStatusChange={(s) => handleStatusChange(todo, s)}
-                    onDelete={() => handleDelete(todo)}
-                    columns={columns}
-                  />
-                ))}
+            );
+          })}
+        </div>
+        <div className="kanban-row-bottom">
+          {(() => {
+            const colTodos = todos.filter((t) => t.status === resolvedColumn);
+            return (
+              <div key={resolvedColumn} className="kanban-column kanban-column-resolved" data-status={resolvedColumn}>
+                <div className="kanban-column-header">
+                  <span className="kanban-column-title">Resolved</span>
+                  <span className="kanban-column-count">{colTodos.length}</span>
+                </div>
+                <div className="kanban-column-cards">
+                  {colTodos.length === 0 && (
+                    <div className="kanban-empty">No items</div>
+                  )}
+                  {colTodos.map((todo) => (
+                    <TodoCard
+                      key={todo.id}
+                      todo={todo}
+                      onEdit={() => { setEditingTodo(todo); setShowForm(true); }}
+                      onStatusChange={(s) => handleStatusChange(todo, s)}
+                      onDelete={() => handleDelete(todo)}
+                      columns={columns}
+                    />
+                  ))}
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })()}
+        </div>
       </div>
 
       {showForm && (
