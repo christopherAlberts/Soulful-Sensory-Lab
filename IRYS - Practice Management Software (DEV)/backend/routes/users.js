@@ -72,4 +72,25 @@ router.patch('/:id', async (req, res) => {
   }
 });
 
+router.delete('/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { rows: current } = await pool.query('SELECT id, admin FROM users WHERE id = $1', [id]);
+    if (current.length === 0) return res.status(404).json({ error: 'User not found' });
+    if (current[0].admin) {
+      const { rows: adminCount } = await pool.query('SELECT COUNT(*) as n FROM users WHERE admin = true');
+      if (parseInt(adminCount[0].n, 10) <= 1) {
+        return res.status(400).json({ error: 'Cannot delete the last admin user' });
+      }
+    }
+    const { rows } = await pool.query('DELETE FROM users WHERE id = $1 RETURNING id', [id]);
+    if (rows.length === 0) return res.status(404).json({ error: 'User not found' });
+    res.json({ deleted: true });
+  } catch (err) {
+    if (err.code === '23503') return res.status(400).json({ error: 'Cannot delete user: has linked records' });
+    console.error(err);
+    res.status(500).json({ error: 'Failed to delete user' });
+  }
+});
+
 module.exports = router;

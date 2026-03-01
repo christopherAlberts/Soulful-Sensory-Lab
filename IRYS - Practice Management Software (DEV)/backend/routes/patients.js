@@ -102,4 +102,16 @@ router.patch('/:id', async (req, res) => {
   }
 });
 
+router.delete('/:id', async (req, res) => {
+  try {
+    const { rows } = await pool.query('DELETE FROM patients WHERE id = $1 RETURNING id', [req.params.id]);
+    if (rows.length === 0) return res.status(404).json({ error: 'Patient not found' });
+    res.json({ deleted: true });
+  } catch (err) {
+    if (err.code === '23503') return res.status(400).json({ error: 'Cannot delete patient: has linked appointments' });
+    console.error(err);
+    res.status(500).json({ error: 'Failed to delete patient' });
+  }
+});
+
 module.exports = router;

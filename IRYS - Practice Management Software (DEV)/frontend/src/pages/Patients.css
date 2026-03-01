@@ -28,16 +28,108 @@
   background: var(--accent-hover);
 }
 
-.patient-form {
-  padding: 1.5rem;
-  margin-bottom: 1.5rem;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+.patient-form-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1rem;
 }
 
-.patient-form h3 {
-  margin: 0 0 1rem;
+.patient-form-modal {
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  max-width: 560px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.patient-form-modal::-webkit-scrollbar {
+  display: none;
+}
+
+.patient-form-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.patient-form-header h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.patient-form-close {
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  cursor: pointer;
+  color: var(--text-secondary);
+  padding: 0.25rem;
+  line-height: 1;
+}
+
+.patient-form-close:hover {
+  color: var(--text-primary);
+}
+
+.patient-form-modal form {
+  padding: 1.25rem;
+}
+
+.patient-form-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.patient-form-delete {
+  margin-right: auto;
+  background: #dc2626 !important;
+  color: white !important;
+  border: none !important;
+}
+
+.patient-form-delete:hover {
+  background: #b91c1c !important;
+}
+
+.patient-form-actions button {
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.patient-form-actions button[type="button"] {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+}
+
+.patient-form-actions button[type="submit"] {
+  background: var(--accent);
+  color: white;
+  border: none;
+}
+
+.patient-form-actions button[type="submit"]:hover {
+  background: var(--accent-hover);
 }
 
 .form-grid {

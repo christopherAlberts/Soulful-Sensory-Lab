@@ -169,83 +169,89 @@ function CategoriesTab({ categories, setCategories, loading }) {
 
       <div className="categories-list">
         {categories.map((cat) => (
-          <div key={cat.id} className={`category-item ${editingCategory?.id === cat.id ? 'category-item-editing' : ''}`}>
-            {editingCategory?.id === cat.id ? (
-              <form onSubmit={handleSaveCategory} className="category-edit-form">
-                <div className="category-edit-row">
-                  <label>Name</label>
-                  <input
-                    value={editForm.name}
-                    onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
-                    placeholder="Category name"
-                    required
-                  />
-                </div>
-                <div className="category-edit-row">
-                  <label>Color</label>
-                  <input
-                    type="color"
-                    value={editForm.color}
-                    onChange={(e) => setEditForm((f) => ({ ...f, color: e.target.value }))}
-                    className="category-color-picker"
-                    title="Color"
-                  />
-                </div>
-                <div className="category-edit-row">
-                  <label>Capacity limit</label>
-                  <input
-                    type="number"
-                    value={editForm.capacity_limit}
-                    onChange={(e) => setEditForm((f) => ({ ...f, capacity_limit: e.target.value }))}
-                    placeholder="Optional"
-                    min={0}
-                  />
-                </div>
-                <div className="category-edit-row">
-                  <label>Default duration (min)</label>
-                  <input
-                    type="number"
-                    value={editForm.default_duration_minutes}
-                    onChange={(e) => setEditForm((f) => ({ ...f, default_duration_minutes: e.target.value }))}
-                    placeholder="Optional"
-                    min={1}
-                  />
-                </div>
-                <div className="category-edit-row">
-                  <label>Description</label>
-                  <input
-                    value={editForm.description}
-                    onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
-                    placeholder="Optional"
-                  />
-                </div>
-                <div className="category-edit-actions">
-                  <button type="button" className="category-delete-btn" onClick={() => handleDeleteCategory(cat)}>
-                    Delete
-                  </button>
-                  <button type="button" onClick={() => setEditingCategory(null)}>Cancel</button>
-                  <button type="submit">Save</button>
-                </div>
-              </form>
-            ) : (
-              <>
-                <input
-                  type="color"
-                  value={cat.color}
-                  onChange={(e) => handleUpdateColor(cat.id, e.target.value)}
-                  className="category-color-picker"
-                  title="Change color"
-                />
-                <span className="category-name">{cat.name}</span>
-                {cat.capacity_limit && <span className="category-capacity">Max {cat.capacity_limit}</span>}
-                {cat.default_duration_minutes && <span className="category-duration">{cat.default_duration_minutes} min</span>}
-                {cat.description && <span className="category-desc" title={cat.description}>{cat.description}</span>}
-                <button type="button" className="category-edit-btn" onClick={() => setEditingCategory(cat)}>Edit</button>
-              </>
-            )}
+          <div key={cat.id} className="category-item">
+            <input
+              type="color"
+              value={cat.color}
+              onChange={(e) => handleUpdateColor(cat.id, e.target.value)}
+              className="category-color-picker"
+              title="Change color"
+            />
+            <span className="category-name">{cat.name}</span>
+            {cat.capacity_limit && <span className="category-capacity">Max {cat.capacity_limit}</span>}
+            {cat.default_duration_minutes && <span className="category-duration">{cat.default_duration_minutes} min</span>}
+            {cat.description && <span className="category-desc" title={cat.description}>{cat.description}</span>}
+            <button type="button" className="category-edit-btn" onClick={() => setEditingCategory(cat)}>Edit</button>
           </div>
         ))}
       </div>
+
+      {editingCategory && (
+        <div className="category-edit-overlay" onClick={() => setEditingCategory(null)}>
+          <div className="category-edit-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="category-edit-modal-header">
+              <h3>Edit Category</h3>
+              <button type="button" className="category-edit-close" onClick={() => setEditingCategory(null)}>×</button>
+            </div>
+            <form onSubmit={handleSaveCategory} className="category-edit-form">
+              <div className="category-edit-row">
+                <label>Name</label>
+                <input
+                  value={editForm.name}
+                  onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
+                  placeholder="Category name"
+                  required
+                />
+              </div>
+              <div className="category-edit-row">
+                <label>Color</label>
+                <input
+                  type="color"
+                  value={editForm.color}
+                  onChange={(e) => setEditForm((f) => ({ ...f, color: e.target.value }))}
+                  className="category-color-picker"
+                  title="Color"
+                />
+              </div>
+              <div className="category-edit-row">
+                <label>Capacity limit</label>
+                <input
+                  type="number"
+                  value={editForm.capacity_limit}
+                  onChange={(e) => setEditForm((f) => ({ ...f, capacity_limit: e.target.value }))}
+                  placeholder="Optional"
+                  min={0}
+                />
+              </div>
+              <div className="category-edit-row">
+                <label>Default duration (min)</label>
+                <input
+                  type="number"
+                  value={editForm.default_duration_minutes}
+                  onChange={(e) => setEditForm((f) => ({ ...f, default_duration_minutes: e.target.value }))}
+                  placeholder="Optional"
+                  min={1}
+                />
+              </div>
+              <div className="category-edit-row">
+                <label>Description</label>
+                <input
+                  value={editForm.description}
+                  onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
+                  placeholder="Optional"
+                />
+              </div>
+              <div className="category-edit-actions">
+                <button type="button" className="category-delete-btn" onClick={() => handleDeleteCategory(editingCategory)}>
+                  Delete
+                </button>
+                <button type="button" onClick={() => setEditingCategory(null)}>Cancel</button>
+                <button type="submit">Save</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -277,6 +283,17 @@ function UsersTab({ users, setUsers, loading }) {
     }
   };
 
+  const handleDeleteUser = async () => {
+    if (!editingUser || !confirm(`Delete user "${editingUser.username}"? This cannot be undone.`)) return;
+    try {
+      await axios.delete(`${API_URL}/users/${editingUser.id}`);
+      setUsers((prev) => prev.filter((u) => u.id !== editingUser.id));
+      setEditingUser(null);
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to delete user');
+    }
+  };
+
   if (loading) return <p>Loading...</p>;
 
   return (
@@ -284,53 +301,62 @@ function UsersTab({ users, setUsers, loading }) {
       <h2>User Management</h2>
       <div className="users-list">
         {users.map((u) => (
-          <div key={u.id} className={`user-card ${editingUser?.id === u.id ? 'user-card-editing' : ''}`}>
-            {editingUser?.id === u.id ? (
-              <form onSubmit={handleSaveUser} className="user-edit-form">
-                <div className="user-edit-field">
-                  <label>Username</label>
-                  <span className="user-edit-value">{u.username}</span>
-                </div>
-                <div className="user-edit-field">
-                  <label>Email</label>
-                  <input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} required />
-                </div>
-                <div className="user-edit-field">
-                  <label>Telephone</label>
-                  <input type="tel" value={form.telephone} onChange={(e) => setForm((f) => ({ ...f, telephone: e.target.value }))} />
-                </div>
-                <div className="user-edit-field user-edit-checkboxes">
-                  <label>
-                    <input type="checkbox" checked={form.admin} onChange={(e) => setForm((f) => ({ ...f, admin: e.target.checked }))} />
-                    Admin
-                  </label>
-                  <label>
-                    <input type="checkbox" checked={form.active} onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))} />
-                    Active
-                  </label>
-                </div>
-                <div className="user-edit-actions">
-                  <button type="button" onClick={() => setEditingUser(null)}>Cancel</button>
-                  <button type="submit">Save</button>
-                </div>
-              </form>
-            ) : (
-              <>
-                <div className="user-card-main">
-                  <span className="user-card-username">{u.username}</span>
-                  <span className="user-card-email">{u.email}</span>
-                  <span className="user-card-telephone">{u.telephone || '—'}</span>
-                  <span className="user-card-badges">
-                    {u.admin && <span className="user-badge admin">Admin</span>}
-                    {u.active !== false ? <span className="user-badge active">Active</span> : <span className="user-badge inactive">Inactive</span>}
-                  </span>
-                </div>
-                <button type="button" className="user-edit-btn" onClick={() => setEditingUser(u)}>Edit</button>
-              </>
-            )}
+          <div key={u.id} className="user-card">
+            <div className="user-card-main">
+              <span className="user-card-username">{u.username}</span>
+              <span className="user-card-email">{u.email}</span>
+              <span className="user-card-telephone">{u.telephone || '—'}</span>
+              <span className="user-card-badges">
+                {u.admin && <span className="user-badge admin">Admin</span>}
+                {u.active !== false ? <span className="user-badge active">Active</span> : <span className="user-badge inactive">Inactive</span>}
+              </span>
+            </div>
+            <button type="button" className="user-edit-btn" onClick={() => setEditingUser(u)}>Edit</button>
           </div>
         ))}
       </div>
+
+      {editingUser && (
+        <div className="user-edit-overlay" onClick={() => setEditingUser(null)}>
+          <div className="user-edit-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="user-edit-modal-header">
+              <h3>Edit User</h3>
+              <button type="button" className="user-edit-close" onClick={() => setEditingUser(null)}>×</button>
+            </div>
+            <form onSubmit={handleSaveUser} className="user-edit-form">
+              <div className="user-edit-field">
+                <label>Username</label>
+                <span className="user-edit-value">{editingUser.username}</span>
+              </div>
+              <div className="user-edit-field">
+                <label>Email</label>
+                <input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} required />
+              </div>
+              <div className="user-edit-field">
+                <label>Telephone</label>
+                <input type="tel" value={form.telephone} onChange={(e) => setForm((f) => ({ ...f, telephone: e.target.value }))} />
+              </div>
+              <div className="user-edit-field user-edit-checkboxes">
+                <label>
+                  <input type="checkbox" checked={form.admin} onChange={(e) => setForm((f) => ({ ...f, admin: e.target.checked }))} />
+                  Admin
+                </label>
+                <label>
+                  <input type="checkbox" checked={form.active} onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))} />
+                  Active
+                </label>
+              </div>
+              <div className="user-edit-actions">
+                <button type="button" className="user-edit-delete" onClick={handleDeleteUser}>
+                  Delete
+                </button>
+                <button type="button" onClick={() => setEditingUser(null)}>Cancel</button>
+                <button type="submit">Save</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

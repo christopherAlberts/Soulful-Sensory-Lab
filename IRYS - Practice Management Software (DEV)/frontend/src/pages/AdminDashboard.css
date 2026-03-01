@@ -140,16 +140,57 @@
   border-radius: 8px;
 }
 
-.category-item-editing {
-  flex-direction: column;
-  align-items: stretch;
+.category-edit-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1rem;
 }
 
-.category-edit-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+.category-edit-modal {
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  max-width: 420px;
   width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+}
+
+.category-edit-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.category-edit-modal-header h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.category-edit-close {
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  cursor: pointer;
+  color: var(--text-secondary);
+  padding: 0.25rem;
+  line-height: 1;
+}
+
+.category-edit-close:hover {
+  color: var(--text-primary);
+}
+
+.category-edit-modal .category-edit-form {
+  padding: 1.25rem;
 }
 
 .category-edit-row {
@@ -172,6 +213,13 @@
   border-radius: 6px;
   background: var(--bg-primary);
   color: var(--text-primary);
+}
+
+.category-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
 }
 
 .category-edit-actions {
@@ -421,6 +469,23 @@
 .user-edit-actions {
   display: flex;
   gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.user-edit-delete {
+  margin-right: auto;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  background: #dc2626 !important;
+  color: white !important;
+  border: none !important;
+  cursor: pointer;
+}
+
+.user-edit-delete:hover {
+  background: #b91c1c !important;
 }
 
 .user-edit-actions button {
@@ -441,9 +506,57 @@
   border: none;
 }
 
-.user-card-editing {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+.user-edit-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1rem;
+}
+
+.user-edit-modal {
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  max-width: 420px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+}
+
+.user-edit-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.user-edit-modal-header h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.user-edit-close {
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  cursor: pointer;
+  color: var(--text-secondary);
+  padding: 0.25rem;
+  line-height: 1;
+}
+
+.user-edit-close:hover {
+  color: var(--text-primary);
+}
+
+.user-edit-modal .user-edit-form {
+  padding: 1.25rem;
 }
 
 .admin-settings {

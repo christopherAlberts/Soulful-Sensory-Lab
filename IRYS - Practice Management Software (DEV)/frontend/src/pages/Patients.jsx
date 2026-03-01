@@ -120,6 +120,19 @@ export default function Patients() {
     }
   };
 
+  const handleDeletePatient = async () => {
+    if (!editingPatient || !confirm(`Delete patient ${editingPatient.first_name} ${editingPatient.last_name}? This cannot be undone.`)) return;
+    try {
+      await axios.delete(`${API_URL}/patients/${editingPatient.id}`);
+      setShowForm(false);
+      resetForm();
+      const res = await axios.get(`${API_URL}/patients`);
+      setPatients(res.data);
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to delete patient');
+    }
+  };
+
   const openEdit = (patient) => {
     setSelectedPatient(null);
     setEditingPatient(patient);
@@ -154,28 +167,43 @@ export default function Patients() {
       </div>
 
       {showForm && (
-        <form className="patient-form" onSubmit={handleSubmit}>
-          <h3>{editingPatient ? 'Edit Patient' : 'Onboard New Patient'}</h3>
-          <div className="form-grid">
-            <input name="first_name" placeholder="First name" value={form.first_name} onChange={handleChange} required />
-            <input name="last_name" placeholder="Last name" value={form.last_name} onChange={handleChange} required />
-            <input name="date_of_birth" type="date" placeholder="Date of birth" value={form.date_of_birth} onChange={handleChange} />
-            <input name="id_number" placeholder="ID number" value={form.id_number} onChange={handleChange} />
-            <input name="phone" placeholder="Phone" value={form.phone} onChange={handleChange} />
-            <input name="email" type="email" placeholder="Email" value={form.email} onChange={handleChange} />
-            <input name="address" placeholder="Address" value={form.address} onChange={handleChange} className="span-2" />
-            <input name="insurance_provider" placeholder="Insurance provider" value={form.insurance_provider} onChange={handleChange} />
-            <input name="insurance_policy" placeholder="Insurance policy" value={form.insurance_policy} onChange={handleChange} />
-            <input name="emergency_contact" placeholder="Emergency contact name" value={form.emergency_contact} onChange={handleChange} />
-            <input name="emergency_contact_phone" placeholder="Emergency contact phone" value={form.emergency_contact_phone} onChange={handleChange} />
-            <input name="preferred_language" placeholder="Preferred language" value={form.preferred_language} onChange={handleChange} />
-            <input name="referral_source" placeholder="Referral source" value={form.referral_source} onChange={handleChange} />
-            <input name="allergies" placeholder="Allergies" value={form.allergies} onChange={handleChange} className="span-2" />
-            <textarea name="notes" placeholder="Notes" value={form.notes} onChange={handleChange} className="span-2" rows={2} />
-            <textarea name="medical_notes" placeholder="Medical notes" value={form.medical_notes} onChange={handleChange} className="span-2" rows={3} />
+        <div className="patient-form-overlay" onClick={() => { setShowForm(false); resetForm(); }}>
+          <div className="patient-form-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="patient-form-header">
+              <h3>{editingPatient ? 'Edit Patient' : 'Onboard New Patient'}</h3>
+              <button type="button" className="patient-form-close" onClick={() => { setShowForm(false); resetForm(); }}>×</button>
+            </div>
+            <form onSubmit={handleSubmit}>
+              <div className="form-grid">
+                <input name="first_name" placeholder="First name" value={form.first_name} onChange={handleChange} required />
+                <input name="last_name" placeholder="Last name" value={form.last_name} onChange={handleChange} required />
+                <input name="date_of_birth" type="date" placeholder="Date of birth" value={form.date_of_birth} onChange={handleChange} />
+                <input name="id_number" placeholder="ID number" value={form.id_number} onChange={handleChange} />
+                <input name="phone" placeholder="Phone" value={form.phone} onChange={handleChange} />
+                <input name="email" type="email" placeholder="Email" value={form.email} onChange={handleChange} />
+                <input name="address" placeholder="Address" value={form.address} onChange={handleChange} className="span-2" />
+                <input name="insurance_provider" placeholder="Insurance provider" value={form.insurance_provider} onChange={handleChange} />
+                <input name="insurance_policy" placeholder="Insurance policy" value={form.insurance_policy} onChange={handleChange} />
+                <input name="emergency_contact" placeholder="Emergency contact name" value={form.emergency_contact} onChange={handleChange} />
+                <input name="emergency_contact_phone" placeholder="Emergency contact phone" value={form.emergency_contact_phone} onChange={handleChange} />
+                <input name="preferred_language" placeholder="Preferred language" value={form.preferred_language} onChange={handleChange} />
+                <input name="referral_source" placeholder="Referral source" value={form.referral_source} onChange={handleChange} />
+                <input name="allergies" placeholder="Allergies" value={form.allergies} onChange={handleChange} className="span-2" />
+                <textarea name="notes" placeholder="Notes" value={form.notes} onChange={handleChange} className="span-2" rows={2} />
+                <textarea name="medical_notes" placeholder="Medical notes" value={form.medical_notes} onChange={handleChange} className="span-2" rows={3} />
+              </div>
+              <div className="patient-form-actions">
+                {editingPatient && (
+                  <button type="button" className="patient-form-delete" onClick={handleDeletePatient}>
+                    Delete
+                  </button>
+                )}
+                <button type="button" onClick={() => { setShowForm(false); resetForm(); }}>Cancel</button>
+                <button type="submit">{editingPatient ? 'Update Patient' : 'Create Patient'}</button>
+              </div>
+            </form>
           </div>
-          <button type="submit">{editingPatient ? 'Update Patient' : 'Create Patient'}</button>
-        </form>
+        </div>
       )}
 
       <div className="patients-search">

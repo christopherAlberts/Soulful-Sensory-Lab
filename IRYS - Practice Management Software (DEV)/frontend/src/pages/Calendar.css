@@ -118,6 +118,7 @@
 
 .calendar-wrapper {
   display: flex;
+  align-items: flex-start;
   gap: 1rem;
   flex: 1;
   min-width: 0;
