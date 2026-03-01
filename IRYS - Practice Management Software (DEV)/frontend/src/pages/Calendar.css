@@ -299,6 +299,68 @@
 
 .time-header {
   border-right: 1px solid var(--border);
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.calendar-timeslot-toggle {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 1.1rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s;
+}
+
+.calendar-timeslot-toggle:hover {
+  background: var(--border);
+}
+
+.calendar-grid-list {
+  grid-template-rows: 52px minmax(200px, 1fr);
+}
+
+.day-list-spacer {
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-primary);
+}
+
+.day-list-column {
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  overflow-y: auto;
+  min-height: 0;
+  cursor: pointer;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.day-list-column::-webkit-scrollbar {
+  display: none;
+}
+
+.day-list-column:hover {
+  background: rgba(14, 165, 233, 0.04);
+}
+
+.day-list-column:last-child {
+  border-right: none;
+}
+
+.day-list-column .appointment-block {
+  flex: 0 0 auto;
 }
 
 .day-header {
@@ -621,6 +683,16 @@
   /* Taller slots on mobile */
   .calendar-grid {
     grid-template-rows: 48px repeat(18, 72px) !important;
+  }
+
+  .calendar-grid-list {
+    grid-template-rows: 48px minmax(150px, 1fr) !important;
+  }
+
+  .calendar-timeslot-toggle {
+    width: 28px;
+    height: 28px;
+    font-size: 1rem;
   }
 
   .time-slot {

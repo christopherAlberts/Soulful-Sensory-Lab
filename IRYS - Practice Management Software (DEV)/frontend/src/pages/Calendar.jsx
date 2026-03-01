@@ -41,6 +41,20 @@ export default function Calendar() {
   });
   const [mobileCategoriesOpen, setMobileCategoriesOpen] = useState(false);
   const [isNarrow, setIsNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 768);
+  const [showTimeslots, setShowTimeslots] = useState(() => {
+    try {
+      const saved = localStorage.getItem('iris_calendar_timeslots');
+      return saved !== null ? JSON.parse(saved) : true;
+    } catch { return true; }
+  });
+
+  const toggleTimeslots = () => {
+    setShowTimeslots((prev) => {
+      const next = !prev;
+      localStorage.setItem('iris_calendar_timeslots', JSON.stringify(next));
+      return next;
+    });
+  };
 
   useEffect(() => {
     const check = () => setIsNarrow(window.innerWidth <= 768);
@@ -258,10 +272,20 @@ export default function Calendar() {
             </div>
           </div>
           <div
-            className={`calendar-grid calendar-grid-${view}`}
+            className={`calendar-grid calendar-grid-${view} ${showTimeslots ? 'calendar-grid-timeslots' : 'calendar-grid-list'}`}
             style={{ gridTemplateColumns: `50px repeat(${days.length}, minmax(0, 1fr))` }}
           >
-            <div className="time-header" />
+            <div className="time-header">
+              <button
+                type="button"
+                className="calendar-timeslot-toggle"
+                onClick={toggleTimeslots}
+                title={showTimeslots ? 'Switch to list view (no time slots)' : 'Switch to time slots view'}
+                aria-label={showTimeslots ? 'Switch to list view' : 'Switch to time slots view'}
+              >
+                {showTimeslots ? '☰' : '🕐'}
+              </button>
+            </div>
             {days.map((day) => (
               <div
                 key={day.toISOString()}
@@ -273,26 +297,68 @@ export default function Calendar() {
                 <span className="day-header-date">{day.getDate()}</span>
               </div>
             ))}
-            {hours.map((h) => (
-              <Fragment key={h}>
-                <div className="time-slot">
-                  {String(h).padStart(2, '0')}:00
-                </div>
+            {showTimeslots ? (
+              hours.map((h) => (
+                <Fragment key={h}>
+                  <div className="time-slot">
+                    {String(h).padStart(2, '0')}:00
+                  </div>
+                  {days.map((day) => {
+                    const slotAppts = getAppointmentsForSlot(day, h);
+                    return (
+                      <div
+                        key={`${day.toISOString()}-${h}`}
+                        className="day-slot"
+                        onClick={() => {
+                          if (slotAppts.length === 0) {
+                            setSelectedAppointment(null);
+                            setFormSlot({ date: new Date(day), hour: h });
+                            setShowAppointmentForm(true);
+                          }
+                        }}
+                      >
+                        {slotAppts.map((a) => (
+                          <div
+                            key={a.id}
+                            className="appointment-block"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedAppointment(a);
+                              setShowAppointmentForm(true);
+                            }}
+                            style={{ backgroundColor: a.category_color || '#3B82F6' }}
+                            title={`${a.category_name || 'Appointment'}${a.patient_first_name || a.patient_last_name ? ` — ${a.patient_first_name || ''} ${a.patient_last_name || ''}` : ''}${a.title ? ` — ${a.title}` : ''} (click to edit)`}
+                          >
+                            <span className="appt-time">
+                              {new Date(a.start_time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                            <span className="appt-title">{a.title || a.category_name || 'Appointment'}</span>
+                            {(a.patient_first_name || a.patient_last_name) && (
+                              <span className="appt-patient">{[a.patient_first_name, a.patient_last_name].filter(Boolean).join(' ')}</span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </Fragment>
+              ))
+            ) : (
+              <>
+                <div className="day-list-spacer" />
                 {days.map((day) => {
-                  const slotAppts = getAppointmentsForSlot(day, h);
+                  const dayAppts = dayApptsFiltered(day).sort((a, b) => new Date(a.start_time) - new Date(b.start_time));
                   return (
                     <div
-                      key={`${day.toISOString()}-${h}`}
-                      className="day-slot"
+                      key={day.toISOString()}
+                      className="day-list-column"
                       onClick={() => {
-                        if (slotAppts.length === 0) {
-                          setSelectedAppointment(null);
-                          setFormSlot({ date: new Date(day), hour: h });
-                          setShowAppointmentForm(true);
-                        }
+                        setSelectedAppointment(null);
+                        setFormSlot({ date: new Date(day), hour: 9 });
+                        setShowAppointmentForm(true);
                       }}
                     >
-                      {slotAppts.map((a) => (
+                      {dayAppts.map((a) => (
                         <div
                           key={a.id}
                           className="appointment-block"
@@ -316,8 +382,8 @@ export default function Calendar() {
                     </div>
                   );
                 })}
-              </Fragment>
-            ))}
+              </>
+            )}
           </div>
         </div>
       )}
