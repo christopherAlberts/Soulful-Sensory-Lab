@@ -434,6 +434,45 @@
   background: rgba(14, 165, 233, 0.08);
 }
 
+.day-slot-drag-over {
+  background: rgba(14, 165, 233, 0.15);
+  outline: 2px dashed var(--accent);
+}
+
+.appointment-block {
+  cursor: grab;
+}
+
+.appointment-block:active {
+  cursor: grabbing;
+}
+
+.appointment-dragging {
+  opacity: 0.6;
+}
+
+.day-list-column-drag-over {
+  background: rgba(14, 165, 233, 0.08);
+}
+
+.day-list-drop-zone {
+  min-height: 8px;
+  flex-shrink: 0;
+  transition: min-height 0.15s, background 0.15s;
+}
+
+.day-list-drop-zone:hover,
+.day-list-drop-zone-active {
+  min-height: 24px;
+  background: rgba(14, 165, 233, 0.12);
+  border-radius: 4px;
+}
+
+.appointment-block-drag-over {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+}
+
 .calendar-month,
 .calendar-year {
   flex: 1;
@@ -623,6 +662,23 @@
 
 .month-cell-clickable:hover {
   background: rgba(14, 165, 233, 0.06);
+}
+
+.month-cell-drag-over {
+  background: rgba(14, 165, 233, 0.12);
+  outline: 2px dashed var(--accent);
+}
+
+.month-appt {
+  cursor: grab;
+}
+
+.month-appt:active {
+  cursor: grabbing;
+}
+
+.month-appt.appointment-dragging {
+  opacity: 0.6;
 }
 
 @media (max-width: 768px) {

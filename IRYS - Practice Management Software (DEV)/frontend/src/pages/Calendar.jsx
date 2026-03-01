@@ -206,6 +206,125 @@ export default function Calendar() {
     });
   };
 
+  const handleAppointmentDragStart = (e, appointment) => {
+    e.dataTransfer.setData('application/json', JSON.stringify({
+      id: appointment.id,
+      start_time: appointment.start_time,
+      end_time: appointment.end_time,
+    }));
+    e.dataTransfer.effectAllowed = 'move';
+    e.target.classList.add('appointment-dragging');
+  };
+
+  const handleAppointmentDragEnd = (e) => {
+    e.target.classList.remove('appointment-dragging');
+  };
+
+  const handleSlotDragOver = (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    e.currentTarget.classList.add('day-slot-drag-over');
+  };
+
+  const handleSlotDragLeave = (e) => {
+    e.currentTarget.classList.remove('day-slot-drag-over');
+  };
+
+  const handleSlotDrop = async (e, day, hour) => {
+    e.preventDefault();
+    e.currentTarget.classList.remove('day-slot-drag-over');
+    const data = e.dataTransfer.getData('application/json');
+    if (!data) return;
+    const { id, start_time, end_time } = JSON.parse(data);
+    const durationMs = new Date(end_time) - new Date(start_time);
+    const newStart = new Date(day);
+    newStart.setHours(hour, 0, 0, 0);
+    const newEnd = new Date(newStart.getTime() + durationMs);
+    try {
+      await axios.patch(`${API_URL}/appointments/${id}`, {
+        start_time: newStart.toISOString(),
+        end_time: newEnd.toISOString(),
+      });
+      fetchData();
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to move appointment');
+    }
+  };
+
+  const handleListColumnDragOver = (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    e.currentTarget.classList.add('day-list-column-drag-over');
+  };
+
+  const handleListColumnDragLeave = (e) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) {
+      e.currentTarget.classList.remove('day-list-column-drag-over');
+    }
+  };
+
+  const handleMonthCellDrop = async (e, targetDate) => {
+    e.preventDefault();
+    e.currentTarget.classList.remove('month-cell-drag-over');
+    const data = e.dataTransfer.getData('application/json');
+    if (!data) return;
+    const { id, start_time, end_time } = JSON.parse(data);
+    const oldStart = new Date(start_time);
+    const durationMs = new Date(end_time) - oldStart;
+    const newStart = new Date(targetDate);
+    newStart.setHours(oldStart.getHours(), oldStart.getMinutes(), 0, 0);
+    const newEnd = new Date(newStart.getTime() + durationMs);
+    try {
+      await axios.patch(`${API_URL}/appointments/${id}`, {
+        start_time: newStart.toISOString(),
+        end_time: newEnd.toISOString(),
+      });
+      fetchData();
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to move appointment');
+    }
+  };
+
+  const handleListColumnDrop = async (e, day, insertAfterIndex = -1) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.closest('.day-list-column')?.classList.remove('day-list-column-drag-over');
+    const data = e.dataTransfer.getData('application/json');
+    if (!data) return;
+    const { id, start_time, end_time } = JSON.parse(data);
+    const durationMs = new Date(end_time) - new Date(start_time);
+    const dayApptsFull = dayApptsFiltered(day).sort((a, b) => new Date(a.start_time) - new Date(b.start_time));
+    const draggedIdx = dayApptsFull.findIndex((a) => a.id === id);
+    const dayAppts = dayApptsFull.filter((a) => a.id !== id);
+    const adjustedIndex = draggedIdx >= 0 && draggedIdx < insertAfterIndex ? insertAfterIndex - 1 : insertAfterIndex;
+    let newStart;
+    if (dayAppts.length === 0 || adjustedIndex <= 0) {
+      const d = new Date(day);
+      d.setHours(9, 0, 0, 0);
+      newStart = d;
+    } else if (adjustedIndex >= dayAppts.length) {
+      const lastEnd = new Date(dayAppts[dayAppts.length - 1].end_time);
+      newStart = new Date(lastEnd);
+    } else {
+      const prevEnd = new Date(dayAppts[adjustedIndex - 1].end_time);
+      const nextStart = new Date(dayAppts[adjustedIndex].start_time);
+      const slotStart = prevEnd.getTime();
+      const slotEnd = nextStart.getTime();
+      const latestStart = slotEnd - durationMs;
+      newStart = new Date(Math.max(slotStart, latestStart));
+    }
+    const newEnd = new Date(newStart.getTime() + durationMs);
+    try {
+      await axios.patch(`${API_URL}/appointments/${id}`, {
+        start_time: newStart.toISOString(),
+        end_time: newEnd.toISOString(),
+      });
+      fetchData();
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to move appointment');
+    }
+  };
+
   if (loading) return <div className="calendar-loading">Loading calendar...</div>;
 
   const dayApptsFiltered = (date) =>
@@ -316,18 +435,24 @@ export default function Calendar() {
                             setShowAppointmentForm(true);
                           }
                         }}
+                        onDragOver={handleSlotDragOver}
+                        onDragLeave={handleSlotDragLeave}
+                        onDrop={(e) => handleSlotDrop(e, day, h)}
                       >
                         {slotAppts.map((a) => (
                           <div
                             key={a.id}
                             className="appointment-block"
+                            draggable
+                            onDragStart={(e) => handleAppointmentDragStart(e, a)}
+                            onDragEnd={handleAppointmentDragEnd}
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelectedAppointment(a);
                               setShowAppointmentForm(true);
                             }}
                             style={{ backgroundColor: a.category_color || '#3B82F6' }}
-                            title={`${a.category_name || 'Appointment'}${a.patient_first_name || a.patient_last_name ? ` — ${a.patient_first_name || ''} ${a.patient_last_name || ''}` : ''}${a.title ? ` — ${a.title}` : ''} (click to edit)`}
+                            title={`${a.category_name || 'Appointment'}${a.patient_first_name || a.patient_last_name ? ` — ${a.patient_first_name || ''} ${a.patient_last_name || ''}` : ''}${a.title ? ` — ${a.title}` : ''} (drag to move, click to edit)`}
                           >
                             <span className="appt-time">
                               {new Date(a.start_time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
@@ -357,28 +482,67 @@ export default function Calendar() {
                         setFormSlot({ date: new Date(day), hour: 9 });
                         setShowAppointmentForm(true);
                       }}
+                      onDragOver={handleListColumnDragOver}
+                      onDragLeave={handleListColumnDragLeave}
+                      onDrop={(e) => handleListColumnDrop(e, day, dayAppts.length)}
                     >
-                      {dayAppts.map((a) => (
-                        <div
-                          key={a.id}
-                          className="appointment-block"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedAppointment(a);
-                            setShowAppointmentForm(true);
-                          }}
-                          style={{ backgroundColor: a.category_color || '#3B82F6' }}
-                          title={`${a.category_name || 'Appointment'}${a.patient_first_name || a.patient_last_name ? ` — ${a.patient_first_name || ''} ${a.patient_last_name || ''}` : ''}${a.title ? ` — ${a.title}` : ''} (click to edit)`}
-                        >
-                          <span className="appt-time">
-                            {new Date(a.start_time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
-                          </span>
-                          <span className="appt-title">{a.title || a.category_name || 'Appointment'}</span>
-                          {(a.patient_first_name || a.patient_last_name) && (
-                            <span className="appt-patient">{[a.patient_first_name, a.patient_last_name].filter(Boolean).join(' ')}</span>
-                          )}
-                        </div>
+                      {dayAppts.map((a, idx) => (
+                        <Fragment key={a.id}>
+                          <div
+                            className="day-list-drop-zone"
+                            onClick={(e) => e.stopPropagation()}
+                            onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('day-list-drop-zone-active'); }}
+                            onDragLeave={(e) => { e.currentTarget.classList.remove('day-list-drop-zone-active'); }}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              e.currentTarget.classList.remove('day-list-drop-zone-active');
+                              handleListColumnDrop(e, day, idx);
+                            }}
+                          />
+                          <div
+                            className="appointment-block appointment-block-drop-target"
+                            draggable
+                            onDragStart={(e) => handleAppointmentDragStart(e, a)}
+                            onDragEnd={handleAppointmentDragEnd}
+                            onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('appointment-block-drag-over'); }}
+                            onDragLeave={(e) => { e.currentTarget.classList.remove('appointment-block-drag-over'); }}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              e.currentTarget.classList.remove('appointment-block-drag-over');
+                              handleListColumnDrop(e, day, idx);
+                            }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedAppointment(a);
+                              setShowAppointmentForm(true);
+                            }}
+                            style={{ backgroundColor: a.category_color || '#3B82F6' }}
+                            title={`${a.category_name || 'Appointment'}${a.patient_first_name || a.patient_last_name ? ` — ${a.patient_first_name || ''} ${a.patient_last_name || ''}` : ''}${a.title ? ` — ${a.title}` : ''} (drag to move, click to edit)`}
+                          >
+                            <span className="appt-time">
+                              {new Date(a.start_time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                            <span className="appt-title">{a.title || a.category_name || 'Appointment'}</span>
+                            {(a.patient_first_name || a.patient_last_name) && (
+                              <span className="appt-patient">{[a.patient_first_name, a.patient_last_name].filter(Boolean).join(' ')}</span>
+                            )}
+                          </div>
+                        </Fragment>
                       ))}
+                      <div
+                        className="day-list-drop-zone day-list-drop-zone-last"
+                        onClick={(e) => e.stopPropagation()}
+                        onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('day-list-drop-zone-active'); }}
+                        onDragLeave={(e) => { e.currentTarget.classList.remove('day-list-drop-zone-active'); }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          e.currentTarget.classList.remove('day-list-drop-zone-active');
+                          handleListColumnDrop(e, day, dayAppts.length);
+                        }}
+                      />
                     </div>
                   );
                 })}
@@ -425,7 +589,15 @@ export default function Calendar() {
               for (let i = 0; i < startPad; i++) {
                 const padDate = new Date(year, month, -startPad + i + 1);
                 cells.push(
-                  <div key={`pad-${i}`} className="month-cell empty month-cell-clickable" onClick={() => { setCurrentDate(padDate); setView('day'); }} title="Click to view this day">
+                  <div
+                    key={`pad-${i}`}
+                    className="month-cell empty month-cell-clickable"
+                    onClick={() => { setCurrentDate(padDate); setView('day'); }}
+                    title="Click to view this day"
+                    onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('month-cell-drag-over'); }}
+                    onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('month-cell-drag-over'); }}
+                    onDrop={(e) => { e.stopPropagation(); handleMonthCellDrop(e, padDate); }}
+                  >
                     {padDate.getDate()}
                   </div>
                 );
@@ -439,6 +611,9 @@ export default function Calendar() {
                     className="month-cell month-cell-clickable"
                     onClick={() => { setCurrentDate(new Date(date)); setView('day'); }}
                     title="Click to view this day"
+                    onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('month-cell-drag-over'); }}
+                    onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('month-cell-drag-over'); }}
+                    onDrop={(e) => { e.stopPropagation(); handleMonthCellDrop(e, date); }}
                   >
                     <span className="month-day-num">{d}</span>
                     {dayAppts.length > 0 && (
@@ -447,8 +622,11 @@ export default function Calendar() {
                           <div
                             key={a.id}
                             className="month-appt"
+                            draggable
+                            onDragStart={(e) => handleAppointmentDragStart(e, a)}
+                            onDragEnd={handleAppointmentDragEnd}
                             style={{ backgroundColor: a.category_color || '#3B82F6' }}
-                            title={`${a.category_name || 'Appointment'} — ${[a.patient_first_name, a.patient_last_name].filter(Boolean).join(' ') || 'No patient'} (click to edit)`}
+                            title={`${a.category_name || 'Appointment'} — ${[a.patient_first_name, a.patient_last_name].filter(Boolean).join(' ') || 'No patient'} (drag to move, click to edit)`}
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelectedAppointment(a);
@@ -472,7 +650,15 @@ export default function Calendar() {
               for (let i = 0; i < endPad; i++) {
                 const padDate = new Date(year, month, daysInMonth + i + 1);
                 cells.push(
-                  <div key={`end-${i}`} className="month-cell empty month-cell-clickable" onClick={() => { setCurrentDate(padDate); setView('day'); }} title="Click to view this day">
+                  <div
+                    key={`end-${i}`}
+                    className="month-cell empty month-cell-clickable"
+                    onClick={() => { setCurrentDate(padDate); setView('day'); }}
+                    title="Click to view this day"
+                    onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('month-cell-drag-over'); }}
+                    onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('month-cell-drag-over'); }}
+                    onDrop={(e) => { e.stopPropagation(); handleMonthCellDrop(e, padDate); }}
+                  >
                     {padDate.getDate()}
                   </div>
                 );
