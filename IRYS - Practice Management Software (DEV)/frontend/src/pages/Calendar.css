@@ -307,6 +307,14 @@
   border-right: none;
 }
 
+.day-header-clickable {
+  cursor: pointer;
+}
+
+.day-header-clickable:hover {
+  background: var(--border);
+}
+
 .day-header-weekday {
   font-size: 0.8rem;
   font-weight: 600;
@@ -439,6 +447,15 @@
 
 .month-cell.empty {
   background: var(--bg-primary);
+  color: var(--text-secondary);
+}
+
+.month-cell.empty.month-cell-clickable {
+  cursor: pointer;
+}
+
+.month-cell.empty.month-cell-clickable:hover {
+  background: var(--border);
 }
 
 .month-day-num {

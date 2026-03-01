@@ -1,0 +1,123 @@
+.todo-form-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1rem;
+}
+
+.todo-form-modal {
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  max-width: 480px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.todo-form-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.todo-form-header h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.todo-form-close {
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  cursor: pointer;
+  color: var(--text-secondary);
+  padding: 0.25rem;
+  line-height: 1;
+}
+
+.todo-form-close:hover {
+  color: var(--text-primary);
+}
+
+.todo-form-modal form {
+  padding: 1.25rem;
+}
+
+.todo-form-row {
+  margin-bottom: 1rem;
+}
+
+.todo-form-row label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 500;
+  margin-bottom: 0.35rem;
+  color: var(--text-secondary);
+}
+
+.todo-form-row input,
+.todo-form-row select,
+.todo-form-row textarea {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 0.95rem;
+}
+
+.todo-form-row textarea {
+  resize: vertical;
+  min-height: 60px;
+}
+
+.todo-form-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.todo-form-actions button {
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.todo-form-actions button[type="button"] {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+}
+
+.todo-form-actions button[type="submit"] {
+  background: var(--accent);
+  color: white;
+  border: none;
+}
+
+.todo-form-actions button[type="submit"]:hover {
+  background: var(--accent-hover);
+}
+
+.todo-form-delete {
+  margin-right: auto;
+  background: none !important;
+  border: none !important;
+  color: #dc2626 !important;
+}
+
+.todo-form-delete:hover {
+  text-decoration: underline;
+}

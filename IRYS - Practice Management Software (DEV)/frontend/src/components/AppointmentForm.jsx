@@ -49,22 +49,22 @@ export default function AppointmentForm({ categories, patients, initialSlot, app
   }, [appointment?.id]);
 
   useEffect(() => {
+    const defaultCat = categories.find((c) => c.name?.toUpperCase() === 'WALK IN') || categories[0];
     if (initialSlot && !appointment) {
       const { date, hour } = initialSlot;
       const start = new Date(date);
       start.setHours(hour, 0, 0, 0);
       const end = new Date(start);
-      const cat = categories[0];
-      const duration = cat?.default_duration_minutes || 15;
+      const duration = defaultCat?.default_duration_minutes || 15;
       end.setMinutes(end.getMinutes() + duration);
       setForm((f) => ({
         ...f,
         start_time: toDatetimeLocal(start),
         end_time: toDatetimeLocal(end),
-        category_id: cat?.id || '',
+        category_id: defaultCat?.id || '',
       }));
     } else if (categories.length > 0 && !appointment) {
-      setForm((f) => (f.category_id ? f : { ...f, category_id: categories[0].id }));
+      setForm((f) => (f.category_id ? f : { ...f, category_id: defaultCat?.id || categories[0]?.id }));
     }
   }, [initialSlot, categories, appointment]);
 

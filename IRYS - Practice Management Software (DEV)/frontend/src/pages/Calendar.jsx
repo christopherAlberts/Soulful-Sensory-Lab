@@ -263,7 +263,12 @@ export default function Calendar() {
           >
             <div className="time-header" />
             {days.map((day) => (
-              <div key={day.toISOString()} className="day-header">
+              <div
+                key={day.toISOString()}
+                className="day-header day-header-clickable"
+                onClick={() => { setCurrentDate(new Date(day)); setView('day'); }}
+                title="Click to view this day"
+              >
                 <span className="day-header-weekday">{day.toLocaleDateString('en-GB', { weekday: isNarrow ? 'short' : 'long' })}</span>
                 <span className="day-header-date">{day.getDate()}</span>
               </div>
@@ -354,20 +359,23 @@ export default function Calendar() {
               const startPad = (first.getDay() + 6) % 7;
               const daysInMonth = last.getDate();
               const cells = [];
-              for (let i = 0; i < startPad; i++) cells.push(<div key={`pad-${i}`} className="month-cell empty" />);
+              for (let i = 0; i < startPad; i++) {
+                const padDate = new Date(year, month, -startPad + i + 1);
+                cells.push(
+                  <div key={`pad-${i}`} className="month-cell empty month-cell-clickable" onClick={() => { setCurrentDate(padDate); setView('day'); }} title="Click to view this day">
+                    {padDate.getDate()}
+                  </div>
+                );
+              }
               for (let d = 1; d <= daysInMonth; d++) {
                 const date = new Date(year, month, d);
                 const dayAppts = dayApptsFiltered(date);
                 cells.push(
                   <div
                     key={d}
-                    className={`month-cell ${dayAppts.length > 0 ? 'month-cell-clickable' : ''}`}
-                    onClick={() => {
-                      if (dayAppts.length > 0) {
-                        setSelectedAppointment(dayAppts[0]);
-                        setShowAppointmentForm(true);
-                      }
-                    }}
+                    className="month-cell month-cell-clickable"
+                    onClick={() => { setCurrentDate(new Date(date)); setView('day'); }}
+                    title="Click to view this day"
                   >
                     <span className="month-day-num">{d}</span>
                     {dayAppts.length > 0 && (
@@ -393,6 +401,16 @@ export default function Calendar() {
                         {dayAppts.length > 3 && <span className="month-more">+{dayAppts.length - 3}</span>}
                       </div>
                     )}
+                  </div>
+                );
+              }
+              const totalCells = Math.ceil((startPad + daysInMonth) / 7) * 7;
+              const endPad = totalCells - startPad - daysInMonth;
+              for (let i = 0; i < endPad; i++) {
+                const padDate = new Date(year, month, daysInMonth + i + 1);
+                cells.push(
+                  <div key={`end-${i}`} className="month-cell empty month-cell-clickable" onClick={() => { setCurrentDate(padDate); setView('day'); }} title="Click to view this day">
+                    {padDate.getDate()}
                   </div>
                 );
               }

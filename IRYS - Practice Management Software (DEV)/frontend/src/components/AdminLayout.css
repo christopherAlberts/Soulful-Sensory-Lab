@@ -1,4 +1,21 @@
+.admin-layout {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 100%;
+}
+
+@media (min-width: 769px) {
+  .admin-layout {
+    padding: 0 1rem;
+    width: 100%;
+  }
+}
+
 .admin-layout-nav {
+  flex-shrink: 0;
   display: flex;
   gap: 1rem;
   margin-bottom: 1rem;

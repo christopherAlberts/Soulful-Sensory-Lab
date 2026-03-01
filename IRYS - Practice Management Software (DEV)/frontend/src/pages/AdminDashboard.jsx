@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
+import TodoForm from '../components/TodoForm';
 import './AdminDashboard.css';
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
@@ -16,13 +17,15 @@ export default function AdminDashboard() {
       axios.get(`${API_URL}/categories`).then((res) => setCategories(res.data)).catch(console.error).finally(() => setLoading(false));
     } else if (activeTab === 'users') {
       axios.get(`${API_URL}/users`).then((res) => setUsers(res.data)).catch(console.error).finally(() => setLoading(false));
+    } else if (activeTab === 'todos') {
+      axios.get(`${API_URL}/users`).then((res) => setUsers(res.data)).catch(() => {}).finally(() => setLoading(false));
     } else {
       setLoading(false);
     }
   }, [activeTab]);
 
   return (
-    <div className="admin-dashboard">
+    <div className={`admin-dashboard ${activeTab === 'todos' ? 'admin-dashboard-todos' : ''}`}>
       <div className="admin-header">
         <h1>Admin Dashboard</h1>
         <Link to="/admin/docs" className="admin-docs-link">
@@ -31,7 +34,7 @@ export default function AdminDashboard() {
       </div>
 
       <nav className="admin-tabs">
-        {['categories', 'users', 'settings'].map((tab) => (
+        {['categories', 'users', 'todos', 'settings'].map((tab) => (
           <button
             key={tab}
             className={activeTab === tab ? 'active' : ''}
@@ -42,12 +45,15 @@ export default function AdminDashboard() {
         ))}
       </nav>
 
-      <div className="admin-content">
+      <div className={`admin-content ${activeTab === 'todos' ? 'admin-content-todos' : ''}`}>
         {activeTab === 'categories' && (
           <CategoriesTab categories={categories} setCategories={setCategories} loading={loading} />
         )}
         {activeTab === 'users' && (
           <UsersTab users={users} setUsers={setUsers} loading={loading} />
+        )}
+        {activeTab === 'todos' && (
+          <TodosTab />
         )}
         {activeTab === 'settings' && (
           <div className="admin-settings">
@@ -169,6 +175,158 @@ function UsersTab({ users, setUsers, loading }) {
             ))}
           </tbody>
         </table>
+      </div>
+    </div>
+  );
+}
+
+function TodosTab() {
+  const [todos, setTodos] = useState([]);
+  const [adminUsers, setAdminUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [editingTodo, setEditingTodo] = useState(null);
+
+  const fetchTodos = () => {
+    axios.get(`${API_URL}/todos`)
+      .then((res) => setTodos(res.data))
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchTodos();
+    axios.get(`${API_URL}/users`).then((res) => setAdminUsers(res.data.filter((u) => u.admin))).catch(() => {});
+  }, []);
+
+  const handleSave = async (data) => {
+    try {
+      if (editingTodo) {
+        await axios.patch(`${API_URL}/todos/${editingTodo.id}`, data);
+      } else {
+        await axios.post(`${API_URL}/todos`, data);
+      }
+      setShowForm(false);
+      setEditingTodo(null);
+      fetchTodos();
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to save');
+    }
+  };
+
+  const handleStatusChange = async (todo, newStatus) => {
+    try {
+      await axios.patch(`${API_URL}/todos/${todo.id}/status`, { status: newStatus });
+      fetchTodos();
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to update');
+    }
+  };
+
+  const handleDelete = async (todo) => {
+    if (!confirm(`Delete #${todo.todo_number}?`)) return;
+    try {
+      await axios.delete(`${API_URL}/todos/${todo.id}`);
+      setShowForm(false);
+      setEditingTodo(null);
+      fetchTodos();
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to delete');
+    }
+  };
+
+  const columns = ['assigned', 'pending', 'completed', 'resolved'];
+
+  if (loading) return <p>Loading...</p>;
+
+  return (
+    <div className="admin-todos">
+      <div className="admin-section-header">
+        <h2>Tasks & Developments</h2>
+        <button onClick={() => { setEditingTodo(null); setShowForm(true); }}>+ New Task</button>
+      </div>
+
+      <div className="kanban-board">
+        {columns.map((status) => {
+          const colTodos = todos.filter((t) => t.status === status);
+          return (
+            <div key={status} className="kanban-column" data-status={status}>
+              <div className="kanban-column-header">
+                <span className="kanban-column-title">{status.charAt(0).toUpperCase() + status.slice(1)}</span>
+                <span className="kanban-column-count">{colTodos.length}</span>
+              </div>
+              <div className="kanban-column-cards">
+                {colTodos.length === 0 && (
+                  <div className="kanban-empty">No items</div>
+                )}
+                {colTodos.map((todo) => (
+                  <TodoCard
+                    key={todo.id}
+                    todo={todo}
+                    onEdit={() => { setEditingTodo(todo); setShowForm(true); }}
+                    onStatusChange={(s) => handleStatusChange(todo, s)}
+                    onDelete={() => handleDelete(todo)}
+                    columns={columns}
+                  />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {showForm && (
+        <TodoForm
+          todo={editingTodo}
+          adminUsers={adminUsers}
+          onSave={handleSave}
+          onClose={() => { setShowForm(false); setEditingTodo(null); }}
+          onDelete={editingTodo ? () => handleDelete(editingTodo) : undefined}
+        />
+      )}
+    </div>
+  );
+}
+
+function TodoCard({ todo, onEdit, onStatusChange, onDelete, columns }) {
+  let tags = [];
+  try {
+    tags = Array.isArray(todo.tags) ? todo.tags : (todo.tags ? JSON.parse(todo.tags) : []);
+  } catch { tags = []; }
+
+  return (
+    <div className="todo-card" onClick={onEdit}>
+      <div className="todo-card-header">
+        <span className="todo-card-number">#{todo.todo_number}</span>
+        <span className={`todo-card-priority todo-priority-${todo.priority || 'medium'}`}>
+          {todo.priority || 'medium'}
+        </span>
+      </div>
+      <div className="todo-card-name">{todo.name}</div>
+      {todo.description && (
+        <div className="todo-card-desc">{todo.description.slice(0, 80)}{todo.description.length > 80 ? '…' : ''}</div>
+      )}
+      {todo.assigned_to_username && (
+        <div className="todo-card-assignee">→ {todo.assigned_to_username}</div>
+      )}
+      {tags.length > 0 && (
+        <div className="todo-card-tags">
+          {tags.slice(0, 3).map((t, i) => (
+            <span key={i} className="todo-tag">{t}</span>
+          ))}
+          {tags.length > 3 && <span className="todo-tag-more">+{tags.length - 3}</span>}
+        </div>
+      )}
+      <div className="todo-card-actions">
+        <select
+          value={todo.status}
+          onChange={(e) => { e.stopPropagation(); onStatusChange(e.target.value); }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {columns.map((s) => (
+            <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
+          ))}
+        </select>
       </div>
     </div>
   );

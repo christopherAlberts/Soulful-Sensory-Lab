@@ -98,19 +98,15 @@ async function seed() {
     const { rows: apptCount } = await client.query('SELECT COUNT(*) FROM appointments');
     const existingAppts = parseInt(apptCount[0].count);
 
-    if (existingAppts < 150) {
-      const baseDate = new Date();
-      baseDate.setHours(0, 0, 0, 0);
-      baseDate.setDate(1);
-      baseDate.setMonth(baseDate.getMonth() - 3);
-
+    const createAppointmentsForRange = async (startDate, endDate, maxPerDay = 18) => {
       let created = 0;
-      for (let weekOffset = 0; weekOffset < 18; weekOffset++) {
-        for (let dayOfWeek = 0; dayOfWeek < 5; dayOfWeek++) {
-          const date = addDays(baseDate, weekOffset * 7 + dayOfWeek);
-          if (date > new Date()) continue;
-
-          const slotsPerDay = randomInt(5, 18);
+      const d = new Date(startDate);
+      d.setHours(0, 0, 0, 0);
+      while (d <= endDate) {
+        const dayOfWeek = d.getDay();
+        if (dayOfWeek >= 1 && dayOfWeek <= 5) {
+          const date = new Date(d);
+          const slotsPerDay = randomInt(5, maxPerDay);
           const usedSlots = new Set();
 
           for (let s = 0; s < slotsPerDay; s++) {
@@ -143,8 +139,39 @@ async function seed() {
             created++;
           }
         }
+        d.setDate(d.getDate() + 1);
       }
-      console.log(`Created ${created} test appointments`);
+      return created;
+    };
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const futureEnd = new Date(today);
+    futureEnd.setMonth(futureEnd.getMonth() + 3);
+
+    if (existingAppts < 150) {
+      const pastStart = new Date(today);
+      pastStart.setDate(1);
+      pastStart.setMonth(pastStart.getMonth() - 3);
+      const pastEnd = new Date(today);
+      pastEnd.setDate(pastEnd.getDate() - 1);
+
+      let created = 0;
+      if (pastStart <= pastEnd) {
+        created += await createAppointmentsForRange(pastStart, pastEnd);
+      }
+      created += await createAppointmentsForRange(today, futureEnd);
+      console.log(`Created ${created} test appointments (past + next 3 months)`);
+    } else {
+      const { rows: futureCount } = await client.query(
+        'SELECT COUNT(*) FROM appointments WHERE start_time >= $1 AND start_time <= $2',
+        [toISO(today), toISO(futureEnd)]
+      );
+      if (parseInt(futureCount[0].count) < 50) {
+        const created = await createAppointmentsForRange(today, futureEnd, 12);
+        console.log(`Created ${created} test appointments for next 3 months`);
+      }
     }
   } finally {
     client.release();

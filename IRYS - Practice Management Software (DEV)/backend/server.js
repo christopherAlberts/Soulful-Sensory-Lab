@@ -8,6 +8,7 @@ const usersRoutes = require('./routes/users');
 const patientsRoutes = require('./routes/patients');
 const appointmentsRoutes = require('./routes/appointments');
 const categoriesRoutes = require('./routes/categories');
+const todosRoutes = require('./routes/todos');
 const { authMiddleware } = require('./middleware/auth');
 
 const app = express();
@@ -21,6 +22,7 @@ app.use('/api/users', authMiddleware, usersRoutes);
 app.use('/api/patients', authMiddleware, patientsRoutes);
 app.use('/api/appointments', authMiddleware, appointmentsRoutes);
 app.use('/api/categories', authMiddleware, categoriesRoutes);
+app.use('/api/todos', authMiddleware, todosRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
@@ -101,6 +103,22 @@ async function initDb() {
       'ALTER TABLE patients ADD COLUMN allergies TEXT',
       'ALTER TABLE patients ADD COLUMN medical_notes TEXT',
     ];
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS todos (
+        id SERIAL PRIMARY KEY,
+        todo_number INTEGER NOT NULL DEFAULT 1,
+        name VARCHAR(255) NOT NULL,
+        description TEXT,
+        assigned_to_user_id INTEGER REFERENCES users(id),
+        status VARCHAR(50) DEFAULT 'pending',
+        priority VARCHAR(50) DEFAULT 'medium',
+        tags TEXT DEFAULT '[]',
+        attachments TEXT DEFAULT '[]',
+        created_by INTEGER REFERENCES users(id),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
     for (const sql of migrations) {
       try {
         await client.query(sql);
