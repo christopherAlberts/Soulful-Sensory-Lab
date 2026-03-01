@@ -140,6 +140,112 @@
   border-radius: 8px;
 }
 
+.category-item-editing {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.category-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.category-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.category-edit-row label {
+  min-width: 140px;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.category-edit-row input[type="text"],
+.category-edit-row input[type="number"] {
+  flex: 1;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.category-edit-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  margin-top: 0.25rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.category-edit-actions button {
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.category-edit-actions button[type="button"]:not(.category-delete-btn) {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+}
+
+.category-edit-actions button[type="submit"] {
+  background: var(--accent);
+  color: white;
+  border: none;
+}
+
+.category-edit-btn {
+  padding: 0.5rem 1rem;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.8rem;
+  color: var(--text-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.category-edit-btn:hover {
+  background: var(--border);
+}
+
+.category-delete-btn {
+  margin-right: auto;
+  padding: 0.5rem 1rem;
+  background: #dc2626;
+  border: 1px solid #b91c1c;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  color: white;
+  cursor: pointer;
+}
+
+.category-delete-btn:hover {
+  background: #b91c1c;
+  border-color: #991b1b;
+  color: white;
+}
+
+[data-theme="dark"] .category-delete-btn {
+  background: #dc2626;
+  border-color: #b91c1c;
+  color: white;
+}
+
+[data-theme="dark"] .category-delete-btn:hover {
+  background: #b91c1c;
+  border-color: #991b1b;
+  color: white;
+}
+
 .category-color-picker {
   width: 32px;
   height: 32px;
@@ -727,6 +833,20 @@
 }
 
 @media (max-width: 768px) {
+  .category-edit-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+  }
+
+  .category-edit-row label {
+    min-width: 0;
+  }
+
+  .category-edit-actions {
+    flex-wrap: wrap;
+  }
+
   /* Users: card layout, no horizontal scroll */
   .user-card {
     flex-direction: column;

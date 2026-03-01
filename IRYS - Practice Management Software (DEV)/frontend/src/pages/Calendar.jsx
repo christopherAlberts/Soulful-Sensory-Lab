@@ -259,7 +259,7 @@ export default function Calendar() {
           </div>
           <div
             className={`calendar-grid calendar-grid-${view}`}
-            style={{ gridTemplateColumns: `50px repeat(${days.length}, minmax(100px, 1fr))` }}
+            style={{ gridTemplateColumns: `50px repeat(${days.length}, minmax(0, 1fr))` }}
           >
             <div className="time-header" />
             {days.map((day) => (
@@ -345,12 +345,9 @@ export default function Calendar() {
             </div>
           </div>
           <div className="calendar-month">
-          <div className="month-header">
             {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((d) => (
               <div key={d} className="month-day-name">{d.slice(0, 3)}</div>
             ))}
-          </div>
-          <div className="month-grid">
             {(() => {
               const year = currentDate.getFullYear();
               const month = currentDate.getMonth();
@@ -416,7 +413,6 @@ export default function Calendar() {
               }
               return cells;
             })()}
-          </div>
         </div>
         </div>
       )}

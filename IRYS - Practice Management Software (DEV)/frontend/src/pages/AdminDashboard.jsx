@@ -66,13 +66,26 @@ export default function AdminDashboard() {
 }
 
 function CategoriesTab({ categories, setCategories, loading }) {
-  const [editing, setEditing] = useState(null);
+  const [editingCategory, setEditingCategory] = useState(null);
+  const [editForm, setEditForm] = useState({ name: '', color: '#3B82F6', capacity_limit: '', default_duration_minutes: '', description: '' });
   const [newName, setNewName] = useState('');
   const [newColor, setNewColor] = useState('#3B82F6');
   const [newCapacity, setNewCapacity] = useState('');
   const [newDuration, setNewDuration] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [showAdd, setShowAdd] = useState(false);
+
+  useEffect(() => {
+    if (editingCategory) {
+      setEditForm({
+        name: editingCategory.name || '',
+        color: editingCategory.color || '#3B82F6',
+        capacity_limit: editingCategory.capacity_limit ?? '',
+        default_duration_minutes: editingCategory.default_duration_minutes ?? '',
+        description: editingCategory.description || '',
+      });
+    }
+  }, [editingCategory?.id]);
 
   const handleAdd = async (e) => {
     e.preventDefault();
@@ -105,6 +118,35 @@ function CategoriesTab({ categories, setCategories, loading }) {
     }
   };
 
+  const handleSaveCategory = async (e) => {
+    e.preventDefault();
+    if (!editingCategory) return;
+    try {
+      const res = await axios.patch(`${API_URL}/categories/${editingCategory.id}`, {
+        name: editForm.name,
+        color: editForm.color,
+        capacity_limit: editForm.capacity_limit ? parseInt(editForm.capacity_limit) : null,
+        default_duration_minutes: editForm.default_duration_minutes ? parseInt(editForm.default_duration_minutes) : null,
+        description: editForm.description || null,
+      });
+      setCategories((c) => c.map((x) => (x.id === res.data.id ? { ...x, ...res.data } : x)));
+      setEditingCategory(null);
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to update category');
+    }
+  };
+
+  const handleDeleteCategory = async (cat) => {
+    if (!confirm(`Delete category "${cat.name}"? This will fail if any appointments use it.`)) return;
+    try {
+      await axios.delete(`${API_URL}/categories/${cat.id}`);
+      setCategories((c) => c.filter((x) => x.id !== cat.id));
+      if (editingCategory?.id === cat.id) setEditingCategory(null);
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to delete category');
+    }
+  };
+
   if (loading) return <p>Loading...</p>;
 
   return (
@@ -127,18 +169,80 @@ function CategoriesTab({ categories, setCategories, loading }) {
 
       <div className="categories-list">
         {categories.map((cat) => (
-          <div key={cat.id} className="category-item">
-            <input
-              type="color"
-              value={cat.color}
-              onChange={(e) => handleUpdateColor(cat.id, e.target.value)}
-              className="category-color-picker"
-              title="Change color"
-            />
-            <span className="category-name">{cat.name}</span>
-            {cat.capacity_limit && <span className="category-capacity">Max {cat.capacity_limit}</span>}
-            {cat.default_duration_minutes && <span className="category-duration">{cat.default_duration_minutes} min</span>}
-            {cat.description && <span className="category-desc" title={cat.description}>{cat.description}</span>}
+          <div key={cat.id} className={`category-item ${editingCategory?.id === cat.id ? 'category-item-editing' : ''}`}>
+            {editingCategory?.id === cat.id ? (
+              <form onSubmit={handleSaveCategory} className="category-edit-form">
+                <div className="category-edit-row">
+                  <label>Name</label>
+                  <input
+                    value={editForm.name}
+                    onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
+                    placeholder="Category name"
+                    required
+                  />
+                </div>
+                <div className="category-edit-row">
+                  <label>Color</label>
+                  <input
+                    type="color"
+                    value={editForm.color}
+                    onChange={(e) => setEditForm((f) => ({ ...f, color: e.target.value }))}
+                    className="category-color-picker"
+                    title="Color"
+                  />
+                </div>
+                <div className="category-edit-row">
+                  <label>Capacity limit</label>
+                  <input
+                    type="number"
+                    value={editForm.capacity_limit}
+                    onChange={(e) => setEditForm((f) => ({ ...f, capacity_limit: e.target.value }))}
+                    placeholder="Optional"
+                    min={0}
+                  />
+                </div>
+                <div className="category-edit-row">
+                  <label>Default duration (min)</label>
+                  <input
+                    type="number"
+                    value={editForm.default_duration_minutes}
+                    onChange={(e) => setEditForm((f) => ({ ...f, default_duration_minutes: e.target.value }))}
+                    placeholder="Optional"
+                    min={1}
+                  />
+                </div>
+                <div className="category-edit-row">
+                  <label>Description</label>
+                  <input
+                    value={editForm.description}
+                    onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
+                    placeholder="Optional"
+                  />
+                </div>
+                <div className="category-edit-actions">
+                  <button type="button" className="category-delete-btn" onClick={() => handleDeleteCategory(cat)}>
+                    Delete
+                  </button>
+                  <button type="button" onClick={() => setEditingCategory(null)}>Cancel</button>
+                  <button type="submit">Save</button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <input
+                  type="color"
+                  value={cat.color}
+                  onChange={(e) => handleUpdateColor(cat.id, e.target.value)}
+                  className="category-color-picker"
+                  title="Change color"
+                />
+                <span className="category-name">{cat.name}</span>
+                {cat.capacity_limit && <span className="category-capacity">Max {cat.capacity_limit}</span>}
+                {cat.default_duration_minutes && <span className="category-duration">{cat.default_duration_minutes} min</span>}
+                {cat.description && <span className="category-desc" title={cat.description}>{cat.description}</span>}
+                <button type="button" className="category-edit-btn" onClick={() => setEditingCategory(cat)}>Edit</button>
+              </>
+            )}
           </div>
         ))}
       </div>

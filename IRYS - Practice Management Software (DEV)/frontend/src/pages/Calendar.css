@@ -1,6 +1,13 @@
 .calendar {
+  width: 100%;
   max-width: 100%;
-  overflow-x: auto;
+  min-width: 0;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding-left: 1rem;
+  padding-right: 1rem;
 }
 
 .calendar-loading {
@@ -114,6 +121,7 @@
   gap: 1rem;
   flex: 1;
   min-width: 0;
+  overflow: hidden;
 }
 
 .calendar-sidebar-wrap {
@@ -267,6 +275,7 @@
   display: grid;
   flex: 1;
   min-width: 0;
+  width: 100%;
   border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
@@ -367,6 +376,8 @@
 .calendar-year {
   flex: 1;
   min-width: 0;
+  width: 100%;
+  overflow: hidden;
 }
 
 .appointment-block {
@@ -413,17 +424,13 @@
 }
 
 .calendar-month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: minmax(80px, auto);
   border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
   background: var(--bg-secondary);
-}
-
-.month-header {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  background: var(--bg-primary);
-  border-bottom: 1px solid var(--border);
 }
 
 .month-day-name {
@@ -431,18 +438,28 @@
   text-align: center;
   font-weight: 600;
   font-size: 0.85rem;
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.month-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
+.month-day-name:nth-child(7n) {
+  border-right: none;
 }
 
 .month-cell {
   min-height: 80px;
   padding: 0.5rem;
-  border: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
   font-size: 0.9rem;
+}
+
+.month-cell:nth-child(7n) {
+  border-right: none;
 }
 
 .month-cell.empty {
@@ -667,17 +684,9 @@
     min-width: 0;
   }
 
-  .month-header {
-    padding: 0.2rem;
-  }
-
   .month-day-name {
     font-size: 0.65rem;
     padding: 0.2rem;
-  }
-
-  .month-grid {
-    min-width: 0;
   }
 
   .month-cell {

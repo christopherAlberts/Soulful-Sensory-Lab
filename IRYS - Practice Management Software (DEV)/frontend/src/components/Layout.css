@@ -88,11 +88,17 @@
 .main {
   flex: 1;
   width: 100%;
+  max-width: 100%;
   padding: 1rem 0.25rem;
   overflow: auto;
   display: flex;
   flex-direction: column;
   min-height: 0;
+  min-width: 0;
+}
+
+.main > * {
+  min-width: 0;
 }
 
 /* Admin pages: full width, no horizontal padding on desktop */
