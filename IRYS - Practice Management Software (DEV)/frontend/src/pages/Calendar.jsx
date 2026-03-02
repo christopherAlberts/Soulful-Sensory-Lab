@@ -467,7 +467,7 @@ export default function Calendar() {
           </div>
           <div
             className={`calendar-grid calendar-grid-${view} ${showTimeslots ? 'calendar-grid-timeslots' : 'calendar-grid-list'}`}
-            style={{ gridTemplateColumns: `50px repeat(${days.length}, minmax(0, 1fr))` }}
+            data-days={days.length}
           >
             <div className="time-header">
               <button

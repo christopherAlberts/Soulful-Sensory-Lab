@@ -328,6 +328,19 @@
   grid-template-rows: 52px minmax(200px, 1fr);
 }
 
+/* Week/day grid columns: desktop (50px time col) */
+.calendar-grid-week[data-days="5"] {
+  grid-template-columns: 50px repeat(5, minmax(0, 1fr));
+}
+
+.calendar-grid-week[data-days="7"] {
+  grid-template-columns: 50px repeat(7, minmax(0, 1fr));
+}
+
+.calendar-grid-day[data-days="1"] {
+  grid-template-columns: 50px minmax(0, 1fr);
+}
+
 .day-list-spacer {
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
@@ -746,12 +759,17 @@
     min-width: 0;
   }
 
-  .calendar-grid-week {
-    grid-template-columns: 32px repeat(7, minmax(0, 1fr)) !important;
+  /* Respect data-days so column count matches when weekends are hidden (5) or shown (7) */
+  .calendar-grid-week[data-days="5"] {
+    grid-template-columns: 32px repeat(5, minmax(0, 1fr));
   }
 
-  .calendar-grid-day {
-    grid-template-columns: 32px minmax(0, 1fr) !important;
+  .calendar-grid-week[data-days="7"] {
+    grid-template-columns: 32px repeat(7, minmax(0, 1fr));
+  }
+
+  .calendar-grid-day[data-days="1"] {
+    grid-template-columns: 32px minmax(0, 1fr);
   }
 
   /* Taller slots on mobile */
