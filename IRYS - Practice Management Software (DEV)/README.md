@@ -39,9 +39,11 @@ IRIS replaces fragmented tools (Google Calendar, spreadsheets, paper records) wi
 | **User Accounts** | Role-based access for doctors, nurses, and admins |
 | **Patient Onboarding** | Full patient registration and record management |
 | **Multi-view Calendar** | Day, week, month, year views with color-coded appointments |
+| **Drag & Drop** | Reschedule appointments by dragging; reorder within days |
 | **Custom Categories** | Admin-configurable appointment types with custom colors |
-| **Admin Dashboard** | Settings, data upload, category management |
-| **Stock Inventory** | Track medical supplies and consumables |
+| **Admin Dashboard** | Categories, users, todos, settings |
+| **Todo / Tasks** | Kanban board for tasks and developments |
+| **Stock Inventory** | Track medical supplies and consumables (planned) |
 | **Light/Dark Mode** | System-wide theme toggle |
 
 ---
@@ -105,6 +107,13 @@ Each patient has a persistent record containing:
 - Documents (referrals, consent forms)
 - Insurance and billing information
 
+### Patient Actions
+
+- **Create** — "+ New Patient" opens a popup form
+- **Edit** — Click "Edit" to open the patient form in a popup modal
+- **Delete** — Delete button in the edit popup (cannot delete if linked to appointments)
+- **View** — Click a row to open the patient profile overlay
+
 ### Search & Filter
 
 Patients can be searched by name, ID, phone, or email. Filters support date ranges, appointment status, and custom tags.
@@ -136,9 +145,15 @@ After login, users land on the **main calendar view**, the central hub for daily
 ### Appointment Actions
 
 - **Create** — Click/tap empty slot or use "New Appointment" button
-- **Edit** — Click appointment to open detail modal
-- **Reschedule** — Drag-and-drop (desktop) or edit time (mobile)
+- **Edit** — Click appointment to open edit popup modal
+- **Reschedule** — Drag-and-drop (desktop) or long-press to drag (mobile)
 - **Cancel** — Mark as cancelled with optional reason
+- **Delete** — Remove appointment from the edit popup
+
+### Calendar Sidebar
+
+- **Categories panel** — Filter appointments by category; top-aligned with the calendar grid
+- **Timeslots / List toggle** — Switch between time-slot view and compact list view
 
 ### Color Coding
 
@@ -192,29 +207,32 @@ The Admin Dashboard is available only to users with `admin=true`. It provides:
 ### User Management
 
 - List all users
-- Create new accounts
-- Edit user details (username, email, tel, admin flag)
-- Deactivate/activate accounts
-- Reset passwords
+- Create new accounts (via Register or Admin)
+- Edit user details (email, telephone, admin, active) in a popup modal
+- Delete users (cannot delete the last admin)
+- Deactivate/activate accounts via the edit form
 
 ### Appointment Categories
 
 - Add, edit, delete categories
-- Set colors (hex picker)
-- Set capacity limits (e.g. WALK IN max 15, VISUAL FIELD max 3)
-- Reorder categories for display
+- Edit opens a popup modal; delete is available in the edit form
+- Set colors (hex picker), capacity limits, default duration
+- Quick color change from the category list
 
-### Data Upload
+### Todo (Tasks & Developments)
 
-- **Bulk patient import** — CSV/Excel upload
-- **Bulk appointment import** — Migrate from Google Calendar or other systems
-- **Category presets** — Import/export category configurations
+- Kanban board for tasks: Assigned, Pending, Rejected, Completed, Resolved
+- Create and edit tasks in popup modals
+- Assign to users, set priority and status
+- Tags and attachments support
 
-### System Settings
+### Settings
 
-- Light/dark mode default
-- Date/time format
-- Language (future)
+- Clinic information, business hours, and system preferences (coming soon)
+
+### Data Upload & System Settings
+
+- Bulk import and system settings are planned for future releases
 
 See **[ADMIN_DASHBOARD_README.md](./docs/ADMIN_DASHBOARD_README.md)** for detailed usage and navigation.
 

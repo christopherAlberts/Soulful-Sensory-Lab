@@ -1,6 +1,7 @@
 import { useState, useEffect, Fragment, useRef } from 'react';
 import axios from 'axios';
 import AppointmentForm from '../components/AppointmentForm';
+import { useSettings } from '../context/SettingsContext';
 import './Calendar.css';
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
@@ -24,6 +25,7 @@ function getWeekStart(d) {
 }
 
 export default function Calendar() {
+  const { get, updateSetting } = useSettings();
   const [view, setView] = useState('week');
   const [currentDate, setCurrentDate] = useState(new Date());
   const [appointments, setAppointments] = useState([]);
@@ -33,34 +35,17 @@ export default function Calendar() {
   const [showAppointmentForm, setShowAppointmentForm] = useState(false);
   const [formSlot, setFormSlot] = useState(null);
   const [selectedAppointment, setSelectedAppointment] = useState(null);
-  const [selectedCategoryIds, setSelectedCategoryIds] = useState(() => {
-    try {
-      const saved = localStorage.getItem('iris_calendar_categories');
-      return saved ? JSON.parse(saved) : null;
-    } catch { return null; }
-  });
-  const [sidebarOpen, setSidebarOpen] = useState(() => {
-    try {
-      const saved = localStorage.getItem('iris_sidebar_open');
-      return saved !== null ? JSON.parse(saved) : true;
-    } catch { return true; }
-  });
+  const selectedCategoryIds = get('calendar_categories');
+  const sidebarOpen = get('sidebar_open');
+  const showTimeslots = get('calendar_timeslots');
+  const showWeekends = get('calendar_show_weekends');
   const [mobileCategoriesOpen, setMobileCategoriesOpen] = useState(false);
   const [isNarrow, setIsNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 768);
-  const [showTimeslots, setShowTimeslots] = useState(() => {
-    try {
-      const saved = localStorage.getItem('iris_calendar_timeslots');
-      return saved !== null ? JSON.parse(saved) : true;
-    } catch { return true; }
-  });
   const touchDragRef = useRef({ timer: null, data: null, active: false, startX: 0, startY: 0, target: null });
 
   const toggleTimeslots = () => {
-    setShowTimeslots((prev) => {
-      const next = !prev;
-      localStorage.setItem('iris_calendar_timeslots', JSON.stringify(next));
-      return next;
-    });
+    const next = !showTimeslots;
+    updateSetting('calendar_timeslots', next).catch(() => {});
   };
 
   useEffect(() => {
@@ -132,11 +117,17 @@ export default function Calendar() {
   };
 
   const hours = Array.from({ length: 18 }, (_, i) => i + 6);
-  const days = view === 'week' ? Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(currentDate);
-    d.setDate(d.getDate() - d.getDay() + 1 + i);
-    return d;
-  }) : view === 'day' ? [new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate())] : [];
+  const days = view === 'week' ? (() => {
+    const allDays = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(currentDate);
+      d.setDate(d.getDate() - d.getDay() + 1 + i);
+      return d;
+    });
+    return showWeekends ? allDays : allDays.filter((d) => {
+      const day = d.getDay();
+      return day !== 0 && day !== 6;
+    });
+  })() : view === 'day' ? [new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate())] : [];
 
   const visibleCategoryIds = selectedCategoryIds && selectedCategoryIds.length > 0
     ? selectedCategoryIds
@@ -147,27 +138,19 @@ export default function Calendar() {
   );
 
   const toggleCategory = (id) => {
-    setSelectedCategoryIds((prev) => {
-      const allIds = categories.map((c) => c.id);
-      const ids = prev && prev.length > 0 ? [...prev] : allIds;
-      const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
-      localStorage.setItem('iris_calendar_categories', JSON.stringify(next));
-      return next;
-    });
+    const allIds = categories.map((c) => c.id);
+    const ids = selectedCategoryIds && selectedCategoryIds.length > 0 ? [...selectedCategoryIds] : allIds;
+    const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+    updateSetting('calendar_categories', next).catch(() => {});
   };
 
   const selectAllCategories = () => {
     const all = categories.map((c) => c.id);
-    setSelectedCategoryIds(all);
-    localStorage.setItem('iris_calendar_categories', JSON.stringify(all));
+    updateSetting('calendar_categories', all).catch(() => {});
   };
 
   const toggleSidebar = () => {
-    setSidebarOpen((prev) => {
-      const next = !prev;
-      localStorage.setItem('iris_sidebar_open', JSON.stringify(next));
-      return next;
-    });
+    updateSetting('sidebar_open', !sidebarOpen).catch(() => {});
   };
 
   const handleToolbarCategoriesClick = () => {
@@ -443,7 +426,11 @@ export default function Calendar() {
           <h2 className="calendar-title">{title()}</h2>
         </div>
         <div className="calendar-toolbar-right">
-          <button className="calendar-add-btn" onClick={() => { setFormSlot(null); setSelectedAppointment(null); setShowAppointmentForm(true); }}>
+          <button className="calendar-add-btn" onClick={() => {
+            setSelectedAppointment(null);
+            setFormSlot({ startTime: new Date() });
+            setShowAppointmentForm(true);
+          }}>
             + New Appointment
           </button>
           <div className="calendar-views">
@@ -685,8 +672,8 @@ export default function Calendar() {
               )}
             </div>
           </div>
-          <div className="calendar-month">
-            {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((d) => (
+          <div className={`calendar-month ${!showWeekends ? 'calendar-month-no-weekends' : ''}`}>
+            {(showWeekends ? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']).map((d) => (
               <div key={d} className="month-day-name">{d.slice(0, 3)}</div>
             ))}
             {(() => {
@@ -699,10 +686,11 @@ export default function Calendar() {
               const cells = [];
               for (let i = 0; i < startPad; i++) {
                 const padDate = new Date(year, month, -startPad + i + 1);
+                const isWeekend = padDate.getDay() === 0 || padDate.getDay() === 6;
                 cells.push(
                   <div
                     key={`pad-${i}`}
-                    className="month-cell empty month-cell-clickable"
+                    className={`month-cell empty month-cell-clickable${isWeekend ? ' month-cell-weekend' : ''}`}
                     data-drop-type="month"
                     data-drop-date={padDate.toISOString()}
                     onClick={() => { setCurrentDate(padDate); setView('day'); }}
@@ -717,11 +705,12 @@ export default function Calendar() {
               }
               for (let d = 1; d <= daysInMonth; d++) {
                 const date = new Date(year, month, d);
+                const isWeekend = date.getDay() === 0 || date.getDay() === 6;
                 const dayAppts = dayApptsFiltered(date);
                 cells.push(
                   <div
                     key={d}
-                    className="month-cell month-cell-clickable"
+                    className={`month-cell month-cell-clickable${isWeekend ? ' month-cell-weekend' : ''}`}
                     data-drop-type="month"
                     data-drop-date={date.toISOString()}
                     onClick={() => { setCurrentDate(new Date(date)); setView('day'); }}
@@ -768,10 +757,11 @@ export default function Calendar() {
               const endPad = totalCells - startPad - daysInMonth;
               for (let i = 0; i < endPad; i++) {
                 const padDate = new Date(year, month, daysInMonth + i + 1);
+                const isWeekend = padDate.getDay() === 0 || padDate.getDay() === 6;
                 cells.push(
                   <div
                     key={`end-${i}`}
-                    className="month-cell empty month-cell-clickable"
+                    className={`month-cell empty month-cell-clickable${isWeekend ? ' month-cell-weekend' : ''}`}
                     data-drop-type="month"
                     data-drop-date={padDate.toISOString()}
                     onClick={() => { setCurrentDate(padDate); setView('day'); }}

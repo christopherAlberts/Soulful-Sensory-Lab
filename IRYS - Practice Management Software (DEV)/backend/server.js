@@ -5,6 +5,7 @@ const cors = require('cors');
 const { pool } = require('./db');
 const authRoutes = require('./routes/auth');
 const usersRoutes = require('./routes/users');
+const settingsRoutes = require('./routes/settings');
 const patientsRoutes = require('./routes/patients');
 const appointmentsRoutes = require('./routes/appointments');
 const categoriesRoutes = require('./routes/categories');
@@ -18,6 +19,7 @@ app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:3070', cred
 app.use(express.json());
 
 app.use('/api/auth', authRoutes);
+app.use('/api/settings', authMiddleware, settingsRoutes);
 app.use('/api/users', authMiddleware, usersRoutes);
 app.use('/api/patients', authMiddleware, patientsRoutes);
 app.use('/api/appointments', authMiddleware, appointmentsRoutes);
@@ -102,6 +104,7 @@ async function initDb() {
       'ALTER TABLE patients ADD COLUMN referral_source VARCHAR(255)',
       'ALTER TABLE patients ADD COLUMN allergies TEXT',
       'ALTER TABLE patients ADD COLUMN medical_notes TEXT',
+      'ALTER TABLE users ADD COLUMN settings JSONB',
     ];
     await client.query(`
       CREATE TABLE IF NOT EXISTS todos (

@@ -1,16 +1,36 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { useSettings } from './SettingsContext';
 
 const ThemeContext = createContext(null);
 
 export function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState(() => localStorage.getItem('irys_theme') || 'light');
+  const { settings, get, updateSetting } = useSettings();
+  const [theme, setThemeState] = useState('light');
+
+  const themeFromSettings = settings ? get('theme') : 'light';
+  useEffect(() => {
+    setThemeState(themeFromSettings);
+  }, [themeFromSettings]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('irys_theme', theme);
   }, [theme]);
 
-  const toggleTheme = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'));
+  const setTheme = useCallback((valueOrUpdater) => {
+    setThemeState((prev) => {
+      const next = typeof valueOrUpdater === 'function' ? valueOrUpdater(prev) : valueOrUpdater;
+      updateSetting('theme', next).catch(() => {});
+      return next;
+    });
+  }, [updateSetting]);
+
+  const toggleTheme = useCallback(() => {
+    setThemeState((prev) => {
+      const next = prev === 'light' ? 'dark' : 'light';
+      updateSetting('theme', next).catch(() => {});
+      return next;
+    });
+  }, [updateSetting]);
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>

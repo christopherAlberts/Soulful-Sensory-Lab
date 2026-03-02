@@ -532,8 +532,23 @@
   grid-auto-rows: minmax(80px, auto);
   border: 1px solid var(--border);
   border-radius: 8px;
-  overflow: hidden;
-  background: var(--bg-secondary);
+}
+
+.calendar-month-no-weekends {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.calendar-month-no-weekends .month-cell-weekend {
+  display: none;
+}
+
+/* Restore border on cells wrongly targeted by 7n (e.g. Tue when 7th child); remove from 5th column instead */
+.calendar-month-no-weekends .month-cell:nth-child(7n) {
+  border-right: 1px solid var(--border);
+}
+
+.calendar-month-no-weekends .month-cell:nth-child(5n+5) {
+  border-right: none;
 }
 
 .month-day-name {

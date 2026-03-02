@@ -561,14 +561,58 @@
 
 .admin-settings {
   width: 100%;
+  max-width: 560px;
   padding: 2rem;
   background: var(--bg-secondary);
   border: 1px solid var(--border);
   border-radius: 8px;
 }
 
-.admin-settings p {
-  margin: 0;
+.admin-settings h2 {
+  margin: 0 0 1.5rem;
+  font-size: 1.25rem;
+}
+
+.admin-settings-subheading {
+  margin: 1.5rem 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.admin-settings-subheading:first-of-type {
+  margin-top: 0;
+}
+
+.admin-settings-row {
+  margin-bottom: 1rem;
+}
+
+.admin-settings-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.admin-settings-toggle input[type="checkbox"] {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--accent);
+}
+
+.admin-settings-hint {
+  margin: 0.35rem 0 0 1.85rem;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.admin-settings-note {
+  margin: 1.5rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.9rem;
   color: var(--text-secondary);
 }
 

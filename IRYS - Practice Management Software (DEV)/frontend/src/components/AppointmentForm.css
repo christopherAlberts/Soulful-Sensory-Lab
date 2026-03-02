@@ -94,6 +94,10 @@
   gap: 1rem;
 }
 
+.form-row-hidden {
+  display: none;
+}
+
 .patient-search-wrap {
   position: relative;
 }

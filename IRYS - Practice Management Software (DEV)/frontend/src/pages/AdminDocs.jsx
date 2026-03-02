@@ -4,13 +4,10 @@ import './AdminDocs.css';
 const SECTIONS = [
   { id: 'accessing', title: 'Accessing the Admin Dashboard' },
   { id: 'overview', title: 'Overview' },
-  { id: 'settings', title: 'Settings' },
   { id: 'users', title: 'User Management' },
   { id: 'categories', title: 'Appointment Categories' },
-  { id: 'data-upload', title: 'Data Upload' },
-  { id: 'inventory', title: 'Stock & Inventory Configuration' },
-  { id: 'system', title: 'System Settings' },
-  { id: 'audit', title: 'Audit Log' },
+  { id: 'todos', title: 'Todo (Tasks & Developments)' },
+  { id: 'settings', title: 'Settings' },
   { id: 'troubleshooting', title: 'Troubleshooting' },
 ];
 
@@ -42,47 +39,32 @@ export default function AdminDocs() {
 
           <section id="overview">
             <h2>2. Overview</h2>
-            <p>The Admin Dashboard lets you manage settings, users, appointment categories, data imports, inventory, and system preferences.</p>
-          </section>
-
-          <section id="settings">
-            <h2>3. Settings</h2>
-            <p>Configure clinic information, business hours, and default appointment duration. Go to <strong>Admin Dashboard → Settings</strong>.</p>
+            <p>The Admin Dashboard lets you manage users, appointment categories, tasks (Todo), and settings. All edit forms open in popup modals.</p>
           </section>
 
           <section id="users">
-            <h2>4. User Management</h2>
-            <p>Create, edit, and manage staff accounts. You can set admin status, reset passwords, and deactivate users.</p>
+            <h2>3. User Management</h2>
+            <p>Create, edit, and manage staff accounts. Click <strong>Edit</strong> on a user card to open the edit popup. You can change email, telephone, admin status, and active status. Use the <strong>Delete</strong> button to remove a user (cannot delete the last admin). Deactivate users by unchecking "Active" instead of deleting.</p>
           </section>
 
           <section id="categories">
-            <h2>5. Appointment Categories</h2>
-            <p>Add, edit, or delete appointment types. Each category has a name, color (for the calendar), and optional capacity limit (e.g. WALK IN max 15). Use the color picker to change colors.</p>
+            <h2>4. Appointment Categories</h2>
+            <p>Add, edit, or delete appointment types. Click <strong>Edit</strong> to open the edit popup. Each category has a name, color (for the calendar), optional capacity limit (e.g. WALK IN max 15), and default duration. Use the color picker to change colors. Delete is available in the edit form; it will fail if appointments use this category.</p>
           </section>
 
-          <section id="data-upload">
-            <h2>6. Data Upload</h2>
-            <p>Bulk import patients and appointments from CSV or Excel. Map columns to fields and review before importing.</p>
+          <section id="todos">
+            <h2>5. Todo (Tasks & Developments)</h2>
+            <p>Manage tasks on a Kanban board with columns: Assigned, Pending, Rejected, Completed, Resolved. Click <strong>+ New Task</strong> or click a card to edit. Assign tasks to users, set priority and status, add tags and attachments. Drag cards between columns or use the status dropdown to change status.</p>
           </section>
 
-          <section id="inventory">
-            <h2>7. Stock & Inventory Configuration</h2>
-            <p>Add inventory items, set reorder levels, and track stock. Low-stock alerts appear when items fall below the threshold.</p>
-          </section>
-
-          <section id="system">
-            <h2>8. System Settings</h2>
-            <p>Set default theme (light/dark), date and time format, and language preferences.</p>
-          </section>
-
-          <section id="audit">
-            <h2>9. Audit Log</h2>
-            <p>View a log of sensitive actions: user changes, settings updates, bulk imports. Filter by date, user, or action type.</p>
+          <section id="settings">
+            <h2>6. Settings</h2>
+            <p>Clinic settings, business hours, and system preferences will be configured here (coming soon).</p>
           </section>
 
           <section id="troubleshooting">
-            <h2>10. Troubleshooting</h2>
-            <p>If you cannot access the Admin Dashboard, ensure your account has <code>admin=true</code>. For bulk import failures, check CSV format and encoding (use UTF-8).</p>
+            <h2>7. Troubleshooting</h2>
+            <p>If you cannot access the Admin Dashboard, ensure your account has <code>admin=true</code>. If you cannot delete a user, ensure you are not deleting the last admin. If you cannot delete a user or patient, they may have linked records (e.g. appointments).</p>
           </section>
         </div>
       </div>

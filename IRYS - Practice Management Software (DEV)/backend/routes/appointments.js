@@ -37,27 +37,39 @@ router.get('/', async (req, res) => {
 router.post(
   '/',
   [
-    body('patient_id').optional().isInt(),
-    body('category_id').isInt(),
+    body('patient_id').optional({ nullable: true }).isInt(),
+    body('category_id').isInt().withMessage('Please select a valid appointment category'),
     body('title').optional().trim(),
-    body('start_time').notEmpty(),
-    body('end_time').notEmpty(),
+    body('start_time').notEmpty().withMessage('Start time is required'),
+    body('end_time').notEmpty().withMessage('End time is required'),
     body('notes').optional().trim(),
     body('location').optional().trim(),
     body('status').optional().isIn(['scheduled', 'confirmed', 'completed', 'cancelled', 'no-show']),
   ],
   async (req, res) => {
     try {
+      console.log('[Appointments POST] Request body:', JSON.stringify(req.body, null, 2));
+      console.log('[Appointments POST] req.user:', req.user ? { id: req.user.id, username: req.user.username } : 'undefined');
       const errors = validationResult(req);
-      if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
+      if (!errors.isEmpty()) {
+        const errs = errors.array();
+        console.error('[Appointments POST] Validation failed:', JSON.stringify(errs, null, 2));
+        return res.status(400).json({
+          errors: errs,
+          error: errs[0]?.msg || 'Validation failed',
+        });
+      }
       const { patient_id, category_id, title, start_time, end_time, notes, location, status } = req.body;
+      const insertValues = [patient_id || null, category_id, title || null, start_time, end_time, notes || null, location || null, status || 'scheduled', req.user?.id];
+      console.log('[Appointments POST] Insert values:', insertValues);
       const { rows } = await pool.query(
         `INSERT INTO appointments (patient_id, category_id, title, start_time, end_time, notes, location, status, created_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          RETURNING *`,
-        [patient_id || null, category_id, title || null, start_time, end_time, notes || null, location || null, status || 'scheduled', req.user.id]
+        insertValues
       );
       const [appt] = rows;
+      console.log('[Appointments POST] Created appointment id:', appt?.id);
       const { rows: full } = await pool.query(
         `SELECT a.*, p.first_name as patient_first_name, p.last_name as patient_last_name,
                 c.name as category_name, c.color as category_color
@@ -69,7 +81,10 @@ router.post(
       );
       res.status(201).json(full[0] || appt);
     } catch (err) {
-      console.error(err);
+      console.error('[Appointments POST] Error:', err.message);
+      console.error('[Appointments POST] Full error:', err);
+      if (err.code) console.error('[Appointments POST] DB error code:', err.code);
+      if (err.detail) console.error('[Appointments POST] DB error detail:', err.detail);
       res.status(500).json({ error: 'Failed to create appointment' });
     }
   }

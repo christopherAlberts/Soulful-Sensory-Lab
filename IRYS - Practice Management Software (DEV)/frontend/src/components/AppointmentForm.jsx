@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import { useSettings } from '../context/SettingsContext';
 import './AppointmentForm.css';
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
@@ -7,6 +8,9 @@ const STATUS_OPTIONS = ['scheduled', 'confirmed', 'completed', 'cancelled', 'no-
 
 export default function AppointmentForm({ categories, patients, initialSlot, appointment, onSave, onClose }) {
   const isEdit = !!appointment;
+  const { get } = useSettings();
+  const showTimeInForm = get('appointment_show_time');
+  const showDateInForm = get('appointment_show_date');
   const [form, setForm] = useState({
     patient_id: '',
     category_id: '',
@@ -24,8 +28,10 @@ export default function AppointmentForm({ categories, patients, initialSlot, app
   const [error, setError] = useState('');
 
   const toDatetimeLocal = (d) => {
+    const date = new Date(d);
+    if (isNaN(date.getTime())) return '';
     const pad = (n) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
   };
 
   useEffect(() => {
@@ -49,20 +55,30 @@ export default function AppointmentForm({ categories, patients, initialSlot, app
   }, [appointment?.id]);
 
   useEffect(() => {
-    const defaultCat = categories.find((c) => c.name?.toUpperCase() === 'WALK IN') || categories[0];
+    const defaultCat = categories.find((c) => /walk\s*[-]?\s*in/i.test(c.name || '')) || categories[0];
     if (initialSlot && !appointment) {
-      const { date, hour } = initialSlot;
-      const start = new Date(date);
-      start.setHours(hour, 0, 0, 0);
-      const end = new Date(start);
-      const duration = defaultCat?.default_duration_minutes || 15;
-      end.setMinutes(end.getMinutes() + duration);
-      setForm((f) => ({
-        ...f,
-        start_time: toDatetimeLocal(start),
-        end_time: toDatetimeLocal(end),
-        category_id: defaultCat?.id || '',
-      }));
+      let start;
+      if (initialSlot.startTime) {
+        start = new Date(initialSlot.startTime);
+      } else if (initialSlot.date != null && initialSlot.hour != null) {
+        start = new Date(initialSlot.date);
+        start.setHours(initialSlot.hour, 0, 0, 0);
+      } else {
+        start = null;
+      }
+      if (start && !isNaN(start.getTime())) {
+        const end = new Date(start);
+        const duration = defaultCat?.default_duration_minutes || 15;
+        end.setMinutes(end.getMinutes() + duration);
+        setForm((f) => ({
+          ...f,
+          start_time: toDatetimeLocal(start),
+          end_time: toDatetimeLocal(end),
+          category_id: defaultCat?.id || '',
+        }));
+      } else if (categories.length > 0) {
+        setForm((f) => (f.category_id ? f : { ...f, category_id: defaultCat?.id || categories[0]?.id }));
+      }
     } else if (categories.length > 0 && !appointment) {
       setForm((f) => (f.category_id ? f : { ...f, category_id: defaultCat?.id || categories[0]?.id }));
     }
@@ -106,21 +122,75 @@ export default function AppointmentForm({ categories, patients, initialSlot, app
     }
   };
 
+  const handleDateOnlyChange = (e) => {
+    const newDate = e.target.value;
+    if (!newDate || !form.start_time || !form.end_time) return;
+    const timePartStart = form.start_time.slice(11, 16);
+    const timePartEnd = form.end_time.slice(11, 16);
+    setForm((f) => ({
+      ...f,
+      start_time: `${newDate}T${timePartStart}`,
+      end_time: `${newDate}T${timePartEnd}`,
+    }));
+  };
+
+  const handleTimeOnlyChange = (e, field) => {
+    const newTime = e.target.value;
+    if (!newTime || !form.start_time || !form.end_time) return;
+    const datePart = form.start_time.slice(0, 10);
+    if (field === 'start_time') {
+      const duration = new Date(form.end_time) - new Date(form.start_time);
+      const newStart = new Date(`${datePart}T${newTime}`);
+      const newEnd = new Date(newStart.getTime() + duration);
+      setForm((f) => ({
+        ...f,
+        start_time: toDatetimeLocal(newStart),
+        end_time: toDatetimeLocal(newEnd),
+      }));
+    } else {
+      setForm((f) => ({
+        ...f,
+        end_time: `${datePart}T${newTime}`,
+      }));
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    const categoryId = form.category_id ? parseInt(form.category_id, 10) : NaN;
+    if (!form.category_id || isNaN(categoryId) || !categories.find((c) => c.id === categoryId)) {
+      setError('Please select an appointment category.');
+      return;
+    }
+    if (!form.start_time || !form.end_time) {
+      setError('Please enter start and end times.');
+      return;
+    }
+    const startDate = new Date(form.start_time);
+    const endDate = new Date(form.end_time);
+    if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+      setError('Please enter valid start and end times.');
+      return;
+    }
+    if (endDate <= startDate) {
+      setError('End time must be after start time.');
+      return;
+    }
     setSaving(true);
+    const payload = {
+      ...(form.patient_id && { patient_id: parseInt(form.patient_id, 10) }),
+      category_id: categoryId,
+      title: form.title || null,
+      start_time: startDate.toISOString(),
+      end_time: endDate.toISOString(),
+      notes: form.notes || null,
+      location: form.location || null,
+      status: form.status || 'scheduled',
+    };
+    console.log('[AppointmentForm] Submitting payload:', JSON.stringify(payload, null, 2));
+    console.log('[AppointmentForm] API URL:', `${API_URL}/appointments`);
     try {
-      const payload = {
-        patient_id: form.patient_id ? parseInt(form.patient_id) : null,
-        category_id: parseInt(form.category_id),
-        title: form.title || null,
-        start_time: new Date(form.start_time).toISOString(),
-        end_time: new Date(form.end_time).toISOString(),
-        notes: form.notes || null,
-        location: form.location || null,
-        status: form.status,
-      };
       if (isEdit) {
         await axios.patch(`${API_URL}/appointments/${appointment.id}`, payload);
       } else {
@@ -129,7 +199,17 @@ export default function AppointmentForm({ categories, patients, initialSlot, app
       onSave?.();
       onClose?.();
     } catch (err) {
-      setError(err.response?.data?.error || err.response?.data?.errors?.[0]?.msg || (isEdit ? 'Failed to update appointment' : 'Failed to create appointment'));
+      console.error('[AppointmentForm] Request failed:', {
+        status: err.response?.status,
+        statusText: err.response?.statusText,
+        data: err.response?.data,
+        fullError: err,
+      });
+      const data = err.response?.data;
+      const msg = data?.error
+        || (Array.isArray(data?.errors) && data.errors[0]?.msg)
+        || (isEdit ? 'Failed to update appointment' : 'Failed to create appointment');
+      setError(msg);
     } finally {
       setSaving(false);
     }
@@ -200,16 +280,58 @@ export default function AppointmentForm({ categories, patients, initialSlot, app
             <label>Title</label>
             <input name="title" value={form.title} onChange={handleChange} placeholder="Optional title" />
           </div>
-          <div className="form-row form-row-2">
-            <div>
-              <label>Start time *</label>
-              <input type="datetime-local" name="start_time" value={form.start_time} onChange={handleChange} required />
+          {!isEdit ? (
+            (showDateInForm || showTimeInForm) && (
+              <>
+                {showDateInForm && !showTimeInForm && (
+                  <div className="form-row">
+                    <label>Date *</label>
+                    <input
+                      type="date"
+                      value={form.start_time ? form.start_time.slice(0, 10) : ''}
+                      onChange={handleDateOnlyChange}
+                      required
+                    />
+                  </div>
+                )}
+                {showDateInForm && showTimeInForm && (
+                  <div className="form-row form-row-2">
+                    <div>
+                      <label>Start time *</label>
+                      <input type="datetime-local" name="start_time" value={form.start_time} onChange={handleChange} step="60" required />
+                    </div>
+                    <div>
+                      <label>End time *</label>
+                      <input type="datetime-local" name="end_time" value={form.end_time} onChange={handleChange} step="60" required />
+                    </div>
+                  </div>
+                )}
+                {!showDateInForm && showTimeInForm && (
+                  <div className="form-row form-row-2">
+                    <div>
+                      <label>Start time *</label>
+                      <input type="time" value={form.start_time ? form.start_time.slice(11, 16) : ''} onChange={(e) => handleTimeOnlyChange(e, 'start_time')} required />
+                    </div>
+                    <div>
+                      <label>End time *</label>
+                      <input type="time" value={form.end_time ? form.end_time.slice(11, 16) : ''} onChange={(e) => handleTimeOnlyChange(e, 'end_time')} required />
+                    </div>
+                  </div>
+                )}
+              </>
+            )
+          ) : (
+            <div className="form-row form-row-2">
+              <div>
+                <label>Start time *</label>
+                <input type="datetime-local" name="start_time" value={form.start_time} onChange={handleChange} step="60" required />
+              </div>
+              <div>
+                <label>End time *</label>
+                <input type="datetime-local" name="end_time" value={form.end_time} onChange={handleChange} step="60" required />
+              </div>
             </div>
-            <div>
-              <label>End time *</label>
-              <input type="datetime-local" name="end_time" value={form.end_time} onChange={handleChange} required />
-            </div>
-          </div>
+          )}
           <div className="form-row">
             <label>Location</label>
             <input name="location" value={form.location} onChange={handleChange} placeholder="Room or location" />

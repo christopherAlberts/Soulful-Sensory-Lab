@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import TodoForm from '../components/TodoForm';
+import { useSettings } from '../context/SettingsContext';
 import './AdminDashboard.css';
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
@@ -56,10 +57,67 @@ export default function AdminDashboard() {
           <TodosTab />
         )}
         {activeTab === 'settings' && (
-          <div className="admin-settings">
-            <p>Clinic settings, business hours, and system preferences will be configured here.</p>
-          </div>
+          <SettingsTab />
         )}
+      </div>
+    </div>
+  );
+}
+
+function SettingsTab() {
+  const { get, updateSetting } = useSettings();
+  const showWeekends = get('calendar_show_weekends');
+  const showTimeInAppointmentForm = get('appointment_show_time');
+  const showDateInAppointmentForm = get('appointment_show_date');
+
+  const handleShowWeekendsChange = (e) => {
+    updateSetting('calendar_show_weekends', e.target.checked).catch(() => {});
+  };
+
+  const handleShowTimeInAppointmentFormChange = (e) => {
+    updateSetting('appointment_show_time', e.target.checked).catch(() => {});
+  };
+
+  const handleShowDateInAppointmentFormChange = (e) => {
+    updateSetting('appointment_show_date', e.target.checked).catch(() => {});
+  };
+
+  return (
+    <div className="admin-settings">
+      <h2>Calendar Settings</h2>
+      <div className="admin-settings-row">
+        <label className="admin-settings-toggle">
+          <input
+            type="checkbox"
+            checked={showWeekends}
+            onChange={handleShowWeekendsChange}
+          />
+          <span>Show weekends on calendar</span>
+        </label>
+        <p className="admin-settings-hint">When off, week and month views show Monday–Friday only.</p>
+      </div>
+      <h3 className="admin-settings-subheading">New Appointment Form</h3>
+      <div className="admin-settings-row">
+        <label className="admin-settings-toggle">
+          <input
+            type="checkbox"
+            checked={showDateInAppointmentForm}
+            onChange={handleShowDateInAppointmentFormChange}
+          />
+          <span>Show date in new appointment form</span>
+        </label>
+        <p className="admin-settings-hint">When off, the date is hidden (auto-set to today).</p>
+      </div>
+      <div className="admin-settings-row">
+        <label className="admin-settings-toggle">
+          <input
+            type="checkbox"
+            checked={showTimeInAppointmentForm}
+            onChange={handleShowTimeInAppointmentFormChange}
+          />
+          <span>Show time in new appointment form</span>
+        </label>
+        <p className="admin-settings-hint">When off, the time is hidden (auto-set to now).</p>
       </div>
     </div>
   );
