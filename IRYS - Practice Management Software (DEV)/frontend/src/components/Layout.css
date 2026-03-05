@@ -62,9 +62,27 @@
 }
 
 .user-menu {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+}
+
+.user-menu-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+
+.user-menu-trigger:hover {
+  background: var(--bg-primary);
+  border-color: var(--border);
 }
 
 .user-menu .username {
@@ -72,17 +90,57 @@
   font-size: 0.9rem;
 }
 
-.user-menu button {
-  padding: 0.4rem 0.8rem;
-  background: var(--accent);
-  color: white;
-  border: none;
-  border-radius: 6px;
-  font-size: 0.9rem;
+.user-menu-chevron {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
 }
 
-.user-menu button:hover {
-  background: var(--accent-hover);
+.user-menu-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 0.25rem;
+  min-width: 160px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  padding: 0.25rem;
+  z-index: 100;
+}
+
+.user-menu-dropdown button {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  background: none;
+  border: none;
+  text-align: left;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.user-menu-dropdown button:hover {
+  background: var(--bg-secondary);
+  color: var(--accent);
+}
+
+.nav-dropdown-profile {
+  width: 100%;
+  padding: 0.6rem 0;
+  background: none;
+  border: none;
+  text-align: left;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+}
+
+.nav-dropdown-profile:hover {
+  color: var(--accent);
 }
 
 .main {

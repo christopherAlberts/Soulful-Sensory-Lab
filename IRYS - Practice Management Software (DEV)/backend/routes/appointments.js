@@ -1,11 +1,15 @@
 const express = require('express');
 const { body, validationResult } = require('express-validator');
 const { pool } = require('../db');
+const { canEditMiddleware } = require('../middleware/auth');
 
 const router = express.Router();
+const calendarScope = (req) => req.user?.calendar_id;
 
 router.get('/', async (req, res) => {
   try {
+    const calId = calendarScope(req);
+    if (!calId) return res.status(400).json({ error: 'No calendar context' });
     const { start, end } = req.query;
     let query = `
       SELECT a.*, p.first_name as patient_first_name, p.last_name as patient_last_name,
@@ -13,10 +17,10 @@ router.get('/', async (req, res) => {
       FROM appointments a
       LEFT JOIN patients p ON a.patient_id = p.id
       LEFT JOIN appointment_categories c ON a.category_id = c.id
-      WHERE 1=1
+      WHERE a.calendar_id = $1
     `;
-    const values = [];
-    let i = 1;
+    const values = [calId];
+    let i = 2;
     if (start) {
       query += ` AND a.end_time >= $${i++}`;
       values.push(start);
@@ -36,6 +40,7 @@ router.get('/', async (req, res) => {
 
 router.post(
   '/',
+  canEditMiddleware,
   [
     body('patient_id').optional({ nullable: true }).isInt(),
     body('category_id').isInt().withMessage('Please select a valid appointment category'),
@@ -48,28 +53,23 @@ router.post(
   ],
   async (req, res) => {
     try {
-      console.log('[Appointments POST] Request body:', JSON.stringify(req.body, null, 2));
-      console.log('[Appointments POST] req.user:', req.user ? { id: req.user.id, username: req.user.username } : 'undefined');
       const errors = validationResult(req);
       if (!errors.isEmpty()) {
-        const errs = errors.array();
-        console.error('[Appointments POST] Validation failed:', JSON.stringify(errs, null, 2));
         return res.status(400).json({
-          errors: errs,
-          error: errs[0]?.msg || 'Validation failed',
+          errors: errors.array(),
+          error: errors.array()[0]?.msg || 'Validation failed',
         });
       }
+      const calId = calendarScope(req);
+      if (!calId) return res.status(400).json({ error: 'No calendar context' });
       const { patient_id, category_id, title, start_time, end_time, notes, location, status } = req.body;
-      const insertValues = [patient_id || null, category_id, title || null, start_time, end_time, notes || null, location || null, status || 'scheduled', req.user?.id];
-      console.log('[Appointments POST] Insert values:', insertValues);
       const { rows } = await pool.query(
-        `INSERT INTO appointments (patient_id, category_id, title, start_time, end_time, notes, location, status, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        `INSERT INTO appointments (calendar_id, patient_id, category_id, title, start_time, end_time, notes, location, status, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          RETURNING *`,
-        insertValues
+        [calId, patient_id || null, category_id, title || null, start_time, end_time, notes || null, location || null, status || 'scheduled', req.user?.id]
       );
       const [appt] = rows;
-      console.log('[Appointments POST] Created appointment id:', appt?.id);
       const { rows: full } = await pool.query(
         `SELECT a.*, p.first_name as patient_first_name, p.last_name as patient_last_name,
                 c.name as category_name, c.color as category_color
@@ -81,18 +81,17 @@ router.post(
       );
       res.status(201).json(full[0] || appt);
     } catch (err) {
-      console.error('[Appointments POST] Error:', err.message);
-      console.error('[Appointments POST] Full error:', err);
-      if (err.code) console.error('[Appointments POST] DB error code:', err.code);
-      if (err.detail) console.error('[Appointments POST] DB error detail:', err.detail);
+      console.error(err);
       res.status(500).json({ error: 'Failed to create appointment' });
     }
   }
 );
 
-router.patch('/:id', async (req, res) => {
+router.patch('/:id', canEditMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
+    const calId = calendarScope(req);
+    if (!calId) return res.status(400).json({ error: 'No calendar context' });
     const fields = ['patient_id', 'category_id', 'title', 'start_time', 'end_time', 'notes', 'location', 'status'];
     const updates = [];
     const values = [];
@@ -105,8 +104,11 @@ router.patch('/:id', async (req, res) => {
     }
     if (updates.length === 0) return res.status(400).json({ error: 'No fields to update' });
     updates.push('updated_at = CURRENT_TIMESTAMP');
-    values.push(id);
-    const { rows } = await pool.query(`UPDATE appointments SET ${updates.join(', ')} WHERE id = $${i} RETURNING *`, values);
+    values.push(id, calId);
+    const { rows } = await pool.query(
+      `UPDATE appointments SET ${updates.join(', ')} WHERE id = $${i} AND calendar_id = $${i + 1} RETURNING *`,
+      values
+    );
     if (rows.length === 0) return res.status(404).json({ error: 'Appointment not found' });
     const [appt] = rows;
     const { rows: full } = await pool.query(
@@ -124,9 +126,11 @@ router.patch('/:id', async (req, res) => {
   }
 });
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', canEditMiddleware, async (req, res) => {
   try {
-    const { rows } = await pool.query('DELETE FROM appointments WHERE id = $1 RETURNING id', [req.params.id]);
+    const calId = calendarScope(req);
+    if (!calId) return res.status(400).json({ error: 'No calendar context' });
+    const { rows } = await pool.query('DELETE FROM appointments WHERE id = $1 AND calendar_id = $2 RETURNING id', [req.params.id, calId]);
     if (rows.length === 0) return res.status(404).json({ error: 'Appointment not found' });
     res.json({ deleted: true });
   } catch (err) {

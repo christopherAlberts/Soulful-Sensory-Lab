@@ -3,7 +3,8 @@ import { useAuth } from './context/AuthContext';
 import Layout from './components/Layout';
 import AdminLayout from './components/AdminLayout';
 import Login from './pages/Login';
-import Register from './pages/Register';
+import SuperAdminLogin from './pages/SuperAdminLogin';
+import SuperAdminControl from './pages/SuperAdminControl';
 import Calendar from './pages/Calendar';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminDocs from './pages/AdminDocs';
@@ -21,7 +22,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
+      <Route path="/superadmin" element={<SuperAdminLogin />} />
+      <Route path="/superadmin/control" element={<SuperAdminControl />} />
       <Route
         path="/"
         element={

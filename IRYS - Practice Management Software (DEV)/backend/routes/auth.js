@@ -7,13 +7,12 @@ const { pool } = require('../db');
 const router = express.Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'irys-dev-secret';
 
+// Get calendars for a user (by email) - used before login to show calendar picker
 router.post(
-  '/register',
+  '/calendars-for-user',
   [
-    body('username').trim().isLength({ min: 3 }).withMessage('Username must be at least 3 characters'),
-    body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
-    body('email').isEmail().withMessage('Valid email required'),
-    body('telephone').optional().trim(),
+    body('email').trim().notEmpty().withMessage('Email required'),
+    body('password').notEmpty().withMessage('Password required'),
   ],
   async (req, res) => {
     try {
@@ -21,22 +20,93 @@ router.post(
       if (!errors.isEmpty()) {
         return res.status(400).json({ errors: errors.array() });
       }
-      const { username, password, email, telephone } = req.body;
-      const passwordHash = await bcrypt.hash(password, 10);
-      // Admin status can only be set by existing admins via User Management
+      const { email, password } = req.body;
       const { rows } = await pool.query(
-        'INSERT INTO users (username, password_hash, email, telephone, admin) VALUES ($1, $2, $3, $4, FALSE) RETURNING id, username, email, telephone, admin',
-        [username, passwordHash, email, telephone || null]
+        'SELECT id, email, password_hash FROM users WHERE LOWER(email) = LOWER($1) AND active = TRUE',
+        [email.trim()]
       );
-      const user = rows[0];
-      const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '7d' });
-      res.status(201).json({ user, token });
-    } catch (err) {
-      if (err.code === '23505') {
-        return res.status(400).json({ error: 'Username or email already exists' });
+      if (rows.length === 0) {
+        return res.status(401).json({ error: 'Invalid email or password' });
       }
+      const user = rows[0];
+      const match = await bcrypt.compare(password, user.password_hash);
+      if (!match) {
+        return res.status(401).json({ error: 'Invalid email or password' });
+      }
+      const { rows: memberships } = await pool.query(
+        `SELECT c.id, c.name FROM calendars c
+         JOIN calendar_users cu ON cu.calendar_id = c.id
+         WHERE cu.user_id = $1 ORDER BY c.name`,
+        [user.id]
+      );
+      if (memberships.length === 0) {
+        return res.status(403).json({ error: 'No calendar access. Contact your administrator.' });
+      }
+      res.json({
+        userId: user.id,
+        email: user.email,
+        calendars: memberships,
+      });
+    } catch (err) {
       console.error(err);
-      res.status(500).json({ error: 'Registration failed' });
+      res.status(500).json({ error: 'Failed to verify credentials' });
+    }
+  }
+);
+
+// Login with calendar selection - returns JWT with userId + calendarId
+router.post(
+  '/login',
+  [
+    body('email').trim().notEmpty().withMessage('Email required'),
+    body('password').notEmpty().withMessage('Password required'),
+    body('calendarId').isInt().withMessage('Calendar selection required'),
+  ],
+  async (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+      }
+      const { email, password, calendarId } = req.body;
+      const { rows } = await pool.query(
+        'SELECT id, email, telephone, title, first_name, last_name, profile_image, password_hash FROM users WHERE LOWER(email) = LOWER($1) AND active = TRUE',
+        [email.trim()]
+      );
+      if (rows.length === 0) {
+        return res.status(401).json({ error: 'Invalid email or password' });
+      }
+      const user = rows[0];
+      const match = await bcrypt.compare(password, user.password_hash);
+      if (!match) {
+        return res.status(401).json({ error: 'Invalid email or password' });
+      }
+      const { rows: membership } = await pool.query(
+        'SELECT role FROM calendar_users WHERE user_id = $1 AND calendar_id = $2',
+        [user.id, calendarId]
+      );
+      if (membership.length === 0) {
+        return res.status(403).json({ error: 'Access denied to this calendar' });
+      }
+      delete user.password_hash;
+      const token = jwt.sign(
+        { userId: user.id, calendarId: parseInt(calendarId, 10) },
+        JWT_SECRET,
+        { expiresIn: '7d' }
+      );
+      res.json({
+        user: {
+          ...user,
+          calendarId: parseInt(calendarId, 10),
+          role: membership[0].role,
+          admin: membership[0].role === 'admin',
+          canEdit: ['editor', 'admin'].includes(membership[0].role),
+        },
+        token,
+      });
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'Login failed' });
     }
   }
 );
@@ -49,50 +119,35 @@ router.get('/me', async (req, res) => {
   const token = authHeader.split(' ')[1];
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET || 'irys-dev-secret');
+    if (decoded.type === 'superadmin') {
+      return res.status(401).json({ error: 'Use super admin token for /api/superadmin/me' });
+    }
+    const { userId, calendarId } = decoded;
     const { rows } = await pool.query(
-      'SELECT id, username, email, telephone, admin FROM users WHERE id = $1 AND active = TRUE',
-      [decoded.userId]
+      `SELECT u.id, u.email, u.telephone, u.title, u.first_name, u.last_name, u.profile_image, cu.role, cu.calendar_id
+       FROM users u
+       JOIN calendar_users cu ON cu.user_id = u.id AND cu.calendar_id = $2
+       WHERE u.id = $1 AND u.active = TRUE`,
+      [userId, calendarId]
     );
     if (rows.length === 0) return res.status(401).json({ error: 'User not found' });
-    res.json(rows[0]);
+    const r = rows[0];
+    res.json({
+      id: r.id,
+      email: r.email,
+      telephone: r.telephone,
+      title: r.title,
+      first_name: r.first_name,
+      last_name: r.last_name,
+      profile_image: r.profile_image,
+      admin: r.role === 'admin',
+      canEdit: ['editor', 'admin'].includes(r.role),
+      calendarId: r.calendar_id,
+      role: r.role,
+    });
   } catch (err) {
     res.status(401).json({ error: 'Invalid token' });
   }
 });
-
-router.post(
-  '/login',
-  [
-    body('username').trim().notEmpty().withMessage('Username required'),
-    body('password').notEmpty().withMessage('Password required'),
-  ],
-  async (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
-      const { username, password } = req.body;
-      const { rows } = await pool.query(
-        'SELECT id, username, email, telephone, admin, password_hash FROM users WHERE username = $1 AND active = TRUE',
-        [username]
-      );
-      if (rows.length === 0) {
-        return res.status(401).json({ error: 'Invalid username or password' });
-      }
-      const user = rows[0];
-      const match = await bcrypt.compare(password, user.password_hash);
-      if (!match) {
-        return res.status(401).json({ error: 'Invalid username or password' });
-      }
-      delete user.password_hash;
-      const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '7d' });
-      res.json({ user, token });
-    } catch (err) {
-      console.error(err);
-      res.status(500).json({ error: 'Login failed' });
-    }
-  }
-);
 
 module.exports = router;

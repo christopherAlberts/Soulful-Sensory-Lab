@@ -1,6 +1,7 @@
 import { useState, useEffect, Fragment, useRef } from 'react';
 import axios from 'axios';
 import AppointmentForm from '../components/AppointmentForm';
+import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import './Calendar.css';
 
@@ -25,6 +26,8 @@ function getWeekStart(d) {
 }
 
 export default function Calendar() {
+  const { user } = useAuth();
+  const canEdit = user?.canEdit !== false;
   const { get, updateSetting } = useSettings();
   const [view, setView] = useState('week');
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -426,13 +429,15 @@ export default function Calendar() {
           <h2 className="calendar-title">{title()}</h2>
         </div>
         <div className="calendar-toolbar-right">
-          <button className="calendar-add-btn" onClick={() => {
-            setSelectedAppointment(null);
-            setFormSlot({ startTime: new Date() });
-            setShowAppointmentForm(true);
-          }}>
-            + New Appointment
-          </button>
+          {canEdit && (
+            <button className="calendar-add-btn" onClick={() => {
+              setSelectedAppointment(null);
+              setFormSlot({ startTime: new Date() });
+              setShowAppointmentForm(true);
+            }}>
+              + New Appointment
+            </button>
+          )}
           <div className="calendar-views">
             {VIEWS.map((v) => (
               <button key={v} className={view === v ? 'active' : ''} onClick={() => setView(v)}>
@@ -507,34 +512,34 @@ export default function Calendar() {
                         data-drop-day={day.toISOString()}
                         data-drop-hour={h}
                         onClick={() => {
-                          if (slotAppts.length === 0) {
+                          if (canEdit && slotAppts.length === 0) {
                             setSelectedAppointment(null);
                             setFormSlot({ date: new Date(day), hour: h });
                             setShowAppointmentForm(true);
                           }
                         }}
-                        onDragOver={handleSlotDragOver}
-                        onDragLeave={handleSlotDragLeave}
-                        onDrop={(e) => handleSlotDrop(e, day, h)}
+                        onDragOver={canEdit ? handleSlotDragOver : undefined}
+                        onDragLeave={canEdit ? handleSlotDragLeave : undefined}
+                        onDrop={canEdit ? (e) => handleSlotDrop(e, day, h) : undefined}
                       >
                         {slotAppts.map((a) => (
                           <div
                             key={a.id}
                             className="appointment-block"
-                            draggable
-                            onDragStart={(e) => handleAppointmentDragStart(e, a)}
-                            onDragEnd={handleAppointmentDragEnd}
-                            onTouchStart={(e) => handleTouchStart(e, a)}
+                            draggable={canEdit}
+                            onDragStart={canEdit ? (e) => handleAppointmentDragStart(e, a) : undefined}
+                            onDragEnd={canEdit ? handleAppointmentDragEnd : undefined}
+                            onTouchStart={canEdit ? (e) => handleTouchStart(e, a) : undefined}
                             onTouchMove={handleTouchMove}
                             onTouchEnd={handleTouchEnd}
                             onTouchCancel={handleTouchCancel}
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelectedAppointment(a);
-                              setShowAppointmentForm(true);
+                              setShowAppointmentForm(canEdit);
                             }}
                             style={{ backgroundColor: a.category_color || '#3B82F6' }}
-                            title={`${a.category_name || 'Appointment'}${a.patient_first_name || a.patient_last_name ? ` — ${a.patient_first_name || ''} ${a.patient_last_name || ''}` : ''}${a.title ? ` — ${a.title}` : ''} (drag to move, click to edit)`}
+                            title={`${a.category_name || 'Appointment'}${a.patient_first_name || a.patient_last_name ? ` — ${a.patient_first_name || ''} ${a.patient_last_name || ''}` : ''}${a.title ? ` — ${a.title}` : ''}${canEdit ? ' (drag to move, click to edit)' : ''}`}
                           >
                             <span className="appt-time">
                               {new Date(a.start_time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
@@ -563,13 +568,15 @@ export default function Calendar() {
                       data-drop-day={day.toISOString()}
                       data-drop-index={dayAppts.length}
                       onClick={() => {
-                        setSelectedAppointment(null);
-                        setFormSlot({ date: new Date(day), hour: 9 });
-                        setShowAppointmentForm(true);
+                        if (canEdit) {
+                          setSelectedAppointment(null);
+                          setFormSlot({ date: new Date(day), hour: 9 });
+                          setShowAppointmentForm(true);
+                        }
                       }}
-                      onDragOver={handleListColumnDragOver}
-                      onDragLeave={handleListColumnDragLeave}
-                      onDrop={(e) => handleListColumnDrop(e, day, dayAppts.length)}
+                      onDragOver={canEdit ? handleListColumnDragOver : undefined}
+                      onDragLeave={canEdit ? handleListColumnDragLeave : undefined}
+                      onDrop={canEdit ? (e) => handleListColumnDrop(e, day, dayAppts.length) : undefined}
                     >
                       {dayAppts.map((a, idx) => (
                         <Fragment key={a.id}>
@@ -593,28 +600,28 @@ export default function Calendar() {
                             data-drop-type="list"
                             data-drop-day={day.toISOString()}
                             data-drop-index={idx}
-                            draggable
-                            onDragStart={(e) => handleAppointmentDragStart(e, a)}
-                            onDragEnd={handleAppointmentDragEnd}
-                            onTouchStart={(e) => handleTouchStart(e, a)}
+                            draggable={canEdit}
+                            onDragStart={canEdit ? (e) => handleAppointmentDragStart(e, a) : undefined}
+                            onDragEnd={canEdit ? handleAppointmentDragEnd : undefined}
+                            onTouchStart={canEdit ? (e) => handleTouchStart(e, a) : undefined}
                             onTouchMove={handleTouchMove}
                             onTouchEnd={handleTouchEnd}
                             onTouchCancel={handleTouchCancel}
-                            onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('appointment-block-drag-over'); }}
-                            onDragLeave={(e) => { e.currentTarget.classList.remove('appointment-block-drag-over'); }}
-                            onDrop={(e) => {
+                            onDragOver={canEdit ? (e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('appointment-block-drag-over'); } : undefined}
+                            onDragLeave={canEdit ? (e) => { e.currentTarget.classList.remove('appointment-block-drag-over'); } : undefined}
+                            onDrop={canEdit ? (e) => {
                               e.preventDefault();
                               e.stopPropagation();
                               e.currentTarget.classList.remove('appointment-block-drag-over');
                               handleListColumnDrop(e, day, idx);
-                            }}
+                            } : undefined}
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelectedAppointment(a);
-                              setShowAppointmentForm(true);
+                              setShowAppointmentForm(canEdit);
                             }}
                             style={{ backgroundColor: a.category_color || '#3B82F6' }}
-                            title={`${a.category_name || 'Appointment'}${a.patient_first_name || a.patient_last_name ? ` — ${a.patient_first_name || ''} ${a.patient_last_name || ''}` : ''}${a.title ? ` — ${a.title}` : ''} (drag to move, click to edit)`}
+                            title={`${a.category_name || 'Appointment'}${a.patient_first_name || a.patient_last_name ? ` — ${a.patient_first_name || ''} ${a.patient_last_name || ''}` : ''}${a.title ? ` — ${a.title}` : ''}${canEdit ? ' (drag to move, click to edit)' : ''}`}
                           >
                             <span className="appt-time">
                               {new Date(a.start_time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
@@ -695,9 +702,9 @@ export default function Calendar() {
                     data-drop-date={padDate.toISOString()}
                     onClick={() => { setCurrentDate(padDate); setView('day'); }}
                     title="Click to view this day"
-                    onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('month-cell-drag-over'); }}
-                    onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('month-cell-drag-over'); }}
-                    onDrop={(e) => { e.stopPropagation(); handleMonthCellDrop(e, padDate); }}
+                    onDragOver={canEdit ? (e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('month-cell-drag-over'); } : undefined}
+                    onDragLeave={canEdit ? (e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('month-cell-drag-over'); } : undefined}
+                    onDrop={canEdit ? (e) => { e.stopPropagation(); handleMonthCellDrop(e, padDate); } : undefined}
                   >
                     {padDate.getDate()}
                   </div>
@@ -715,9 +722,9 @@ export default function Calendar() {
                     data-drop-date={date.toISOString()}
                     onClick={() => { setCurrentDate(new Date(date)); setView('day'); }}
                     title="Click to view this day"
-                    onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('month-cell-drag-over'); }}
-                    onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('month-cell-drag-over'); }}
-                    onDrop={(e) => { e.stopPropagation(); handleMonthCellDrop(e, date); }}
+                    onDragOver={canEdit ? (e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('month-cell-drag-over'); } : undefined}
+                    onDragLeave={canEdit ? (e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('month-cell-drag-over'); } : undefined}
+                    onDrop={canEdit ? (e) => { e.stopPropagation(); handleMonthCellDrop(e, date); } : undefined}
                   >
                     <span className="month-day-num">{d}</span>
                     {dayAppts.length > 0 && (
@@ -726,19 +733,19 @@ export default function Calendar() {
                           <div
                             key={a.id}
                             className="month-appt"
-                            draggable
-                            onDragStart={(e) => handleAppointmentDragStart(e, a)}
-                            onDragEnd={handleAppointmentDragEnd}
-                            onTouchStart={(e) => handleTouchStart(e, a)}
+                            draggable={canEdit}
+                            onDragStart={canEdit ? (e) => handleAppointmentDragStart(e, a) : undefined}
+                            onDragEnd={canEdit ? handleAppointmentDragEnd : undefined}
+                            onTouchStart={canEdit ? (e) => handleTouchStart(e, a) : undefined}
                             onTouchMove={handleTouchMove}
                             onTouchEnd={handleTouchEnd}
                             onTouchCancel={handleTouchCancel}
                             style={{ backgroundColor: a.category_color || '#3B82F6' }}
-                            title={`${a.category_name || 'Appointment'} — ${[a.patient_first_name, a.patient_last_name].filter(Boolean).join(' ') || 'No patient'} (drag to move, click to edit)`}
+                            title={`${a.category_name || 'Appointment'} — ${[a.patient_first_name, a.patient_last_name].filter(Boolean).join(' ') || 'No patient'}${canEdit ? ' (drag to move, click to edit)' : ''}`}
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelectedAppointment(a);
-                              setShowAppointmentForm(true);
+                              setShowAppointmentForm(canEdit);
                             }}
                           >
                             {a.category_name || 'Appt'}
@@ -766,9 +773,9 @@ export default function Calendar() {
                     data-drop-date={padDate.toISOString()}
                     onClick={() => { setCurrentDate(padDate); setView('day'); }}
                     title="Click to view this day"
-                    onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('month-cell-drag-over'); }}
-                    onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('month-cell-drag-over'); }}
-                    onDrop={(e) => { e.stopPropagation(); handleMonthCellDrop(e, padDate); }}
+                    onDragOver={canEdit ? (e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('month-cell-drag-over'); } : undefined}
+                    onDragLeave={canEdit ? (e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('month-cell-drag-over'); } : undefined}
+                    onDrop={canEdit ? (e) => { e.stopPropagation(); handleMonthCellDrop(e, padDate); } : undefined}
                   >
                     {padDate.getDate()}
                   </div>

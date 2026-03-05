@@ -22,16 +22,13 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const login = async (username, password) => {
-    const { data } = await axios.post(`${API_URL}/auth/login`, { username, password });
-    localStorage.setItem('irys_token', data.token);
-    axios.defaults.headers.common['Authorization'] = `Bearer ${data.token}`;
-    setUser(data.user);
+  const getCalendarsForUser = async (email, password) => {
+    const { data } = await axios.post(`${API_URL}/auth/calendars-for-user`, { email, password });
     return data;
   };
 
-  const register = async (userData) => {
-    const { data } = await axios.post(`${API_URL}/auth/register`, userData);
+  const login = async (email, password, calendarId) => {
+    const { data } = await axios.post(`${API_URL}/auth/login`, { email, password, calendarId });
     localStorage.setItem('irys_token', data.token);
     axios.defaults.headers.common['Authorization'] = `Bearer ${data.token}`;
     setUser(data.user);
@@ -44,8 +41,17 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
+  const refreshUser = async () => {
+    const token = localStorage.getItem('irys_token');
+    if (!token) return;
+    try {
+      const { data } = await axios.get(`${API_URL}/auth/me`);
+      setUser(data);
+    } catch { /* ignore */ }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, getCalendarsForUser, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

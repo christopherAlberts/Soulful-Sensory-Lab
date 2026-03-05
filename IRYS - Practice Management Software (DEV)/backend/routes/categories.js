@@ -1,14 +1,18 @@
 const express = require('express');
 const { body, validationResult } = require('express-validator');
 const { pool } = require('../db');
-const { adminMiddleware } = require('../middleware/auth');
+const { adminMiddleware, canEditMiddleware } = require('../middleware/auth');
 
 const router = express.Router();
+const calendarScope = (req) => req.user?.calendar_id;
 
 router.get('/', async (req, res) => {
   try {
+    const calId = calendarScope(req);
+    if (!calId) return res.status(400).json({ error: 'No calendar context' });
     const { rows } = await pool.query(
-      'SELECT * FROM appointment_categories ORDER BY sort_order, name'
+      'SELECT * FROM appointment_categories WHERE calendar_id = $1 ORDER BY sort_order, name',
+      [calId]
     );
     res.json(rows);
   } catch (err) {
@@ -30,16 +34,18 @@ router.post(
     try {
       const errors = validationResult(req);
       if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
+      const calId = calendarScope(req);
+      if (!calId) return res.status(400).json({ error: 'No calendar context' });
       const { name, color = '#3B82F6', capacity_limit, description, default_duration_minutes } = req.body;
       const { rows } = await pool.query(
-        `INSERT INTO appointment_categories (name, color, capacity_limit, description, default_duration_minutes)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO appointment_categories (calendar_id, name, color, capacity_limit, description, default_duration_minutes)
+         VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING *`,
-        [name, color, capacity_limit || null, description || null, default_duration_minutes || null]
+        [calId, name, color, capacity_limit || null, description || null, default_duration_minutes || null]
       );
       res.status(201).json(rows[0]);
     } catch (err) {
-      if (err.code === '23505') return res.status(400).json({ error: 'Category name already exists' });
+      if (err.code === '23505') return res.status(400).json({ error: 'Category name already exists in this calendar' });
       res.status(500).json({ error: 'Failed to create category' });
     }
   }
@@ -48,6 +54,8 @@ router.post(
 router.patch('/:id', adminMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
+    const calId = calendarScope(req);
+    if (!calId) return res.status(400).json({ error: 'No calendar context' });
     const { name, color, capacity_limit, description, sort_order, default_duration_minutes } = req.body;
     const updates = [];
     const values = [];
@@ -59,9 +67,9 @@ router.patch('/:id', adminMiddleware, async (req, res) => {
     if (sort_order !== undefined) { updates.push(`sort_order = $${i++}`); values.push(sort_order); }
     if (default_duration_minutes !== undefined) { updates.push(`default_duration_minutes = $${i++}`); values.push(default_duration_minutes); }
     if (updates.length === 0) return res.status(400).json({ error: 'No fields to update' });
-    values.push(id);
+    values.push(id, calId);
     const { rows } = await pool.query(
-      `UPDATE appointment_categories SET ${updates.join(', ')} WHERE id = $${i} RETURNING *`,
+      `UPDATE appointment_categories SET ${updates.join(', ')} WHERE id = $${i} AND calendar_id = $${i + 1} RETURNING *`,
       values
     );
     if (rows.length === 0) return res.status(404).json({ error: 'Category not found' });
@@ -73,7 +81,12 @@ router.patch('/:id', adminMiddleware, async (req, res) => {
 
 router.delete('/:id', adminMiddleware, async (req, res) => {
   try {
-    const { rows } = await pool.query('DELETE FROM appointment_categories WHERE id = $1 RETURNING id', [req.params.id]);
+    const calId = calendarScope(req);
+    if (!calId) return res.status(400).json({ error: 'No calendar context' });
+    const { rows } = await pool.query(
+      'DELETE FROM appointment_categories WHERE id = $1 AND calendar_id = $2 RETURNING id',
+      [req.params.id, calId]
+    );
     if (rows.length === 0) return res.status(404).json({ error: 'Category not found' });
     res.json({ deleted: true });
   } catch (err) {

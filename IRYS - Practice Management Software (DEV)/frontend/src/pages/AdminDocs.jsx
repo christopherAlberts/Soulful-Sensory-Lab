@@ -34,7 +34,7 @@ export default function AdminDocs() {
         <div className="admin-docs-content">
           <section id="accessing">
             <h2>1. Accessing the Admin Dashboard</h2>
-            <p>You must be logged in with an account that has <code>admin=true</code>. Click your username in the top-right and select <strong>Admin Dashboard</strong>, or go to <code>/admin</code>.</p>
+            <p>You must be logged in with an account that has admin access. Click your name in the top-right and select <strong>Admin Dashboard</strong>, or go to <code>/admin</code>.</p>
           </section>
 
           <section id="overview">
@@ -54,7 +54,7 @@ export default function AdminDocs() {
 
           <section id="todos">
             <h2>5. Todo (Tasks & Developments)</h2>
-            <p>Manage tasks on a Kanban board with columns: Assigned, Pending, Rejected, Completed, Resolved. Click <strong>+ New Task</strong> or click a card to edit. Assign tasks to users, set priority and status, add tags and attachments. Drag cards between columns or use the status dropdown to change status.</p>
+            <p>Manage tasks on a Kanban board with columns: Assigned, Pending, Rejected, Completed, Resolved. Click <strong>+ New Task</strong> or click a card to edit. Assign tasks to users, set priority and status, add tags and attachments. Use the status dropdown to change status.</p>
           </section>
 
           <section id="settings">

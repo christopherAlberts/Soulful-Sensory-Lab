@@ -101,3 +101,56 @@
   font-size: 0.9rem;
   color: var(--text-secondary);
 }
+
+.auth-calendar-prompt {
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+  color: var(--text-secondary);
+}
+
+.auth-calendar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.auth-calendar-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-radius: 8px;
+  cursor: pointer;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+}
+
+.auth-calendar-option:hover {
+  border-color: var(--accent);
+}
+
+.auth-calendar-option input:checked + span {
+  font-weight: 600;
+}
+
+.auth-calendar-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+}
+
+.auth-back-btn {
+  background: var(--bg-primary) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border) !important;
+}
+
+.auth-superadmin-link {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.auth-superadmin-link:hover {
+  text-decoration: underline;
+}

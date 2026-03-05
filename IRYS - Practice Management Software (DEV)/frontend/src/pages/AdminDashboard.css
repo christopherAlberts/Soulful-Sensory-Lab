@@ -124,6 +124,34 @@
   border-radius: 6px;
 }
 
+.admin-form select {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.admin-form-actions {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.admin-form-users {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.admin-form-users input,
+.admin-form-users select {
+  max-width: 280px;
+}
+
+.user-badge.role-viewer { background: #6b7280; }
+.user-badge.role-editor { background: #3b82f6; }
+.user-badge.role-admin { background: #059669; }
+
 .categories-list {
   display: flex;
   flex-direction: column;
@@ -356,11 +384,17 @@
 }
 
 .user-card-main {
-  display: grid;
-  grid-template-columns: auto 1fr auto auto;
-  gap: 1rem 1.5rem;
+  display: flex;
   align-items: center;
+  gap: 1rem;
   flex: 1;
+  min-width: 0;
+}
+
+.user-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
   min-width: 0;
 }
 
@@ -424,7 +458,68 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 1.25rem;
+}
+
+.user-edit-profile-section {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1rem;
+  background: var(--bg-secondary);
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+
+.user-edit-upload-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.user-edit-upload-label {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.user-edit-upload-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 1rem;
+  background: var(--bg-primary);
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.user-edit-upload-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.user-edit-upload-btn input[type="file"] {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+
+.user-edit-fields-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.user-edit-fields-grid .user-edit-field:last-child,
+.user-edit-fields-grid .user-edit-checkboxes {
+  grid-column: 1 / -1;
 }
 
 .user-edit-field {
@@ -439,14 +534,22 @@
   color: var(--text-secondary);
 }
 
-.user-edit-field input[type="text"],
-.user-edit-field input[type="email"],
-.user-edit-field input[type="tel"] {
+.user-edit-field input:not([type="file"]):not([type="checkbox"]),
+.user-edit-field select {
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg-primary);
   color: var(--text-primary);
+  font-size: 0.95rem;
+  min-height: 2.5rem;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.user-edit-field select {
+  cursor: pointer;
+  appearance: auto;
 }
 
 .user-edit-checkboxes {
@@ -521,7 +624,7 @@
   background: var(--bg-primary);
   border: 1px solid var(--border);
   border-radius: 12px;
-  max-width: 420px;
+  max-width: 480px;
   width: 100%;
   max-height: 90vh;
   overflow-y: auto;
@@ -1026,6 +1129,15 @@
 
   .user-edit-btn {
     align-self: flex-start;
+  }
+
+  .user-edit-profile-section {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .user-edit-fields-grid {
+    grid-template-columns: 1fr;
   }
 
   /* Todos: vertical stack, NO horizontal scroll */

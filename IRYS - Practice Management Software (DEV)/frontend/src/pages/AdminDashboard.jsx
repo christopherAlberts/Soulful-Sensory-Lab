@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import TodoForm from '../components/TodoForm';
+import ProfileImage from '../components/ProfileImage';
+import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import './AdminDashboard.css';
 
@@ -315,15 +317,21 @@ function CategoriesTab({ categories, setCategories, loading }) {
 }
 
 function UsersTab({ users, setUsers, loading }) {
+  const { user: currentUser, refreshUser } = useAuth();
   const [editingUser, setEditingUser] = useState(null);
-  const [form, setForm] = useState({ email: '', telephone: '', admin: false, active: true });
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [form, setForm] = useState({ email: '', telephone: '', title: '', first_name: '', last_name: '', role: 'viewer', active: true });
+  const [createForm, setCreateForm] = useState({ password: '', email: '', telephone: '', title: '', first_name: '', last_name: '', role: 'viewer' });
 
   useEffect(() => {
     if (editingUser) {
       setForm({
         email: editingUser.email || '',
         telephone: editingUser.telephone || '',
-        admin: !!editingUser.admin,
+        title: editingUser.title || '',
+        first_name: editingUser.first_name || '',
+        last_name: editingUser.last_name || '',
+        role: editingUser.role || 'viewer',
         active: editingUser.active !== false,
       });
     }
@@ -335,20 +343,46 @@ function UsersTab({ users, setUsers, loading }) {
     try {
       const res = await axios.patch(`${API_URL}/users/${editingUser.id}`, form);
       setUsers((prev) => prev.map((u) => (u.id === res.data.id ? { ...u, ...res.data } : u)));
+      if (editingUser.id === currentUser?.id) refreshUser();
       setEditingUser(null);
     } catch (err) {
       alert(err.response?.data?.error || 'Failed to update user');
     }
   };
 
+  const handleCreateUser = async (e) => {
+    e.preventDefault();
+    if (!createForm.email.trim()) {
+      alert('Email is required');
+      return;
+    }
+    if (createForm.password.length < 6) {
+      alert('Password must be at least 6 characters');
+      return;
+    }
+    try {
+      const res = await axios.post(`${API_URL}/users`, {
+        ...createForm,
+        title: createForm.title || undefined,
+        first_name: createForm.first_name || undefined,
+        last_name: createForm.last_name || undefined,
+      });
+      setUsers((prev) => [...prev, res.data].sort((a, b) => (a.email || '').localeCompare(b.email || '')));
+      setShowCreateForm(false);
+      setCreateForm({ password: '', email: '', telephone: '', title: '', first_name: '', last_name: '', role: 'viewer' });
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to create user');
+    }
+  };
+
   const handleDeleteUser = async () => {
-    if (!editingUser || !confirm(`Delete user "${editingUser.username}"? This cannot be undone.`)) return;
+    if (!editingUser || !confirm(`Remove "${editingUser.first_name || editingUser.email}" from this calendar?`)) return;
     try {
       await axios.delete(`${API_URL}/users/${editingUser.id}`);
       setUsers((prev) => prev.filter((u) => u.id !== editingUser.id));
       setEditingUser(null);
     } catch (err) {
-      alert(err.response?.data?.error || 'Failed to delete user');
+      alert(err.response?.data?.error || 'Failed to remove user');
     }
   };
 
@@ -356,18 +390,54 @@ function UsersTab({ users, setUsers, loading }) {
 
   return (
     <div className="admin-users">
-      <h2>User Management</h2>
+      <div className="admin-section-header">
+        <h2>User Management</h2>
+        <button onClick={() => setShowCreateForm(true)}>+ Create User</button>
+      </div>
+
+      {showCreateForm && (
+        <form onSubmit={handleCreateUser} className="admin-form admin-form-users">
+          <input type="email" placeholder="Email" value={createForm.email} onChange={(e) => setCreateForm((f) => ({ ...f, email: e.target.value }))} required />
+          <input type="password" placeholder="Password (min 6, for new users only)" value={createForm.password} onChange={(e) => setCreateForm((f) => ({ ...f, password: e.target.value }))} required minLength={6} />
+          <select placeholder="Title" value={createForm.title} onChange={(e) => setCreateForm((f) => ({ ...f, title: e.target.value }))}>
+            <option value="">Title</option>
+            <option value="Mr">Mr</option>
+            <option value="Mrs">Mrs</option>
+            <option value="Ms">Ms</option>
+            <option value="Dr">Dr</option>
+            <option value="Prof">Prof</option>
+          </select>
+          <input placeholder="First name" value={createForm.first_name} onChange={(e) => setCreateForm((f) => ({ ...f, first_name: e.target.value }))} />
+          <input placeholder="Surname" value={createForm.last_name} onChange={(e) => setCreateForm((f) => ({ ...f, last_name: e.target.value }))} />
+          <input type="tel" placeholder="Telephone" value={createForm.telephone} onChange={(e) => setCreateForm((f) => ({ ...f, telephone: e.target.value }))} />
+          <select value={createForm.role} onChange={(e) => setCreateForm((f) => ({ ...f, role: e.target.value }))}>
+            <option value="viewer">Viewer (read-only)</option>
+            <option value="editor">Editor</option>
+            <option value="admin">Admin</option>
+          </select>
+          <div className="admin-form-actions">
+            <button type="button" onClick={() => setShowCreateForm(false)}>Cancel</button>
+            <button type="submit">Create</button>
+          </div>
+        </form>
+      )}
+
       <div className="users-list">
         {users.map((u) => (
           <div key={u.id} className="user-card">
             <div className="user-card-main">
-              <span className="user-card-username">{u.username}</span>
+              <ProfileImage user={u} size="md" />
+              <div className="user-card-info">
+              <span className="user-card-username">
+                {[u.title, u.first_name, u.last_name].filter(Boolean).join(' ') || u.email}
+              </span>
               <span className="user-card-email">{u.email}</span>
               <span className="user-card-telephone">{u.telephone || '—'}</span>
               <span className="user-card-badges">
-                {u.admin && <span className="user-badge admin">Admin</span>}
+                <span className={`user-badge role-${u.role || 'viewer'}`}>{u.role || 'viewer'}</span>
                 {u.active !== false ? <span className="user-badge active">Active</span> : <span className="user-badge inactive">Inactive</span>}
               </span>
+              </div>
             </div>
             <button type="button" className="user-edit-btn" onClick={() => setEditingUser(u)}>Edit</button>
           </div>
@@ -382,9 +452,53 @@ function UsersTab({ users, setUsers, loading }) {
               <button type="button" className="user-edit-close" onClick={() => setEditingUser(null)}>×</button>
             </div>
             <form onSubmit={handleSaveUser} className="user-edit-form">
+              <div className="user-edit-profile-section">
+                <ProfileImage user={editingUser} size="lg" />
+                <div className="user-edit-upload-wrap">
+                  <label className="user-edit-upload-label">Profile photo</label>
+                  <label className="user-edit-upload-btn">
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/jpg,image/png,image/gif,image/webp,.jpg,.jpeg,.png,.gif,.webp"
+                      onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const fd = new FormData();
+                      fd.append('profile_image', file);
+                      try {
+                        const { data } = await axios.post(`${API_URL}/users/${editingUser.id}/profile-image`, fd);
+                        setUsers((prev) => prev.map((u) => (u.id === editingUser.id ? { ...u, profile_image: data.profile_image } : u)));
+                        setEditingUser((u) => ({ ...u, profile_image: data.profile_image }));
+                        if (editingUser.id === currentUser?.id) refreshUser();
+                      } catch (err) {
+                        alert(err.response?.data?.error || 'Upload failed');
+                      }
+                      e.target.value = '';
+                    }}
+                  />
+                    <span>Choose image (JPG, PNG, max 2MB)</span>
+                  </label>
+                </div>
+              </div>
+              <div className="user-edit-fields-grid">
               <div className="user-edit-field">
-                <label>Username</label>
-                <span className="user-edit-value">{editingUser.username}</span>
+                <label>Title</label>
+                <select value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}>
+                  <option value="">—</option>
+                  <option value="Mr">Mr</option>
+                  <option value="Mrs">Mrs</option>
+                  <option value="Ms">Ms</option>
+                  <option value="Dr">Dr</option>
+                  <option value="Prof">Prof</option>
+                </select>
+              </div>
+              <div className="user-edit-field">
+                <label>First name</label>
+                <input value={form.first_name} onChange={(e) => setForm((f) => ({ ...f, first_name: e.target.value }))} placeholder="First name" />
+              </div>
+              <div className="user-edit-field">
+                <label>Surname</label>
+                <input value={form.last_name} onChange={(e) => setForm((f) => ({ ...f, last_name: e.target.value }))} placeholder="Surname" />
               </div>
               <div className="user-edit-field">
                 <label>Email</label>
@@ -394,19 +508,24 @@ function UsersTab({ users, setUsers, loading }) {
                 <label>Telephone</label>
                 <input type="tel" value={form.telephone} onChange={(e) => setForm((f) => ({ ...f, telephone: e.target.value }))} />
               </div>
+              <div className="user-edit-field">
+                <label>Role</label>
+                <select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}>
+                  <option value="viewer">Viewer (read-only)</option>
+                  <option value="editor">Editor</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
               <div className="user-edit-field user-edit-checkboxes">
-                <label>
-                  <input type="checkbox" checked={form.admin} onChange={(e) => setForm((f) => ({ ...f, admin: e.target.checked }))} />
-                  Admin
-                </label>
                 <label>
                   <input type="checkbox" checked={form.active} onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))} />
                   Active
                 </label>
               </div>
+              </div>
               <div className="user-edit-actions">
                 <button type="button" className="user-edit-delete" onClick={handleDeleteUser}>
-                  Delete
+                  Remove from calendar
                 </button>
                 <button type="button" onClick={() => setEditingUser(null)}>Cancel</button>
                 <button type="submit">Save</button>
@@ -420,6 +539,7 @@ function UsersTab({ users, setUsers, loading }) {
 }
 
 function TodosTab() {
+  const { user: currentUser } = useAuth();
   const [todos, setTodos] = useState([]);
   const [adminUsers, setAdminUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -550,6 +670,7 @@ function TodosTab() {
         <TodoForm
           todo={editingTodo}
           adminUsers={adminUsers}
+          currentUserId={currentUser?.id}
           onSave={handleSave}
           onClose={() => { setShowForm(false); setEditingTodo(null); }}
           onDelete={editingTodo ? () => handleDelete(editingTodo) : undefined}

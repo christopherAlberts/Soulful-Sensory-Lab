@@ -1,42 +1,89 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import axios from 'axios';
 import './TodoForm.css';
 
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 const STATUSES = ['assigned', 'pending', 'rejected', 'completed', 'resolved'];
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 
-export default function TodoForm({ todo, adminUsers, onSave, onClose, onDelete }) {
+const CHAT_COLORS = [
+  '#e3f2fd', '#fce4ec', '#f3e5f5', '#e8f5e9', '#fff3e0',
+  '#e0f7fa', '#f1f8e9', '#fde2e4', '#e8eaf6', '#e0f2f1',
+];
+const CHAT_COLORS_DARK = [
+  '#1e3a5f', '#5c2a3d', '#4a2c5a', '#2d4a2d', '#5c4a2a',
+  '#1e4a52', '#3d4a2d', '#5c2d35', '#2d3155', '#1e4a47',
+];
+
+function getChatColor(userId, isDark) {
+  if (!userId) return isDark ? '#2d2d2d' : 'white';
+  const palette = isDark ? CHAT_COLORS_DARK : CHAT_COLORS;
+  return palette[Math.abs(userId) % palette.length];
+}
+
+export default function TodoForm({ todo, adminUsers, currentUserId, onSave, onClose, onDelete }) {
   const isEdit = !!todo;
+  const [messages, setMessages] = useState([]);
+  const [newMessage, setNewMessage] = useState('');
+  const [sendingMessage, setSendingMessage] = useState(false);
+  const chatEndRef = useRef(null);
+
   const [form, setForm] = useState({
     name: '',
     description: '',
     assigned_to_user_id: '',
-    status: 'assigned',
+    status: 'pending',
     priority: 'medium',
-    tags: '',
-    attachments: '',
   });
 
   useEffect(() => {
     if (todo) {
-      let tags = [];
-      try {
-        tags = Array.isArray(todo.tags) ? todo.tags : (todo.tags ? JSON.parse(todo.tags) : []);
-      } catch { tags = []; }
-      let attachments = [];
-      try {
-        attachments = Array.isArray(todo.attachments) ? todo.attachments : (todo.attachments ? JSON.parse(todo.attachments) : []);
-      } catch { attachments = []; }
       setForm({
         name: todo.name || '',
         description: todo.description || '',
         assigned_to_user_id: todo.assigned_to_user_id || '',
         status: todo.status || 'pending',
         priority: todo.priority || 'medium',
-        tags: Array.isArray(tags) ? tags.join(', ') : '',
-        attachments: Array.isArray(attachments) ? attachments.join('\n') : '',
+      });
+    } else {
+      setForm({
+        name: '',
+        description: '',
+        assigned_to_user_id: '',
+        status: 'pending',
+        priority: 'medium',
       });
     }
   }, [todo?.id]);
+
+  useEffect(() => {
+    if (todo?.id) {
+      axios.get(`${API_URL}/todos/${todo.id}/messages`)
+        .then((res) => setMessages(res.data))
+        .catch(() => setMessages([]));
+    } else {
+      setMessages([]);
+    }
+  }, [todo?.id]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const handleSendMessage = async (e) => {
+    e?.preventDefault();
+    if (!newMessage.trim() || !todo?.id || sendingMessage) return;
+    setSendingMessage(true);
+    try {
+      const { data } = await axios.post(`${API_URL}/todos/${todo.id}/messages`, { message: newMessage.trim() });
+      setMessages((prev) => [...prev, data]);
+      setNewMessage('');
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to send message');
+    } finally {
+      setSendingMessage(false);
+    }
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -45,13 +92,9 @@ export default function TodoForm({ todo, adminUsers, onSave, onClose, onDelete }
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const tags = form.tags ? form.tags.split(',').map((t) => t.trim()).filter(Boolean) : [];
-    const attachments = form.attachments ? form.attachments.split('\n').map((a) => a.trim()).filter(Boolean) : [];
     onSave({
       ...form,
-      assigned_to_user_id: form.assigned_to_user_id ? parseInt(form.assigned_to_user_id) : null,
-      tags,
-      attachments,
+      assigned_to_user_id: form.assigned_to_user_id || null,
     });
   };
 
@@ -62,9 +105,10 @@ export default function TodoForm({ todo, adminUsers, onSave, onClose, onDelete }
           <h3>{isEdit ? `Edit #${todo.todo_number}` : 'New Task / Development'}</h3>
           <button type="button" className="todo-form-close" onClick={onClose}>×</button>
         </div>
-        <form onSubmit={handleSubmit}>
+        <div className="todo-form-body">
+        <form onSubmit={handleSubmit} className="todo-form-fields">
           <div className="todo-form-row">
-            <label>Name *</label>
+            <label>Name</label>
             <input name="name" value={form.name} onChange={handleChange} placeholder="Task name" required />
           </div>
           <div className="todo-form-row">
@@ -76,7 +120,7 @@ export default function TodoForm({ todo, adminUsers, onSave, onClose, onDelete }
             <select name="assigned_to_user_id" value={form.assigned_to_user_id} onChange={handleChange}>
               <option value="">— Select user —</option>
               {adminUsers.map((u) => (
-                <option key={u.id} value={u.id}>{u.username}</option>
+                <option key={u.id} value={u.id}>{u.first_name || u.email}</option>
               ))}
             </select>
           </div>
@@ -96,14 +140,7 @@ export default function TodoForm({ todo, adminUsers, onSave, onClose, onDelete }
               ))}
             </select>
           </div>
-          <div className="todo-form-row">
-            <label>Tags</label>
-            <input name="tags" value={form.tags} onChange={handleChange} placeholder="Comma-separated tags (e.g. bug, feature)" />
-          </div>
-          <div className="todo-form-row">
-            <label>Attachments</label>
-            <textarea name="attachments" value={form.attachments} onChange={handleChange} placeholder="URLs or file references, one per line" rows={2} />
-          </div>
+
           <div className="todo-form-actions">
             {isEdit && onDelete && (
               <button type="button" className="todo-form-delete" onClick={() => onDelete()}>
@@ -111,9 +148,62 @@ export default function TodoForm({ todo, adminUsers, onSave, onClose, onDelete }
               </button>
             )}
             <button type="button" onClick={onClose}>Cancel</button>
-            <button type="submit">{isEdit ? 'Save' : 'Create'}</button>
+            <button type="submit">Save</button>
           </div>
         </form>
+
+        {isEdit && (
+          <div className="todo-form-chat">
+            <label className="todo-form-chat-title">Chat</label>
+            <p className="todo-form-chat-hint">Discuss this task with your team</p>
+            <div className="todo-form-chat-messages">
+              {messages.length === 0 ? (
+                <div className="todo-form-chat-empty">No messages yet. Start the conversation.</div>
+              ) : (
+                messages.map((m) => {
+                  const isMe = m.user_id === currentUserId;
+                  const isDark = typeof document !== 'undefined' && document.documentElement?.getAttribute('data-theme') === 'dark';
+                  const bubbleColor = isMe ? null : getChatColor(m.user_id, isDark);
+                  return (
+                    <div key={m.id} className={`todo-form-chat-bubble ${isMe ? 'todo-form-chat-bubble-me' : 'todo-form-chat-bubble-them'}`}>
+                      {!isMe && (
+                        <span className="todo-form-chat-author">
+                          <span className="todo-form-chat-author-dot" style={{ background: bubbleColor }} />
+                          {m.author_name}
+                        </span>
+                      )}
+                      <div
+                        className="todo-form-chat-bubble-inner"
+                        style={bubbleColor ? { background: bubbleColor } : undefined}
+                      >
+                        <p className="todo-form-chat-text">{m.message}</p>
+                        <span className="todo-form-chat-time">
+                          {new Date(m.created_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+              <div ref={chatEndRef} />
+            </div>
+            <div className="todo-form-chat-input-wrap">
+              <input
+                type="text"
+                value={newMessage}
+                onChange={(e) => setNewMessage(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSendMessage(e); } }}
+                placeholder="Type a message..."
+                disabled={sendingMessage}
+                maxLength={2000}
+              />
+              <button type="button" onClick={handleSendMessage} disabled={sendingMessage || !newMessage.trim()} title="Send">
+                Send
+              </button>
+            </div>
+          </div>
+        )}
+        </div>
       </div>
     </div>
   );

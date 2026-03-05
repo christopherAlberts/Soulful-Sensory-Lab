@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import { useAuth } from '../context/AuthContext';
 import './Patients.css';
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
@@ -23,7 +24,7 @@ const INITIAL_FORM = {
   medical_notes: '',
 };
 
-function PatientProfile({ patient, onClose, onEdit }) {
+function PatientProfile({ patient, onClose, onEdit, canEdit }) {
   if (!patient) return null;
   const fields = [
     { key: 'first_name', label: 'First name' },
@@ -49,7 +50,7 @@ function PatientProfile({ patient, onClose, onEdit }) {
         <div className="patient-profile-header">
           <h2>{patient.first_name} {patient.last_name}</h2>
           <div className="patient-profile-actions">
-            <button className="btn-primary" onClick={() => onEdit(patient)}>Edit</button>
+            {canEdit && <button className="btn-primary" onClick={() => onEdit(patient)}>Edit</button>}
             <button className="btn-secondary" onClick={onClose}>Close</button>
           </div>
         </div>
@@ -75,6 +76,8 @@ function PatientProfile({ patient, onClose, onEdit }) {
 }
 
 export default function Patients() {
+  const { user } = useAuth();
+  const canEdit = user?.canEdit !== false;
   const [patients, setPatients] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -161,9 +164,11 @@ export default function Patients() {
     <div className="patients-page">
       <div className="patients-header">
         <h1>Patients</h1>
-        <button className="btn-primary" onClick={() => { resetForm(); setShowForm(!showForm); }}>
-          {showForm ? 'Cancel' : '+ New Patient'}
-        </button>
+        {canEdit && (
+          <button className="btn-primary" onClick={() => { resetForm(); setShowForm(!showForm); }}>
+            {showForm ? 'Cancel' : '+ New Patient'}
+          </button>
+        )}
       </div>
 
       {showForm && (
@@ -237,14 +242,16 @@ export default function Patients() {
                   <td>{p.phone || '—'}</td>
                   <td>{p.email || '—'}</td>
                   <td>
-                    <button
-                      type="button"
-                      className="btn-edit"
-                      onClick={(e) => { e.stopPropagation(); openEdit(p); }}
-                      title="Edit patient"
-                    >
-                      Edit
-                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        className="btn-edit"
+                        onClick={(e) => { e.stopPropagation(); openEdit(p); }}
+                        title="Edit patient"
+                      >
+                        Edit
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -259,6 +266,7 @@ export default function Patients() {
           patient={selectedPatient}
           onClose={() => setSelectedPatient(null)}
           onEdit={(p) => { setSelectedPatient(null); openEdit(p); }}
+          canEdit={canEdit}
         />
       )}
     </div>

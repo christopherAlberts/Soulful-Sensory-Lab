@@ -10,3 +10,4 @@ coverage
 .idea
 .vscode
 uploads_data
+backend/uploads

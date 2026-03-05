@@ -1,0 +1,343 @@
+.superadmin-loading {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+}
+
+.superadmin-control {
+  min-height: 100vh;
+  background: var(--bg-primary);
+  padding: 2rem;
+}
+
+.superadmin-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2rem;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.superadmin-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  color: var(--text-primary);
+}
+
+.superadmin-header-actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.superadmin-header-actions a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.superadmin-header-actions a:hover {
+  text-decoration: underline;
+}
+
+.superadmin-header-actions button,
+.superadmin-section-header button {
+  padding: 0.5rem 1rem;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.superadmin-header-actions button:hover,
+.superadmin-section-header button:hover {
+  background: var(--accent-hover);
+}
+
+.superadmin-section {
+  max-width: 640px;
+}
+
+.superadmin-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.superadmin-section-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  color: var(--text-primary);
+}
+
+.superadmin-error {
+  padding: 0.75rem;
+  background: #fef2f2;
+  color: var(--error);
+  border-radius: 8px;
+  margin-bottom: 1rem;
+}
+
+[data-theme="dark"] .superadmin-error {
+  background: rgba(239, 68, 68, 0.2);
+}
+
+.superadmin-form-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.superadmin-form-card h3 {
+  margin: 0 0 1rem;
+  font-size: 1.1rem;
+}
+
+.superadmin-form-row {
+  margin-bottom: 1rem;
+}
+
+.superadmin-form-row label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.superadmin-form-row input {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 1rem;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.superadmin-form-divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 1.25rem 0;
+}
+
+.superadmin-form-hint {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.superadmin-form-actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.superadmin-form-actions button {
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.superadmin-form-actions button[type="submit"] {
+  background: var(--accent);
+  color: white;
+  border: none;
+}
+
+.superadmin-form-actions button[type="button"] {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+}
+
+.superadmin-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 1rem;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.superadmin-modal {
+  background: var(--bg-secondary);
+  border-radius: 12px;
+  padding: 1.25rem;
+  max-width: 400px;
+  width: 100%;
+  max-height: calc(100vh - 2rem);
+  box-sizing: border-box;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.superadmin-modal h3 {
+  margin: 0 0 1rem;
+  font-size: 1.05rem;
+  flex-shrink: 0;
+}
+
+.superadmin-modal-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.superadmin-modal-scroll {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  margin: 0 -0.25rem 0 0;
+  padding-right: 0.25rem;
+}
+
+.superadmin-modal-add-user .superadmin-modal-form {
+  max-height: calc(100vh - 12rem);
+}
+
+.superadmin-modal .superadmin-form-row {
+  margin-bottom: 0.75rem;
+}
+
+.superadmin-modal .superadmin-form-actions {
+  margin-top: 1rem;
+  flex-shrink: 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.superadmin-calendars-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.superadmin-empty {
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.superadmin-calendar-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.superadmin-calendar-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.superadmin-calendar-desc {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.superadmin-add-user-btn {
+  padding: 0.4rem 0.75rem;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.superadmin-add-user-btn:hover {
+  background: var(--accent-hover);
+}
+
+/* Mobile: stack layout, consistent button sizes */
+@media (max-width: 600px) {
+  .superadmin-control {
+    padding: 1rem;
+  }
+
+  .superadmin-header {
+    flex-direction: column;
+    align-items: flex-start;
+    margin-bottom: 1.5rem;
+  }
+
+  .superadmin-header h1 {
+    font-size: 1.25rem;
+  }
+
+  .superadmin-header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .superadmin-header-actions button,
+  .superadmin-header-actions a {
+    padding: 0.45rem 0.8rem;
+    font-size: 0.85rem;
+  }
+
+  .superadmin-section-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .superadmin-section-header button {
+    padding: 0.45rem 0.8rem;
+    font-size: 0.85rem;
+  }
+
+  .superadmin-calendar-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .superadmin-calendar-info {
+    order: 1;
+  }
+
+  .superadmin-add-user-btn {
+    order: 2;
+    width: 100%;
+    padding: 0.5rem;
+    font-size: 0.9rem;
+  }
+
+  .superadmin-modal {
+    padding: 1rem;
+    max-height: calc(100vh - 2rem);
+  }
+
+  .superadmin-form-actions {
+    flex-direction: column;
+  }
+
+  .superadmin-form-actions button {
+    width: 100%;
+    padding: 0.5rem;
+  }
+}

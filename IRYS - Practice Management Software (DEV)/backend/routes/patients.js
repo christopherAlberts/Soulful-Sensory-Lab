@@ -1,16 +1,20 @@
 const express = require('express');
 const { body, validationResult } = require('express-validator');
 const { pool } = require('../db');
+const { canEditMiddleware } = require('../middleware/auth');
 
 const router = express.Router();
+const calendarScope = (req) => req.user?.calendar_id;
 
 router.get('/', async (req, res) => {
   try {
+    const calId = calendarScope(req);
+    if (!calId) return res.status(400).json({ error: 'No calendar context' });
     const { search } = req.query;
-    let query = 'SELECT * FROM patients';
-    const values = [];
+    let query = 'SELECT * FROM patients WHERE calendar_id = $1';
+    const values = [calId];
     if (search) {
-      query += ' WHERE first_name ILIKE $1 OR last_name ILIKE $1 OR email ILIKE $1 OR phone ILIKE $1 OR id_number ILIKE $1';
+      query += ' AND (first_name ILIKE $2 OR last_name ILIKE $2 OR email ILIKE $2 OR phone ILIKE $2 OR id_number ILIKE $2)';
       values.push(`%${search}%`);
     }
     query += ' ORDER BY last_name, first_name';
@@ -31,6 +35,7 @@ const PATIENT_FIELDS = [
 
 router.post(
   '/',
+  canEditMiddleware,
   [
     body('first_name').trim().notEmpty(),
     body('last_name').trim().notEmpty(),
@@ -53,9 +58,11 @@ router.post(
     try {
       const errors = validationResult(req);
       if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
-      const cols = PATIENT_FIELDS;
+      const calId = calendarScope(req);
+      if (!calId) return res.status(400).json({ error: 'No calendar context' });
+      const cols = ['calendar_id', ...PATIENT_FIELDS];
       const placeholders = cols.map((_, i) => `$${i + 1}`).join(', ');
-      const values = cols.map((c) => req.body[c] || null);
+      const values = [calId, ...PATIENT_FIELDS.map((c) => req.body[c] || null)];
       const { rows } = await pool.query(
         `INSERT INTO patients (${cols.join(', ')}) VALUES (${placeholders}) RETURNING *`,
         values
@@ -70,7 +77,9 @@ router.post(
 
 router.get('/:id', async (req, res) => {
   try {
-    const { rows } = await pool.query('SELECT * FROM patients WHERE id = $1', [req.params.id]);
+    const calId = calendarScope(req);
+    if (!calId) return res.status(400).json({ error: 'No calendar context' });
+    const { rows } = await pool.query('SELECT * FROM patients WHERE id = $1 AND calendar_id = $2', [req.params.id, calId]);
     if (rows.length === 0) return res.status(404).json({ error: 'Patient not found' });
     res.json(rows[0]);
   } catch (err) {
@@ -78,9 +87,11 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-router.patch('/:id', async (req, res) => {
+router.patch('/:id', canEditMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
+    const calId = calendarScope(req);
+    if (!calId) return res.status(400).json({ error: 'No calendar context' });
     const fields = PATIENT_FIELDS;
     const updates = [];
     const values = [];
@@ -93,8 +104,11 @@ router.patch('/:id', async (req, res) => {
     }
     if (updates.length === 0) return res.status(400).json({ error: 'No fields to update' });
     updates.push('updated_at = CURRENT_TIMESTAMP');
-    values.push(id);
-    const { rows } = await pool.query(`UPDATE patients SET ${updates.join(', ')} WHERE id = $${i} RETURNING *`, values);
+    values.push(id, calId);
+    const { rows } = await pool.query(
+      `UPDATE patients SET ${updates.join(', ')} WHERE id = $${i} AND calendar_id = $${i + 1} RETURNING *`,
+      values
+    );
     if (rows.length === 0) return res.status(404).json({ error: 'Patient not found' });
     res.json(rows[0]);
   } catch (err) {
@@ -102,9 +116,11 @@ router.patch('/:id', async (req, res) => {
   }
 });
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', canEditMiddleware, async (req, res) => {
   try {
-    const { rows } = await pool.query('DELETE FROM patients WHERE id = $1 RETURNING id', [req.params.id]);
+    const calId = calendarScope(req);
+    if (!calId) return res.status(400).json({ error: 'No calendar context' });
+    const { rows } = await pool.query('DELETE FROM patients WHERE id = $1 AND calendar_id = $2 RETURNING id', [req.params.id, calId]);
     if (rows.length === 0) return res.status(404).json({ error: 'Patient not found' });
     res.json({ deleted: true });
   } catch (err) {

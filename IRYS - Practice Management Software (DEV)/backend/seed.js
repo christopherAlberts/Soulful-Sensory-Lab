@@ -36,29 +36,37 @@ function toISO(d) {
 async function seed() {
   const client = await pool.connect();
   try {
-    // Check if Admin user exists
+    // Check if Admin user exists (by email)
     let { rows: adminRows } = await client.query(
-      "SELECT id FROM users WHERE username = 'Admin'"
+      "SELECT id FROM users WHERE LOWER(email) = 'admin@iris-clinic.com'"
     );
     let adminId;
 
     if (adminRows.length === 0) {
       const passwordHash = await bcrypt.hash('admin1234', 10);
       const { rows } = await client.query(
-        `INSERT INTO users (username, password_hash, email, telephone, admin)
-         VALUES ('Admin', $1, 'admin@iris-clinic.com', '+27123456789', TRUE)
+        `INSERT INTO users (password_hash, email, telephone, first_name)
+         VALUES ($1, 'admin@iris-clinic.com', '+27123456789', 'Admin')
          RETURNING id`,
         [passwordHash]
       );
       adminId = rows[0].id;
-      console.log('Created Admin user (password: admin1234)');
+      // Add to first calendar as admin if calendars exist
+      const { rows: cals } = await client.query('SELECT id FROM calendars LIMIT 1');
+      if (cals.length > 0) {
+        await client.query(
+          'INSERT INTO calendar_users (calendar_id, user_id, role) VALUES ($1, $2, $3) ON CONFLICT (calendar_id, user_id) DO NOTHING',
+          [cals[0].id, adminId, 'admin']
+        );
+      }
+      console.log('Created Admin user (email: admin@iris-clinic.com, password: admin1234)');
     } else {
       adminId = adminRows[0].id;
     }
 
-    // Get category IDs
+    // Get category IDs (with calendar_id for appointments)
     const { rows: categories } = await client.query(
-      'SELECT id, name, default_duration_minutes FROM appointment_categories ORDER BY id'
+      'SELECT id, calendar_id, name, default_duration_minutes FROM appointment_categories ORDER BY id'
     );
     if (categories.length === 0) {
       console.log('No categories found, skipping seed');
@@ -124,9 +132,10 @@ async function seed() {
             end.setMinutes(end.getMinutes() + duration);
 
             await client.query(
-              `INSERT INTO appointments (patient_id, category_id, title, start_time, end_time, notes, created_by)
-               VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+              `INSERT INTO appointments (calendar_id, patient_id, category_id, title, start_time, end_time, notes, created_by)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
               [
+                category.calendar_id,
                 patientId,
                 category.id,
                 patientId ? null : `Task - ${category.name}`,

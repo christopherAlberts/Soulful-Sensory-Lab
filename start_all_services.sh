@@ -1324,6 +1324,239 @@ stop_irys_prod() {
     cd "$SCRIPT_DIR"
 }
 
+# Start Boken (Bokeh Blur)
+# This project uses Vite to run:
+#   - Vite dev server (port 3040)
+start_boken() {
+    local project_name="Boken"
+    local project_path="$SCRIPT_DIR/Boken"
+    local port=3040
+    
+    log_message "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    log_message "${BLUE}Starting: $project_name${NC}"
+    log_message "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    
+    # Check if project directory exists
+    if [ ! -d "$project_path" ]; then
+        log_message "${RED}✗ Error: Project directory not found: $project_path${NC}"
+        return 1
+    fi
+    
+    # Check if Node.js is installed
+    if ! command_exists node; then
+        log_message "${RED}✗ Error: Node.js is not installed or not in PATH${NC}"
+        return 1
+    fi
+    
+    # Check if npm is installed
+    if ! command_exists npm; then
+        log_message "${RED}✗ Error: npm is not installed or not in PATH${NC}"
+        return 1
+    fi
+    
+    # Check if port is already in use and kill existing process
+    if check_port $port; then
+        local pid=$(lsof -ti :$port)
+        if [ -n "$pid" ]; then
+            log_message "${YELLOW}⚠ Warning: Port $port is already in use by process $pid${NC}"
+            log_message "${GREEN}→ Stopping existing process on port $port...${NC}"
+            kill $pid 2>/dev/null
+            
+            # Wait a moment and check if it's stopped
+            sleep 2
+            if ps -p $pid > /dev/null 2>&1; then
+                log_message "${YELLOW}→ Process still running, forcing termination...${NC}"
+                kill -9 $pid 2>/dev/null
+                sleep 1
+            fi
+            
+            # Verify port is now free
+            if check_port $port; then
+                log_message "${RED}✗ Error: Failed to free port $port${NC}"
+                return 1
+            else
+                log_message "${GREEN}✓ Port $port is now free${NC}"
+            fi
+        fi
+    fi
+    
+    # Navigate to project directory
+    cd "$project_path" || {
+        log_message "${RED}✗ Error: Cannot change to project directory${NC}"
+        return 1
+    }
+    
+    # Check if node_modules exists, if not install dependencies
+    if [ ! -d "node_modules" ]; then
+        log_message "${YELLOW}→ Installing dependencies...${NC}"
+        npm install
+        if [ $? -ne 0 ]; then
+            log_message "${RED}✗ Error: Failed to install dependencies${NC}"
+            cd "$SCRIPT_DIR"
+            return 1
+        fi
+    fi
+    
+    log_message "${GREEN}→ Starting Vite dev server...${NC}"
+    
+    if [ "$FOREGROUND_MODE" = true ]; then
+        # Run in foreground - this will block until stopped
+        log_message "${GREEN}Running in foreground mode (Ctrl+C to stop)${NC}"
+        npm run dev
+    else
+        # Run in background
+        nohup npm run dev > "$project_path/boken.log" 2>&1 &
+        local pid=$!
+        
+        # Wait a moment to check if it started successfully
+        sleep 3
+        
+        if ps -p $pid > /dev/null 2>&1; then
+            log_message "${GREEN}✓ $project_name started successfully (PID: $pid)${NC}"
+            log_message "${GREEN}  Server: http://localhost:$port${NC}"
+            log_message "${GREEN}  Log file: $project_path/boken.log${NC}"
+        else
+            log_message "${RED}✗ Failed to start $project_name${NC}"
+            log_message "${YELLOW}  Check log file: $project_path/boken.log${NC}"
+            cd "$SCRIPT_DIR"
+            return 1
+        fi
+    fi
+    
+    # Return to script directory
+    cd "$SCRIPT_DIR"
+    
+    return 0
+}
+
+# Stop Boken
+stop_boken() {
+    local project_name="Boken"
+    local project_path="$SCRIPT_DIR/Boken"
+    local port=3040
+    
+    log_message "${BLUE}Stopping: $project_name${NC}"
+    
+    if [ ! -d "$project_path" ]; then
+        log_message "${YELLOW}⚠ Project directory not found, skipping...${NC}"
+        return 0
+    fi
+    
+    # Find and kill process using port 3040
+    local pid=$(lsof -ti :$port)
+    
+    if [ -n "$pid" ]; then
+        log_message "${GREEN}→ Stopping process $pid on port $port...${NC}"
+        kill $pid
+        
+        # Wait a moment and check if it's stopped
+        sleep 1
+        if ps -p $pid > /dev/null 2>&1; then
+            log_message "${YELLOW}→ Process still running, forcing termination...${NC}"
+            kill -9 $pid
+        fi
+        
+        log_message "${GREEN}✓ $project_name stopped${NC}"
+    else
+        log_message "${YELLOW}⚠ No process found running on port $port${NC}"
+    fi
+}
+
+# Start Daisy Desk
+# Staff Dashboard - Docker Compose: port 3050
+# Domain: daisydesk.streblainnovations.com (via Cloudflare tunnel)
+start_daisy_desk() {
+    local project_name="Daisy Desk"
+    local project_path="$SCRIPT_DIR/Daisy Desk"
+    
+    log_message "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    log_message "${BLUE}Starting: $project_name${NC}"
+    log_message "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    
+    if [ ! -d "$project_path" ]; then
+        log_message "${RED}✗ Error: Project directory not found: $project_path${NC}"
+        return 1
+    fi
+    
+    if ! command_exists docker; then
+        log_message "${RED}✗ Error: Docker is not installed or not in PATH${NC}"
+        return 1
+    fi
+    
+    if ! command_exists docker-compose && ! docker compose version >/dev/null 2>&1; then
+        log_message "${RED}✗ Error: docker-compose is not installed${NC}"
+        return 1
+    fi
+    
+    if check_port 3050; then
+        log_message "${YELLOW}⚠ Warning: Port 3050 is already in use${NC}"
+    fi
+    
+    cd "$project_path" || {
+        log_message "${RED}✗ Error: Cannot change to project directory${NC}"
+        return 1
+    }
+    
+    if docker compose version >/dev/null 2>&1; then
+        COMPOSE_CMD="docker compose"
+    else
+        COMPOSE_CMD="docker-compose"
+    fi
+    
+    log_message "${GREEN}→ Starting Docker containers...${NC}"
+    
+    if [ "$FOREGROUND_MODE" = true ]; then
+        log_message "${GREEN}Running in foreground mode (Ctrl+C to stop)${NC}"
+        $COMPOSE_CMD up
+    else
+        $COMPOSE_CMD up -d
+        
+        if [ $? -eq 0 ]; then
+            log_message "${GREEN}✓ $project_name started successfully${NC}"
+            log_message "${GREEN}  App: http://localhost:3050${NC}"
+            log_message "${GREEN}  Domain: https://daisydesk.streblainnovations.com${NC}"
+        else
+            log_message "${RED}✗ Failed to start $project_name${NC}"
+            cd "$SCRIPT_DIR"
+            return 1
+        fi
+    fi
+    
+    cd "$SCRIPT_DIR"
+    return 0
+}
+
+# Stop Daisy Desk
+stop_daisy_desk() {
+    local project_name="Daisy Desk"
+    local project_path="$SCRIPT_DIR/Daisy Desk"
+    
+    log_message "${BLUE}Stopping: $project_name${NC}"
+    
+    if [ ! -d "$project_path" ]; then
+        log_message "${YELLOW}⚠ Project directory not found, skipping...${NC}"
+        return 0
+    fi
+    
+    cd "$project_path" || return 1
+    
+    if docker compose version >/dev/null 2>&1; then
+        COMPOSE_CMD="docker compose"
+    else
+        COMPOSE_CMD="docker-compose"
+    fi
+    
+    $COMPOSE_CMD down
+    
+    if [ $? -eq 0 ]; then
+        log_message "${GREEN}✓ $project_name stopped${NC}"
+    else
+        log_message "${RED}✗ Error stopping $project_name${NC}"
+    fi
+    
+    cd "$SCRIPT_DIR"
+}
+
 # Stop Weather App
 stop_weather_app() {
     local project_name="Weather App"
@@ -1410,6 +1643,8 @@ start_all() {
     start_irys_dev || failed_projects+=("IRYS Practice Management (Dev)")
     start_irys_prod || failed_projects+=("IRYS Practice Management (Production)")
     start_weather_app || failed_projects+=("Weather App")
+    start_boken || failed_projects+=("Boken")
+    start_daisy_desk || failed_projects+=("Daisy Desk")
     
     # Add more projects here as you create their startup functions:
     # start_my_other_project || failed_projects+=("My Other Project")
@@ -1452,6 +1687,8 @@ stop_all() {
     stop_irys_dev
     stop_irys_prod
     stop_weather_app
+    stop_boken
+    stop_daisy_desk
     
     # Add more projects here:
     # stop_my_other_project
@@ -1487,6 +1724,8 @@ show_status() {
     log_message "Port 3080 (IRYS Prod Frontend): $(check_port 3080 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     log_message "Port 3081 (IRYS Prod Backend): $(check_port 3081 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     log_message "Port 3030 (Weather App):    $(check_port 3030 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
+    log_message "Port 3040 (Boken):          $(check_port 3040 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
+    log_message "Port 3050 (Daisy Desk):      $(check_port 3050 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     log_message "Port 5432 (PostgreSQL):      $(check_port 5432 && echo -e "${GREEN}IN USE${NC}" || echo -e "${RED}FREE${NC}")"
     
     log_message ""
