@@ -45,7 +45,7 @@ export default function Calendar() {
   const startHour = get('calendar_start_hour') ?? 7;
   const timeInterval = get('calendar_time_interval') ?? 60;
   const [mobileCategoriesOpen, setMobileCategoriesOpen] = useState(false);
-  const [isNarrow, setIsNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 768);
+  const [isNarrow, setIsNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 920);
   const touchDragRef = useRef({ timer: null, data: null, active: false, startX: 0, startY: 0, target: null });
 
   const toggleTimeslots = () => {
@@ -54,7 +54,7 @@ export default function Calendar() {
   };
 
   useEffect(() => {
-    const check = () => setIsNarrow(window.innerWidth <= 768);
+    const check = () => setIsNarrow(window.innerWidth <= 920);
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);
   }, []);
@@ -172,7 +172,7 @@ export default function Calendar() {
   };
 
   const handleToolbarCategoriesClick = () => {
-    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches) {
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 920px)').matches) {
       setMobileCategoriesOpen((p) => !p);
     } else {
       toggleSidebar();
@@ -488,6 +488,18 @@ export default function Calendar() {
               )}
             </div>
           </div>
+          {canEdit && (
+            <button
+              className="calendar-add-btn calendar-add-btn-mobile"
+              onClick={() => {
+                setSelectedAppointment(null);
+                setFormSlot({ startTime: new Date() });
+                setShowAppointmentForm(true);
+              }}
+            >
+              + New Appointment
+            </button>
+          )}
           <div
             className={`calendar-grid calendar-grid-${view} ${showTimeslots ? 'calendar-grid-timeslots' : 'calendar-grid-list'}`}
             data-days={days.length}
@@ -699,6 +711,18 @@ export default function Calendar() {
               )}
             </div>
           </div>
+          {canEdit && (
+            <button
+              className="calendar-add-btn calendar-add-btn-mobile"
+              onClick={() => {
+                setSelectedAppointment(null);
+                setFormSlot({ startTime: new Date() });
+                setShowAppointmentForm(true);
+              }}
+            >
+              + New Appointment
+            </button>
+          )}
           <div className={`calendar-month ${!showWeekends ? 'calendar-month-no-weekends' : ''}`}>
             {(showWeekends ? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']).map((d) => (
               <div key={d} className="month-day-name">{d.slice(0, 3)}</div>
@@ -829,6 +853,18 @@ export default function Calendar() {
               )}
             </div>
           </div>
+          {canEdit && (
+            <button
+              className="calendar-add-btn calendar-add-btn-mobile"
+              onClick={() => {
+                setSelectedAppointment(null);
+                setFormSlot({ startTime: new Date() });
+                setShowAppointmentForm(true);
+              }}
+            >
+              + New Appointment
+            </button>
+          )}
           <div className="calendar-year">
           {Array.from({ length: 12 }, (_, m) => {
             const d = new Date(currentDate.getFullYear(), m, 1);

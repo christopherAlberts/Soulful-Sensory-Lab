@@ -111,6 +111,10 @@
   background: var(--accent-hover);
 }
 
+.calendar-add-btn-mobile {
+  display: none;
+}
+
 .calendar-views {
   display: flex;
   gap: 0.25rem;
@@ -728,23 +732,73 @@
   touch-action: none;
 }
 
-@media (max-width: 768px) {
+/* Stack toolbar on mobile and landscape phones (mobile-first) */
+@media (max-width: 920px) {
   .calendar-toolbar {
     flex-direction: column;
     align-items: stretch;
+    gap: 0.75rem;
   }
 
-  .calendar-toolbar-left,
-  .calendar-toolbar-right {
+  .calendar-toolbar-left {
+    order: 1;
     flex: 0 0 auto;
+  }
+
+  .calendar-toolbar-center {
+    order: 2;
+    flex: 0 0 auto;
+    justify-content: center;
+  }
+
+  .calendar-toolbar-right {
+    order: 3;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
   }
 
   .calendar-views {
     justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .calendar-title {
+    min-width: 0;
+    text-align: center;
+    font-size: 1.1rem;
   }
 
   .calendar-wrapper {
     flex-direction: column;
+    overflow-x: hidden;
+    gap: 0.25rem;
+  }
+
+  .calendar-sidebar-wrap {
+    order: 1;
+    margin-bottom: 0;
+  }
+
+  .calendar-add-btn-mobile {
+    display: block;
+    order: 2;
+    width: 100%;
+    margin: 0.35rem 0;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.95rem;
+  }
+
+  .calendar-wrapper > .calendar-grid,
+  .calendar-wrapper > .calendar-month,
+  .calendar-wrapper > .calendar-year {
+    order: 3;
+    margin-top: 0;
+  }
+
+  .calendar-toolbar-right .calendar-add-btn {
+    display: none;
   }
 
   .calendar-sidebar-desktop,
@@ -910,7 +964,7 @@
   }
 }
 
-@media (min-width: 769px) {
+@media (min-width: 921px) {
   .calendar-sidebar-mobile {
     display: none !important;
   }
