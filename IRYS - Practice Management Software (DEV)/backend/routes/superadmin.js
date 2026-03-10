@@ -82,13 +82,37 @@ router.post(
   }
 );
 
-// Get all calendars (super admin only)
+// Get all calendars with their users (super admin only)
 router.get('/calendars', superAdminAuthMiddleware, async (req, res) => {
   try {
-    const { rows } = await pool.query(
+    const { rows: calendars } = await pool.query(
       'SELECT id, name, description, created_at FROM calendars ORDER BY name'
     );
-    res.json(rows);
+    const { rows: memberships } = await pool.query(
+      `SELECT cu.calendar_id, cu.role, u.id AS user_id, u.email, u.telephone, u.first_name, u.last_name, u.title
+       FROM calendar_users cu
+       JOIN users u ON u.id = cu.user_id
+       WHERE u.active = TRUE
+       ORDER BY cu.calendar_id, u.email`
+    );
+    const usersByCalendar = {};
+    for (const m of memberships) {
+      if (!usersByCalendar[m.calendar_id]) usersByCalendar[m.calendar_id] = [];
+      usersByCalendar[m.calendar_id].push({
+        id: m.user_id,
+        email: m.email,
+        telephone: m.telephone,
+        first_name: m.first_name,
+        last_name: m.last_name,
+        title: m.title,
+        role: m.role,
+      });
+    }
+    const result = calendars.map((c) => ({
+      ...c,
+      users: usersByCalendar[c.id] || [],
+    }));
+    res.json(result);
   } catch (err) {
     console.error('[superadmin/calendars]', err.message, err.stack);
     res.status(500).json({ error: err.message || 'Failed to fetch calendars' });
@@ -134,6 +158,7 @@ router.post(
           ['EYECLINIC/WARD Nursing', '#0EA5E9', null, 30],
           ['Tasks', '#64748B', null, 15],
           ['VISUAL FIELD', '#22C55E', 3, 30],
+          ['Private', '#6B7280', null, 30],
         ];
         for (let i = 0; i < defaultCategories.length; i++) {
           const [name, color, capacityLimit, defaultDuration] = defaultCategories[i];
@@ -234,6 +259,109 @@ router.post(
       if (err.code === '23505') return res.status(400).json({ error: 'Email already exists' });
       console.error(err);
       res.status(500).json({ error: 'Failed to add user' });
+    }
+  }
+);
+
+// Update user in calendar (super admin only) - role and profile fields
+router.patch(
+  '/calendars/:calendarId/users/:userId',
+  superAdminAuthMiddleware,
+  [
+    body('role').optional().isIn(['viewer', 'editor', 'admin']),
+    body('email').optional().isEmail(),
+    body('telephone').optional().trim(),
+    body('title').optional().trim(),
+    body('first_name').optional().trim(),
+    body('last_name').optional().trim(),
+  ],
+  async (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ error: errors.array()[0]?.msg || 'Validation failed' });
+      }
+      const calendarId = parseInt(req.params.calendarId, 10);
+      const userId = parseInt(req.params.userId, 10);
+      const { role, email, telephone, title, first_name, last_name } = req.body;
+
+      const { rows: membership } = await pool.query(
+        'SELECT id FROM calendar_users WHERE calendar_id = $1 AND user_id = $2',
+        [calendarId, userId]
+      );
+      if (membership.length === 0) {
+        return res.status(404).json({ error: 'User not found in this calendar' });
+      }
+
+      if (role !== undefined) {
+        await pool.query(
+          'UPDATE calendar_users SET role = $1, updated_at = CURRENT_TIMESTAMP WHERE calendar_id = $2 AND user_id = $3',
+          [role, calendarId, userId]
+        );
+      }
+
+      const profileUpdates = [];
+      const profileValues = [];
+      let i = 1;
+      if (email !== undefined) {
+        const emailTrim = email.trim().toLowerCase();
+        const { rows: existing } = await pool.query(
+          'SELECT id FROM users WHERE LOWER(email) = $1 AND id != $2',
+          [emailTrim, userId]
+        );
+        if (existing.length > 0) return res.status(400).json({ error: 'Email already in use' });
+        profileUpdates.push(`email = $${i++}`); profileValues.push(emailTrim);
+      }
+      if (telephone !== undefined) { profileUpdates.push(`telephone = $${i++}`); profileValues.push(telephone || null); }
+      if (title !== undefined) { profileUpdates.push(`title = $${i++}`); profileValues.push(title || null); }
+      if (first_name !== undefined) { profileUpdates.push(`first_name = $${i++}`); profileValues.push(first_name || null); }
+      if (last_name !== undefined) { profileUpdates.push(`last_name = $${i++}`); profileValues.push(last_name || null); }
+      if (profileUpdates.length > 0) {
+        profileValues.push(userId);
+        await pool.query(`UPDATE users SET ${profileUpdates.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = $${i}`, profileValues);
+      }
+
+      const { rows } = await pool.query(
+        `SELECT u.id, u.email, u.telephone, u.title, u.first_name, u.last_name, cu.role
+         FROM users u JOIN calendar_users cu ON cu.user_id = u.id AND cu.calendar_id = $1
+         WHERE u.id = $2`,
+        [calendarId, userId]
+      );
+      if (rows.length === 0) return res.status(404).json({ error: 'User not found' });
+      res.json({ ...rows[0], role: rows[0].role });
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'Failed to update user' });
+    }
+  }
+);
+
+// Remove user from calendar (super admin only)
+router.delete(
+  '/calendars/:calendarId/users/:userId',
+  superAdminAuthMiddleware,
+  async (req, res) => {
+    try {
+      const calendarId = parseInt(req.params.calendarId, 10);
+      const userId = parseInt(req.params.userId, 10);
+      const { rows } = await pool.query(
+        'DELETE FROM calendar_users WHERE calendar_id = $1 AND user_id = $2 RETURNING id',
+        [calendarId, userId]
+      );
+      if (rows.length === 0) {
+        return res.status(404).json({ error: 'User not found in this calendar' });
+      }
+      const { rows: otherCals } = await pool.query(
+        'SELECT id FROM calendar_users WHERE user_id = $1',
+        [userId]
+      );
+      if (otherCals.length === 0) {
+        await pool.query('UPDATE users SET active = FALSE WHERE id = $1', [userId]);
+      }
+      res.json({ removed: true });
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'Failed to remove user' });
     }
   }
 );

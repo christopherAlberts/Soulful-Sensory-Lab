@@ -11,6 +11,8 @@ const DEFAULTS = {
   calendar_categories: null,
   sidebar_open: true,
   calendar_timeslots: true,
+  calendar_start_hour: 7,
+  calendar_time_interval: 60,
 };
 
 function mergeWithDefaults(settings) {

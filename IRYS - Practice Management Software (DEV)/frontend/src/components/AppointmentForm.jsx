@@ -62,7 +62,7 @@ export default function AppointmentForm({ categories, patients, initialSlot, app
         start = new Date(initialSlot.startTime);
       } else if (initialSlot.date != null && initialSlot.hour != null) {
         start = new Date(initialSlot.date);
-        start.setHours(initialSlot.hour, 0, 0, 0);
+        start.setHours(initialSlot.hour, initialSlot.minute ?? 0, 0, 0);
       } else {
         start = null;
       }

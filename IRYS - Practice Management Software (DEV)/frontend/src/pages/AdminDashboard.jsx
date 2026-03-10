@@ -68,9 +68,16 @@ export default function AdminDashboard() {
 
 function SettingsTab() {
   const { get, updateSetting } = useSettings();
+  const [expandedSections, setExpandedSections] = useState({ calendar: true, appointmentForm: false });
   const showWeekends = get('calendar_show_weekends');
   const showTimeInAppointmentForm = get('appointment_show_time');
   const showDateInAppointmentForm = get('appointment_show_date');
+  const startHour = get('calendar_start_hour') ?? 7;
+  const timeInterval = get('calendar_time_interval') ?? 60;
+
+  const toggleSection = (key) => {
+    setExpandedSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const handleShowWeekendsChange = (e) => {
     updateSetting('calendar_show_weekends', e.target.checked).catch(() => {});
@@ -84,42 +91,109 @@ function SettingsTab() {
     updateSetting('appointment_show_date', e.target.checked).catch(() => {});
   };
 
+  const handleStartHourChange = (e) => {
+    updateSetting('calendar_start_hour', parseInt(e.target.value, 10)).catch(() => {});
+  };
+
+  const handleTimeIntervalChange = (e) => {
+    updateSetting('calendar_time_interval', parseInt(e.target.value, 10)).catch(() => {});
+  };
+
   return (
     <div className="admin-settings">
-      <h2>Calendar Settings</h2>
-      <div className="admin-settings-row">
-        <label className="admin-settings-toggle">
-          <input
-            type="checkbox"
-            checked={showWeekends}
-            onChange={handleShowWeekendsChange}
-          />
-          <span>Show weekends on calendar</span>
-        </label>
-        <p className="admin-settings-hint">When off, week and month views show Monday–Friday only.</p>
+      <h2>Settings</h2>
+
+      <div className="admin-settings-section">
+        <button
+          type="button"
+          className="admin-settings-section-header"
+          onClick={() => toggleSection('calendar')}
+          aria-expanded={expandedSections.calendar}
+        >
+          <span>Calendar</span>
+          <span className="admin-settings-section-chevron">{expandedSections.calendar ? '▾' : '▸'}</span>
+        </button>
+        {expandedSections.calendar && (
+          <div className="admin-settings-section-content">
+            <div className="admin-settings-row">
+              <label className="admin-settings-toggle">
+                <input
+                  type="checkbox"
+                  checked={showWeekends}
+                  onChange={handleShowWeekendsChange}
+                />
+                <span>Show weekends on calendar</span>
+              </label>
+              <p className="admin-settings-hint">When off, week and month views show Monday–Friday only.</p>
+            </div>
+            <div className="admin-settings-row">
+              <label className="admin-settings-label">Start time</label>
+              <select
+                className="admin-settings-select"
+                value={startHour}
+                onChange={handleStartHourChange}
+              >
+                {Array.from({ length: 24 }, (_, i) => (
+                  <option key={i} value={i}>
+                    {i === 0 ? '12:00 AM' : i < 12 ? `${i}:00 AM` : i === 12 ? '12:00 PM' : `${i - 12}:00 PM`}
+                  </option>
+                ))}
+              </select>
+              <p className="admin-settings-hint">First hour shown on the day/week calendar view.</p>
+            </div>
+            <div className="admin-settings-row">
+              <label className="admin-settings-label">Time interval</label>
+              <select
+                className="admin-settings-select"
+                value={timeInterval}
+                onChange={handleTimeIntervalChange}
+              >
+                <option value={15}>15 minutes</option>
+                <option value={30}>30 minutes</option>
+                <option value={60}>60 minutes</option>
+              </select>
+              <p className="admin-settings-hint">Size of each time slot on the calendar.</p>
+            </div>
+          </div>
+        )}
       </div>
-      <h3 className="admin-settings-subheading">New Appointment Form</h3>
-      <div className="admin-settings-row">
-        <label className="admin-settings-toggle">
-          <input
-            type="checkbox"
-            checked={showDateInAppointmentForm}
-            onChange={handleShowDateInAppointmentFormChange}
-          />
-          <span>Show date in new appointment form</span>
-        </label>
-        <p className="admin-settings-hint">When off, the date is hidden (auto-set to today).</p>
-      </div>
-      <div className="admin-settings-row">
-        <label className="admin-settings-toggle">
-          <input
-            type="checkbox"
-            checked={showTimeInAppointmentForm}
-            onChange={handleShowTimeInAppointmentFormChange}
-          />
-          <span>Show time in new appointment form</span>
-        </label>
-        <p className="admin-settings-hint">When off, the time is hidden (auto-set to now).</p>
+
+      <div className="admin-settings-section">
+        <button
+          type="button"
+          className="admin-settings-section-header"
+          onClick={() => toggleSection('appointmentForm')}
+          aria-expanded={expandedSections.appointmentForm}
+        >
+          <span>New Appointment Form</span>
+          <span className="admin-settings-section-chevron">{expandedSections.appointmentForm ? '▾' : '▸'}</span>
+        </button>
+        {expandedSections.appointmentForm && (
+          <div className="admin-settings-section-content">
+            <div className="admin-settings-row">
+              <label className="admin-settings-toggle">
+                <input
+                  type="checkbox"
+                  checked={showDateInAppointmentForm}
+                  onChange={handleShowDateInAppointmentFormChange}
+                />
+                <span>Show date in new appointment form</span>
+              </label>
+              <p className="admin-settings-hint">When off, the date is hidden (auto-set to today).</p>
+            </div>
+            <div className="admin-settings-row">
+              <label className="admin-settings-toggle">
+                <input
+                  type="checkbox"
+                  checked={showTimeInAppointmentForm}
+                  onChange={handleShowTimeInAppointmentFormChange}
+                />
+                <span>Show time in new appointment form</span>
+              </label>
+              <p className="admin-settings-hint">When off, the time is hidden (auto-set to now).</p>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

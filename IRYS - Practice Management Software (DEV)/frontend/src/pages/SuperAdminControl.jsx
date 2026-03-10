@@ -31,10 +31,37 @@ export default function SuperAdminControl() {
     newPassword: '',
     confirmPassword: '',
   });
+  const [expandedCalendars, setExpandedCalendars] = useState(new Set());
+  const [editingUser, setEditingUser] = useState(null);
+  const [editUserForm, setEditUserForm] = useState({
+    email: '',
+    title: '',
+    first_name: '',
+    last_name: '',
+    telephone: '',
+    role: 'admin',
+  });
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
+  const toggleCalendarUsers = (calId) => {
+    setExpandedCalendars((prev) => {
+      const next = new Set(prev);
+      if (next.has(calId)) next.delete(calId);
+      else next.add(calId);
+      return next;
+    });
+  };
+
   const getToken = () => localStorage.getItem('irys_superadmin_token');
+
+  const refreshCalendars = () => {
+    return axios.get(`${API_URL}/superadmin/calendars`)
+      .then((res) => setCalendars(res.data))
+      .catch((err) => {
+        if (err.response?.status === 401) navigate('/superadmin');
+      });
+  };
 
   useEffect(() => {
     const token = getToken();
@@ -43,12 +70,7 @@ export default function SuperAdminControl() {
       return;
     }
     axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    axios.get(`${API_URL}/superadmin/calendars`)
-      .then((res) => setCalendars(res.data))
-      .catch((err) => {
-        if (err.response?.status === 401) navigate('/superadmin');
-      })
-      .finally(() => setLoading(false));
+    refreshCalendars().finally(() => setLoading(false));
   }, [navigate]);
 
   const handleLogout = () => {
@@ -69,7 +91,7 @@ export default function SuperAdminControl() {
         name: form.name.trim(),
         description: form.description.trim() || undefined,
       });
-      setCalendars((c) => [...c, data].sort((a, b) => a.name.localeCompare(b.name)));
+      setCalendars((c) => [...c, { ...data, users: [] }].sort((a, b) => a.name.localeCompare(b.name)));
       setShowCreateForm(false);
       setForm({ name: '', description: '' });
     } catch (err) {
@@ -82,6 +104,54 @@ export default function SuperAdminControl() {
     setAddUserForm({ password: '', passwordConfirm: '', email: '', telephone: '', title: '', first_name: '', last_name: '', role: 'admin' });
     setShowAddUserForm(true);
     setError('');
+  };
+
+  const openEditUserForm = (calendar, user) => {
+    setEditingUser({ calendar, user });
+    setEditUserForm({
+      email: user.email,
+      title: user.title || '',
+      first_name: user.first_name || '',
+      last_name: user.last_name || '',
+      telephone: user.telephone || '',
+      role: user.role,
+    });
+    setError('');
+  };
+
+  const handleEditUser = async (e) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    setError('');
+    try {
+      await axios.patch(
+        `${API_URL}/superadmin/calendars/${editingUser.calendar.id}/users/${editingUser.user.id}`,
+        {
+          email: editUserForm.email.trim(),
+          title: editUserForm.title.trim() || undefined,
+          first_name: editUserForm.first_name.trim() || undefined,
+          last_name: editUserForm.last_name.trim() || undefined,
+          telephone: editUserForm.telephone.trim() || undefined,
+          role: editUserForm.role,
+        }
+      );
+      setEditingUser(null);
+      refreshCalendars();
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to update user');
+    }
+  };
+
+  const handleRemoveUser = async (calendar, user) => {
+    if (!confirm(`Remove ${user.first_name || user.email} from ${calendar.name}?`)) return;
+    setError('');
+    try {
+      await axios.delete(`${API_URL}/superadmin/calendars/${calendar.id}/users/${user.id}`);
+      setEditingUser(null);
+      refreshCalendars();
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to remove user');
+    }
   };
 
   const handleAddUser = async (e) => {
@@ -111,6 +181,7 @@ export default function SuperAdminControl() {
       });
       setShowAddUserForm(false);
       setAddUserCalendar(null);
+      refreshCalendars();
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to add user');
     }
@@ -275,6 +346,78 @@ export default function SuperAdminControl() {
           </div>
         )}
 
+        {editingUser && (
+          <div className="superadmin-overlay" onClick={() => { setEditingUser(null); setError(''); }}>
+            <div className="superadmin-modal superadmin-modal-add-user" onClick={(e) => e.stopPropagation()}>
+              <h3>Edit User in {editingUser.calendar.name}</h3>
+              {error && <div className="superadmin-error superadmin-modal-error">{error}</div>}
+              <form onSubmit={handleEditUser} className="superadmin-modal-form">
+                <div className="superadmin-modal-scroll">
+                  <div className="superadmin-form-row">
+                    <label>Email *</label>
+                    <input
+                      type="email"
+                      value={editUserForm.email}
+                      onChange={(e) => setEditUserForm((f) => ({ ...f, email: e.target.value }))}
+                      required
+                    />
+                  </div>
+                  <div className="superadmin-form-row">
+                    <label>Title</label>
+                    <select value={editUserForm.title} onChange={(e) => setEditUserForm((f) => ({ ...f, title: e.target.value }))}>
+                      <option value="">—</option>
+                      <option value="Mr">Mr</option>
+                      <option value="Mrs">Mrs</option>
+                      <option value="Ms">Ms</option>
+                      <option value="Dr">Dr</option>
+                      <option value="Prof">Prof</option>
+                    </select>
+                  </div>
+                  <div className="superadmin-form-row">
+                    <label>First name</label>
+                    <input value={editUserForm.first_name} onChange={(e) => setEditUserForm((f) => ({ ...f, first_name: e.target.value }))} placeholder="First name" />
+                  </div>
+                  <div className="superadmin-form-row">
+                    <label>Surname</label>
+                    <input value={editUserForm.last_name} onChange={(e) => setEditUserForm((f) => ({ ...f, last_name: e.target.value }))} placeholder="Surname" />
+                  </div>
+                  <div className="superadmin-form-row">
+                    <label>Telephone</label>
+                    <input
+                      type="tel"
+                      value={editUserForm.telephone}
+                      onChange={(e) => setEditUserForm((f) => ({ ...f, telephone: e.target.value }))}
+                      placeholder="Optional"
+                    />
+                  </div>
+                  <div className="superadmin-form-row">
+                    <label>Role</label>
+                    <select
+                      value={editUserForm.role}
+                      onChange={(e) => setEditUserForm((f) => ({ ...f, role: e.target.value }))}
+                    >
+                      <option value="viewer">Viewer (read-only)</option>
+                      <option value="editor">Editor</option>
+                      <option value="admin">Admin</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="superadmin-form-actions">
+                  <button type="button" onClick={() => { setEditingUser(null); setError(''); }}>Cancel</button>
+                  <button type="submit">Save</button>
+                  <button
+                    type="button"
+                    className="superadmin-edit-remove-btn"
+                    onClick={() => handleRemoveUser(editingUser.calendar, editingUser.user)}
+                  >
+                    Remove from calendar
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
         {showPasswordForm && (
           <div className="superadmin-overlay" onClick={() => { setShowPasswordForm(false); setError(''); }}>
             <div className="superadmin-modal" onClick={(e) => e.stopPropagation()}>
@@ -327,6 +470,42 @@ export default function SuperAdminControl() {
                 <div className="superadmin-calendar-info">
                   <strong>{cal.name}</strong>
                   {cal.description && <span className="superadmin-calendar-desc">{cal.description}</span>}
+                  {cal.users && cal.users.length > 0 && (
+                    <div className="superadmin-calendar-users">
+                      <button
+                        type="button"
+                        className="superadmin-users-toggle"
+                        onClick={() => toggleCalendarUsers(cal.id)}
+                        aria-expanded={expandedCalendars.has(cal.id)}
+                      >
+                        <span className="superadmin-users-toggle-text">
+                          {cal.users.length} user{cal.users.length !== 1 ? 's' : ''}
+                        </span>
+                        <span className="superadmin-users-chevron">{expandedCalendars.has(cal.id) ? '▾' : '▸'}</span>
+                      </button>
+                      {expandedCalendars.has(cal.id) && (
+                        <ul className="superadmin-users-list">
+                          {cal.users.map((u) => (
+                            <li key={u.id} className="superadmin-user-item">
+                              <span className="superadmin-user-name">
+                                {[u.title, u.first_name, u.last_name].filter(Boolean).join(' ') || u.email}
+                              </span>
+                              <span className={`superadmin-user-role superadmin-user-role-${u.role}`}>
+                                {u.role}
+                              </span>
+                              <div className="superadmin-user-actions">
+                                <button type="button" className="superadmin-user-edit" onClick={() => openEditUserForm(cal, u)} title="Edit">Edit</button>
+                                <button type="button" className="superadmin-user-remove" onClick={() => handleRemoveUser(cal, u)} title="Remove from calendar">Remove</button>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                  {(!cal.users || cal.users.length === 0) && (
+                    <span className="superadmin-calendar-no-users">No users yet</span>
+                  )}
                 </div>
                 <button type="button" className="superadmin-add-user-btn" onClick={() => openAddUserForm(cal)}>
                   + Add user

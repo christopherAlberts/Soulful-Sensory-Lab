@@ -207,6 +207,7 @@ async function initDb() {
       ['EYECLINIC/WARD Nursing', '#0EA5E9', null, 30],
       ['Tasks', '#64748B', null, 15],
       ['VISUAL FIELD', '#22C55E', 3, 30],
+      ['Private', '#6B7280', null, 30],
     ];
     const { rows: calendars } = await client.query('SELECT id FROM calendars');
     for (const cal of calendars) {

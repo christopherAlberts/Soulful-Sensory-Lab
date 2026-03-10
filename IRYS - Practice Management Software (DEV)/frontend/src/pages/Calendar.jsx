@@ -42,6 +42,8 @@ export default function Calendar() {
   const sidebarOpen = get('sidebar_open');
   const showTimeslots = get('calendar_timeslots');
   const showWeekends = get('calendar_show_weekends');
+  const startHour = get('calendar_start_hour') ?? 7;
+  const timeInterval = get('calendar_time_interval') ?? 60;
   const [mobileCategoriesOpen, setMobileCategoriesOpen] = useState(false);
   const [isNarrow, setIsNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 768);
   const touchDragRef = useRef({ timer: null, data: null, active: false, startX: 0, startY: 0, target: null });
@@ -119,7 +121,13 @@ export default function Calendar() {
     return currentDate.getFullYear().toString();
   };
 
-  const hours = Array.from({ length: 18 }, (_, i) => i + 6);
+  const totalMinutes = 18 * 60;
+  const numSlots = Math.floor(totalMinutes / timeInterval);
+  const slots = Array.from({ length: numSlots }, (_, i) => {
+    const mins = startHour * 60 + i * timeInterval;
+    return { hour: Math.floor(mins / 60) % 24, minute: mins % 60 };
+  });
+  const slotHeight = Math.round(72 * timeInterval / 60);
   const days = view === 'week' ? (() => {
     const allDays = Array.from({ length: 7 }, (_, i) => {
       const d = new Date(currentDate);
@@ -152,6 +160,13 @@ export default function Calendar() {
     updateSetting('calendar_categories', all).catch(() => {});
   };
 
+  const showOnlyPrivate = () => {
+    const privateCat = categories.find((c) => /^private$/i.test((c.name || '').trim()));
+    if (privateCat) {
+      updateSetting('calendar_categories', [privateCat.id]).catch(() => {});
+    }
+  };
+
   const toggleSidebar = () => {
     updateSetting('sidebar_open', !sidebarOpen).catch(() => {});
   };
@@ -169,7 +184,10 @@ export default function Calendar() {
   const CategoryFilterContent = () => (
     <>
       <h3 className="sidebar-title">Categories</h3>
-      <button className="sidebar-select-all" onClick={selectAllCategories}>Select all</button>
+      <div className="sidebar-category-actions">
+        <button className="sidebar-select-all" onClick={selectAllCategories}>Select all</button>
+        <button className="sidebar-show-private" onClick={showOnlyPrivate}>Show only private</button>
+      </div>
       <div className="sidebar-categories">
         {categories.map((cat) => (
           <label key={cat.id} className="sidebar-category">
@@ -186,14 +204,13 @@ export default function Calendar() {
     </>
   );
 
-  const getAppointmentsForSlot = (day, hour) => {
-    const dayStart = new Date(day);
-    dayStart.setHours(hour, 0, 0, 0);
-    const dayEnd = new Date(day);
-    dayEnd.setHours(hour + 1, 0, 0, 0);
+  const getAppointmentsForSlot = (day, slot) => {
+    const slotStart = new Date(day);
+    slotStart.setHours(slot.hour, slot.minute, 0, 0);
+    const slotEnd = new Date(slotStart.getTime() + timeInterval * 60 * 1000);
     return filteredAppointments.filter((a) => {
       const start = new Date(a.start_time);
-      return start >= dayStart && start < dayEnd;
+      return start >= slotStart && start < slotEnd;
     });
   };
 
@@ -221,11 +238,11 @@ export default function Calendar() {
     e.currentTarget.classList.remove('day-slot-drag-over');
   };
 
-  const performSlotDrop = async (apptData, day, hour) => {
+  const performSlotDrop = async (apptData, day, slot) => {
     const { id, start_time, end_time } = apptData;
     const durationMs = new Date(end_time) - new Date(start_time);
     const newStart = new Date(day);
-    newStart.setHours(hour, 0, 0, 0);
+    newStart.setHours(slot.hour, slot.minute, 0, 0);
     const newEnd = new Date(newStart.getTime() + durationMs);
     try {
       await axios.patch(`${API_URL}/appointments/${id}`, {
@@ -238,12 +255,12 @@ export default function Calendar() {
     }
   };
 
-  const handleSlotDrop = async (e, day, hour) => {
+  const handleSlotDrop = async (e, day, slot) => {
     e.preventDefault();
     e.currentTarget.classList.remove('day-slot-drag-over');
     const data = e.dataTransfer?.getData('application/json');
     if (!data) return;
-    performSlotDrop(JSON.parse(data), day, hour);
+    performSlotDrop(JSON.parse(data), day, slot);
   };
 
   const handleListColumnDragOver = (e) => {
@@ -294,7 +311,7 @@ export default function Calendar() {
     let newStart;
     if (dayAppts.length === 0 || adjustedIndex <= 0) {
       const d = new Date(day);
-      d.setHours(9, 0, 0, 0);
+      d.setHours(startHour, 0, 0, 0);
       newStart = d;
     } else if (adjustedIndex >= dayAppts.length) {
       const lastEnd = new Date(dayAppts[dayAppts.length - 1].end_time);
@@ -377,7 +394,8 @@ export default function Calendar() {
     if (dropType === 'slot') {
       const dayStr = dropTarget.getAttribute('data-drop-day');
       const hour = parseInt(dropTarget.getAttribute('data-drop-hour'), 10);
-      if (dayStr && !isNaN(hour)) performSlotDrop(data, new Date(dayStr), hour);
+      const minute = parseInt(dropTarget.getAttribute('data-drop-minute') || '0', 10);
+      if (dayStr && !isNaN(hour)) performSlotDrop(data, new Date(dayStr), { hour, minute });
     } else if (dropType === 'list') {
       const dayStr = dropTarget.getAttribute('data-drop-day');
       const idx = parseInt(dropTarget.getAttribute('data-drop-index'), 10);
@@ -473,6 +491,7 @@ export default function Calendar() {
           <div
             className={`calendar-grid calendar-grid-${view} ${showTimeslots ? 'calendar-grid-timeslots' : 'calendar-grid-list'}`}
             data-days={days.length}
+            style={showTimeslots ? { gridTemplateRows: `${isNarrow ? 48 : 52}px repeat(${slots.length}, ${slotHeight}px)` } : undefined}
           >
             <div className="time-header">
               <button
@@ -497,30 +516,31 @@ export default function Calendar() {
               </div>
             ))}
             {showTimeslots ? (
-              hours.map((h) => (
-                <Fragment key={h}>
+              slots.map((slot, idx) => (
+                <Fragment key={idx}>
                   <div className="time-slot">
-                    {String(h).padStart(2, '0')}:00
+                    {String(slot.hour).padStart(2, '0')}:{String(slot.minute).padStart(2, '0')}
                   </div>
                   {days.map((day) => {
-                    const slotAppts = getAppointmentsForSlot(day, h);
+                    const slotAppts = getAppointmentsForSlot(day, slot);
                     return (
                       <div
-                        key={`${day.toISOString()}-${h}`}
+                        key={`${day.toISOString()}-${idx}`}
                         className="day-slot"
                         data-drop-type="slot"
                         data-drop-day={day.toISOString()}
-                        data-drop-hour={h}
+                        data-drop-hour={slot.hour}
+                        data-drop-minute={slot.minute}
                         onClick={() => {
                           if (canEdit && slotAppts.length === 0) {
                             setSelectedAppointment(null);
-                            setFormSlot({ date: new Date(day), hour: h });
+                            setFormSlot({ date: new Date(day), hour: slot.hour, minute: slot.minute });
                             setShowAppointmentForm(true);
                           }
                         }}
                         onDragOver={canEdit ? handleSlotDragOver : undefined}
                         onDragLeave={canEdit ? handleSlotDragLeave : undefined}
-                        onDrop={canEdit ? (e) => handleSlotDrop(e, day, h) : undefined}
+                        onDrop={canEdit ? (e) => handleSlotDrop(e, day, slot) : undefined}
                       >
                         {slotAppts.map((a) => (
                           <div
@@ -570,7 +590,7 @@ export default function Calendar() {
                       onClick={() => {
                         if (canEdit) {
                           setSelectedAppointment(null);
-                          setFormSlot({ date: new Date(day), hour: 9 });
+                          setFormSlot({ date: new Date(day), hour: startHour, minute: 0 });
                           setShowAppointmentForm(true);
                         }
                       }}

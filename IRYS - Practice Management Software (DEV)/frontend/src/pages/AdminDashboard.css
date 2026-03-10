@@ -676,6 +676,55 @@
   font-size: 1.25rem;
 }
 
+.admin-settings-section {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 0.75rem;
+  overflow: hidden;
+}
+
+.admin-settings-section:last-child {
+  margin-bottom: 0;
+}
+
+.admin-settings-section-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  background: var(--bg-primary);
+  border: none;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.admin-settings-section-header:hover {
+  background: var(--bg-secondary);
+}
+
+.admin-settings-section-chevron {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.admin-settings-section-content {
+  padding: 0 1rem 1rem;
+  border-top: 1px solid var(--border);
+  background: var(--bg-secondary);
+}
+
+.admin-settings-section-content .admin-settings-row {
+  margin-top: 1rem;
+}
+
+.admin-settings-section-content .admin-settings-row:first-child {
+  margin-top: 1rem;
+}
+
 .admin-settings-subheading {
   margin: 1.5rem 0 0.75rem;
   font-size: 1rem;
@@ -705,8 +754,25 @@
   accent-color: var(--accent);
 }
 
+.admin-settings-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.admin-settings-select {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  min-width: 140px;
+}
+
 .admin-settings-hint {
-  margin: 0.35rem 0 0 1.85rem;
+  margin: 0.35rem 0 0 0;
   font-size: 0.9rem;
   color: var(--text-secondary);
 }
