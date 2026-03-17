@@ -1,10 +1,43 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useSettings } from '../context/SettingsContext';
+import DobPicker from './DobPicker';
 import './AppointmentForm.css';
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
 const STATUS_OPTIONS = ['scheduled', 'confirmed', 'completed', 'cancelled', 'no-show'];
+
+const PATIENT_INITIAL = {
+  first_name: '',
+  last_name: '',
+  date_of_birth: '',
+  id_number: '',
+  hospital_number: '',
+  eye_clinic_number: '',
+  phone: '',
+  phone_2: '',
+  email: '',
+  address: '',
+  insurance_provider: '',
+  insurance_policy: '',
+  notes: '',
+  emergency_contact: '',
+  emergency_contact_phone: '',
+  preferred_language: '',
+  referral_source: '',
+  allergies: '',
+  medical_notes: '',
+};
+
+function getAgeFromDob(dateOfBirth) {
+  if (!dateOfBirth) return null;
+  const dob = new Date(dateOfBirth);
+  const today = new Date();
+  let age = today.getFullYear() - dob.getFullYear();
+  const m = today.getMonth() - dob.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
+  return age;
+}
 
 export default function AppointmentForm({ categories, patients, initialSlot, appointment, onSave, onClose }) {
   const isEdit = !!appointment;
@@ -23,9 +56,13 @@ export default function AppointmentForm({ categories, patients, initialSlot, app
   });
   const [patientSearch, setPatientSearch] = useState('');
   const [patientResults, setPatientResults] = useState([]);
+  const [patientForm, setPatientForm] = useState(PATIENT_INITIAL);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
+
+  const selectedCategory = categories.find((c) => c.id === parseInt(form.category_id, 10));
+  const isNewPatientMode = !isEdit && selectedCategory?.name === 'NEW PATIENTS';
 
   const toDatetimeLocal = (d) => {
     const date = new Date(d);
@@ -85,6 +122,16 @@ export default function AppointmentForm({ categories, patients, initialSlot, app
   }, [initialSlot, categories, appointment]);
 
   useEffect(() => {
+    if (isNewPatientMode) {
+      axios.get(`${API_URL}/patients/next-eye-clinic-number`)
+        .then((res) => setPatientForm((f) => ({ ...f, eye_clinic_number: res.data.next_eye_clinic_number || '' })))
+        .catch(() => {});
+    } else {
+      setPatientForm(PATIENT_INITIAL);
+    }
+  }, [isNewPatientMode]);
+
+  useEffect(() => {
     if (patientSearch.length < 2) {
       setPatientResults([]);
       return;
@@ -104,6 +151,7 @@ export default function AppointmentForm({ categories, patients, initialSlot, app
     const { name, value } = e.target;
     setForm((f) => ({ ...f, [name]: value }));
     if (name === 'category_id') {
+      setForm((f) => ({ ...f, patient_id: '' }));
       const cat = categories.find((c) => c.id === parseInt(value));
       if (cat?.default_duration_minutes && form.start_time) {
         const start = new Date(form.start_time);
@@ -177,20 +225,29 @@ export default function AppointmentForm({ categories, patients, initialSlot, app
       setError('End time must be after start time.');
       return;
     }
+    if (isNewPatientMode) {
+      if (!patientForm.first_name?.trim() || !patientForm.last_name?.trim()) {
+        setError('Patient first name and last name are required.');
+        return;
+      }
+    }
     setSaving(true);
-    const payload = {
-      ...(form.patient_id && { patient_id: parseInt(form.patient_id, 10) }),
-      category_id: categoryId,
-      title: form.title || null,
-      start_time: startDate.toISOString(),
-      end_time: endDate.toISOString(),
-      notes: form.notes || null,
-      location: form.location || null,
-      status: form.status || 'scheduled',
-    };
-    console.log('[AppointmentForm] Submitting payload:', JSON.stringify(payload, null, 2));
-    console.log('[AppointmentForm] API URL:', `${API_URL}/appointments`);
     try {
+      let patientId = form.patient_id ? parseInt(form.patient_id, 10) : null;
+      if (isNewPatientMode) {
+        const { data: newPatient } = await axios.post(`${API_URL}/patients`, patientForm);
+        patientId = newPatient.id;
+      }
+      const payload = {
+        ...(patientId && { patient_id: patientId }),
+        category_id: categoryId,
+        title: form.title || null,
+        start_time: startDate.toISOString(),
+        end_time: endDate.toISOString(),
+        notes: form.notes || null,
+        location: form.location || null,
+        status: form.status || 'scheduled',
+      };
       if (isEdit) {
         await axios.patch(`${API_URL}/appointments/${appointment.id}`, payload);
       } else {
@@ -199,12 +256,6 @@ export default function AppointmentForm({ categories, patients, initialSlot, app
       onSave?.();
       onClose?.();
     } catch (err) {
-      console.error('[AppointmentForm] Request failed:', {
-        status: err.response?.status,
-        statusText: err.response?.statusText,
-        data: err.response?.data,
-        fullError: err,
-      });
       const data = err.response?.data;
       const msg = data?.error
         || (Array.isArray(data?.errors) && data.errors[0]?.msg)
@@ -236,6 +287,11 @@ export default function AppointmentForm({ categories, patients, initialSlot, app
     setPatientResults([]);
   };
 
+  const handlePatientFormChange = (e) => {
+    const { name, value } = e.target;
+    setPatientForm((f) => ({ ...f, [name]: value }));
+  };
+
   return (
     <div className="appointment-form-overlay" onClick={onClose}>
       <div className="appointment-form-modal" onClick={(e) => e.stopPropagation()}>
@@ -256,81 +312,130 @@ export default function AppointmentForm({ categories, patients, initialSlot, app
               ))}
             </select>
           </div>
-          <div className="form-row">
-            <label>Patient</label>
-            <div className="patient-search-wrap">
-              <input
-                type="text"
-                placeholder="Search by name, email, or phone"
-                value={patientSearch}
-                onChange={(e) => setPatientSearch(e.target.value)}
-              />
-              {patientResults.length > 0 && (
-                <ul className="patient-results">
-                  {patientResults.map((p) => (
-                    <li key={p.id} onClick={() => selectPatient(p)}>
-                      {p.first_name} {p.last_name} {p.email && `(${p.email})`}
-                    </li>
-                  ))}
-                </ul>
-              )}
+          {isNewPatientMode ? (
+            <div className="appointment-form-new-patient">
+              <h4 className="new-patient-section-title">Onboard New Patient</h4>
+              <div className="new-patient-form-grid">
+                <input name="first_name" placeholder="First name *" value={patientForm.first_name} onChange={handlePatientFormChange} required />
+                <input name="last_name" placeholder="Last name *" value={patientForm.last_name} onChange={handlePatientFormChange} required />
+                <div className="form-field-with-label">
+                  <label>Date of birth</label>
+                  <DobPicker value={patientForm.date_of_birth} onChange={(val) => setPatientForm((f) => ({ ...f, date_of_birth: val }))} />
+                </div>
+                {patientForm.date_of_birth && (
+                  <div className="form-field-readonly">
+                    <span className="form-field-label">Age</span>
+                    <span>{getAgeFromDob(patientForm.date_of_birth)} years</span>
+                  </div>
+                )}
+                <input name="id_number" placeholder="ID number" value={patientForm.id_number} onChange={handlePatientFormChange} />
+                <input name="hospital_number" placeholder="Hospital number" value={patientForm.hospital_number} onChange={handlePatientFormChange} />
+                <input name="eye_clinic_number" placeholder="Eye clinic number" value={patientForm.eye_clinic_number} readOnly title="Auto-filled" />
+                <input name="phone" placeholder="Phone 1" value={patientForm.phone} onChange={handlePatientFormChange} />
+                <input name="phone_2" placeholder="Phone 2" value={patientForm.phone_2} onChange={handlePatientFormChange} />
+                <input name="email" type="email" placeholder="Email" value={patientForm.email} onChange={handlePatientFormChange} />
+                <input name="address" placeholder="Address" value={patientForm.address} onChange={handlePatientFormChange} className="span-2" />
+                <input name="insurance_provider" placeholder="Insurance provider" value={patientForm.insurance_provider} onChange={handlePatientFormChange} />
+                <input name="insurance_policy" placeholder="Insurance policy" value={patientForm.insurance_policy} onChange={handlePatientFormChange} />
+                <input name="emergency_contact" placeholder="Emergency contact" value={patientForm.emergency_contact} onChange={handlePatientFormChange} />
+                <input name="emergency_contact_phone" placeholder="Emergency contact phone" value={patientForm.emergency_contact_phone} onChange={handlePatientFormChange} />
+                <input name="preferred_language" placeholder="Preferred language" value={patientForm.preferred_language} onChange={handlePatientFormChange} />
+                <input name="referral_source" placeholder="Referral source" value={patientForm.referral_source} onChange={handlePatientFormChange} />
+                <input name="allergies" placeholder="Allergies" value={patientForm.allergies} onChange={handlePatientFormChange} className="span-2" />
+                <textarea name="notes" placeholder="Notes" value={patientForm.notes} onChange={handlePatientFormChange} className="span-2" rows={2} />
+                <textarea name="medical_notes" placeholder="Medical notes" value={patientForm.medical_notes} onChange={handlePatientFormChange} className="span-2" rows={2} />
+              </div>
+              <h4 className="new-patient-section-title">Appointment time</h4>
+              <div className="form-row form-row-2">
+                <div>
+                  <label>Start time *</label>
+                  <input type="datetime-local" name="start_time" value={form.start_time} onChange={handleChange} step="60" required />
+                </div>
+                <div>
+                  <label>End time *</label>
+                  <input type="datetime-local" name="end_time" value={form.end_time} onChange={handleChange} step="60" required />
+                </div>
+              </div>
             </div>
-          </div>
-          <div className="form-row">
-            <label>Title</label>
-            <input name="title" value={form.title} onChange={handleChange} placeholder="Optional title" />
-          </div>
-          {!isEdit ? (
-            (showDateInForm || showTimeInForm) && (
-              <>
-                {showDateInForm && !showTimeInForm && (
-                  <div className="form-row">
-                    <label>Date *</label>
-                    <input
-                      type="date"
-                      value={form.start_time ? form.start_time.slice(0, 10) : ''}
-                      onChange={handleDateOnlyChange}
-                      required
-                    />
-                  </div>
-                )}
-                {showDateInForm && showTimeInForm && (
-                  <div className="form-row form-row-2">
-                    <div>
-                      <label>Start time *</label>
-                      <input type="datetime-local" name="start_time" value={form.start_time} onChange={handleChange} step="60" required />
-                    </div>
-                    <div>
-                      <label>End time *</label>
-                      <input type="datetime-local" name="end_time" value={form.end_time} onChange={handleChange} step="60" required />
-                    </div>
-                  </div>
-                )}
-                {!showDateInForm && showTimeInForm && (
-                  <div className="form-row form-row-2">
-                    <div>
-                      <label>Start time *</label>
-                      <input type="time" value={form.start_time ? form.start_time.slice(11, 16) : ''} onChange={(e) => handleTimeOnlyChange(e, 'start_time')} required />
-                    </div>
-                    <div>
-                      <label>End time *</label>
-                      <input type="time" value={form.end_time ? form.end_time.slice(11, 16) : ''} onChange={(e) => handleTimeOnlyChange(e, 'end_time')} required />
-                    </div>
-                  </div>
-                )}
-              </>
-            )
           ) : (
-            <div className="form-row form-row-2">
-              <div>
-                <label>Start time *</label>
-                <input type="datetime-local" name="start_time" value={form.start_time} onChange={handleChange} step="60" required />
+            <>
+              <div className="form-row">
+                <label>Patient</label>
+                <div className="patient-search-wrap">
+                  <input
+                    type="text"
+                    placeholder="Search by name, email, or phone"
+                    value={patientSearch}
+                    onChange={(e) => setPatientSearch(e.target.value)}
+                  />
+                  {patientResults.length > 0 && (
+                    <ul className="patient-results">
+                      {patientResults.map((p) => (
+                        <li key={p.id} onClick={() => selectPatient(p)}>
+                          {p.first_name} {p.last_name} {p.email && `(${p.email})`}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </div>
-              <div>
-                <label>End time *</label>
-                <input type="datetime-local" name="end_time" value={form.end_time} onChange={handleChange} step="60" required />
+              <div className="form-row">
+                <label>Title</label>
+                <input name="title" value={form.title} onChange={handleChange} placeholder="Optional title" />
               </div>
-            </div>
+              {!isEdit ? (
+                (showDateInForm || showTimeInForm) && (
+                  <>
+                    {showDateInForm && !showTimeInForm && (
+                      <div className="form-row">
+                        <label>Date *</label>
+                        <input
+                          type="date"
+                          value={form.start_time ? form.start_time.slice(0, 10) : ''}
+                          onChange={handleDateOnlyChange}
+                          required
+                        />
+                      </div>
+                    )}
+                    {showDateInForm && showTimeInForm && (
+                      <div className="form-row form-row-2">
+                        <div>
+                          <label>Start time *</label>
+                          <input type="datetime-local" name="start_time" value={form.start_time} onChange={handleChange} step="60" required />
+                        </div>
+                        <div>
+                          <label>End time *</label>
+                          <input type="datetime-local" name="end_time" value={form.end_time} onChange={handleChange} step="60" required />
+                        </div>
+                      </div>
+                    )}
+                    {!showDateInForm && showTimeInForm && (
+                      <div className="form-row form-row-2">
+                        <div>
+                          <label>Start time *</label>
+                          <input type="time" value={form.start_time ? form.start_time.slice(11, 16) : ''} onChange={(e) => handleTimeOnlyChange(e, 'start_time')} required />
+                        </div>
+                        <div>
+                          <label>End time *</label>
+                          <input type="time" value={form.end_time ? form.end_time.slice(11, 16) : ''} onChange={(e) => handleTimeOnlyChange(e, 'end_time')} required />
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )
+              ) : (
+                <div className="form-row form-row-2">
+                  <div>
+                    <label>Start time *</label>
+                    <input type="datetime-local" name="start_time" value={form.start_time} onChange={handleChange} step="60" required />
+                  </div>
+                  <div>
+                    <label>End time *</label>
+                    <input type="datetime-local" name="end_time" value={form.end_time} onChange={handleChange} step="60" required />
+                  </div>
+                </div>
+              )}
+            </>
           )}
           <div className="form-row">
             <label>Location</label>

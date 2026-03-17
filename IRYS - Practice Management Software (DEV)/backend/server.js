@@ -118,7 +118,10 @@ async function initDb() {
         last_name VARCHAR(100) NOT NULL,
         date_of_birth DATE,
         id_number VARCHAR(50),
+        hospital_number VARCHAR(50),
+        eye_clinic_number VARCHAR(50),
         phone VARCHAR(50),
+        phone_2 VARCHAR(50),
         email VARCHAR(255),
         address TEXT,
         insurance_provider VARCHAR(100),
@@ -133,6 +136,13 @@ async function initDb() {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
+    `);
+    await client.query(`ALTER TABLE patients ADD COLUMN IF NOT EXISTS hospital_number VARCHAR(50)`);
+    await client.query(`ALTER TABLE patients ADD COLUMN IF NOT EXISTS eye_clinic_number VARCHAR(50)`);
+    await client.query(`ALTER TABLE patients ADD COLUMN IF NOT EXISTS phone_2 VARCHAR(50)`);
+    await client.query(`
+      UPDATE patients SET eye_clinic_number = 'EC-' || LPAD(id::text, 4, '0')
+      WHERE eye_clinic_number IS NULL OR eye_clinic_number = ''
     `);
 
     await client.query(`

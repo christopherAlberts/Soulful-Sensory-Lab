@@ -894,7 +894,10 @@ export default function Calendar() {
           patients={patients}
           initialSlot={selectedAppointment ? null : formSlot}
           appointment={selectedAppointment}
-          onSave={fetchData}
+          onSave={() => {
+            fetchData();
+            axios.get(`${API_URL}/patients`).then((res) => setPatients(res.data)).catch(console.error);
+          }}
           onClose={() => { setShowAppointmentForm(false); setFormSlot(null); setSelectedAppointment(null); }}
         />
       )}
