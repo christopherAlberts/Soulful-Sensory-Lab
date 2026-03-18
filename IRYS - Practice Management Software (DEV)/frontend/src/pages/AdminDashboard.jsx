@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import TodoForm from '../components/TodoForm';
 import ProfileImage from '../components/ProfileImage';
@@ -10,10 +10,29 @@ import './AdminDashboard.css';
 const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 export default function AdminDashboard() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState('categories');
   const [categories, setCategories] = useState([]);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab === 'import') setActiveTab('import');
+  }, [searchParams]);
+
+  useEffect(() => {
+    const importStatus = searchParams.get('import');
+    if (importStatus === 'success') {
+      setActiveTab('import');
+      setSearchParams({}, { replace: true });
+    } else if (importStatus === 'error') {
+      const msg = searchParams.get('message') || 'Something went wrong';
+      setActiveTab('import');
+      setSearchParams({}, { replace: true });
+      setTimeout(() => alert(msg.replace(/\+/g, ' ')), 100);
+    }
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     if (activeTab === 'categories') {
@@ -22,6 +41,12 @@ export default function AdminDashboard() {
       axios.get(`${API_URL}/users`).then((res) => setUsers(res.data)).catch(console.error).finally(() => setLoading(false));
     } else if (activeTab === 'todos') {
       axios.get(`${API_URL}/users`).then((res) => setUsers(res.data)).catch(() => {}).finally(() => setLoading(false));
+    } else if (activeTab === 'import') {
+      Promise.all([
+        axios.get(`${API_URL}/categories`).then((r) => r.data).catch(() => []),
+      ]).then(([cats]) => {
+        setCategories(cats);
+      }).finally(() => setLoading(false));
     } else {
       setLoading(false);
     }
@@ -37,7 +62,7 @@ export default function AdminDashboard() {
       </div>
 
       <nav className="admin-tabs">
-        {['categories', 'users', 'todos', 'settings'].map((tab) => (
+        {['categories', 'users', 'todos', 'import', 'settings'].map((tab) => (
           <button
             key={tab}
             className={activeTab === tab ? 'active' : ''}
@@ -58,6 +83,9 @@ export default function AdminDashboard() {
         {activeTab === 'todos' && (
           <TodosTab />
         )}
+        {activeTab === 'import' && (
+          <ImportTab categories={categories} />
+        )}
         {activeTab === 'settings' && (
           <SettingsTab />
         )}
@@ -66,14 +94,397 @@ export default function AdminDashboard() {
   );
 }
 
+function ImportTab({ categories }) {
+  const [connections, setConnections] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [connecting, setConnecting] = useState(false);
+  const [importing, setImporting] = useState(null);
+  const [previewConn, setPreviewConn] = useState(null);
+  const [previewEvents, setPreviewEvents] = useState([]);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [importForm, setImportForm] = useState({ dateFrom: '', dateTo: '', categoryId: '' });
+  const [result, setResult] = useState(null);
+  const [icsFile, setIcsFile] = useState(null);
+  const [icsPreview, setIcsPreview] = useState([]);
+  const [icsPreviewLoading, setIcsPreviewLoading] = useState(false);
+  const [icsImporting, setIcsImporting] = useState(false);
+  const [icsCategoryId, setIcsCategoryId] = useState('');
+
+  const fetchConnections = () => {
+    setLoading(true);
+    axios.get(`${API_URL}/google-import/connections`)
+      .then((res) => setConnections(res.data))
+      .catch((err) => {
+        if (err.response?.status === 503) setConnections([]);
+        else alert(err.response?.data?.error || 'Failed to load connections');
+      })
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchConnections();
+  }, []);
+
+  const handleConnect = async () => {
+    setConnecting(true);
+    try {
+      const { data } = await axios.get(`${API_URL}/google-import/auth-url`);
+      window.location.href = data.url;
+    } catch (err) {
+      setConnecting(false);
+      alert(err.response?.data?.error || 'Failed to get authorization URL');
+    }
+  };
+
+  const handleDisconnect = async (conn) => {
+    if (!confirm(`Disconnect "${conn.google_calendar_name}"? You can reconnect anytime.`)) return;
+    try {
+      await axios.delete(`${API_URL}/google-import/connections/${conn.id}`);
+      setConnections((c) => c.filter((x) => x.id !== conn.id));
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to disconnect');
+    }
+  };
+
+  const handleRemoveImported = async (conn) => {
+    const count = conn.imported_count || 0;
+    if (!confirm(`Remove all ${count} imported appointment(s) from "${conn.google_calendar_name}"? This cannot be undone.`)) return;
+    try {
+      const { data } = await axios.delete(`${API_URL}/google-import/connections/${conn.id}/imported`);
+      setConnections((c) => c.map((x) => (x.id === conn.id ? { ...x, imported_count: 0 } : x)));
+      setResult({ type: 'removed', count: data.deleted });
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to remove imported appointments');
+    }
+  };
+
+  const handlePreview = async (conn) => {
+    if (!importForm.dateFrom || !importForm.dateTo) {
+      alert('Please select a date range first');
+      return;
+    }
+    setPreviewConn(conn);
+    setPreviewLoading(true);
+    setPreviewEvents([]);
+    try {
+      const { data } = await axios.get(`${API_URL}/google-import/preview`, {
+        params: {
+          connectionId: conn.id,
+          dateFrom: importForm.dateFrom,
+          dateTo: importForm.dateTo,
+        },
+      });
+      setPreviewEvents(data.events || []);
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to preview');
+      setPreviewConn(null);
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const handleImport = async (conn) => {
+    if (!importForm.dateFrom || !importForm.dateTo || !importForm.categoryId) {
+      alert('Please select date range and category');
+      return;
+    }
+    setImporting(conn.id);
+    setResult(null);
+    try {
+      const { data } = await axios.post(`${API_URL}/google-import/import`, {
+        connectionId: conn.id,
+        dateFrom: importForm.dateFrom,
+        dateTo: importForm.dateTo,
+        categoryId: parseInt(importForm.categoryId, 10),
+      });
+      setResult({ type: 'imported', ...data });
+      setConnections((c) => c.map((x) => (x.id === conn.id ? { ...x, imported_count: (x.imported_count || 0) + data.imported } : x)));
+      setPreviewConn(null);
+      setPreviewEvents([]);
+    } catch (err) {
+      alert(err.response?.data?.error || 'Import failed');
+    } finally {
+      setImporting(null);
+    }
+  };
+
+  const handleIcsPreview = async () => {
+    if (!icsFile) {
+      alert('Please select an .ics file first');
+      return;
+    }
+    setIcsPreviewLoading(true);
+    setIcsPreview([]);
+    try {
+      const fd = new FormData();
+      fd.append('icsFile', icsFile);
+      const { data } = await axios.post(`${API_URL}/google-import/ics-preview`, fd);
+      setIcsPreview(data.events || []);
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to preview file');
+    } finally {
+      setIcsPreviewLoading(false);
+    }
+  };
+
+  const handleIcsImport = async () => {
+    if (!icsFile || !icsCategoryId) {
+      alert('Please select a file and category');
+      return;
+    }
+    setIcsImporting(true);
+    setResult(null);
+    try {
+      const fd = new FormData();
+      fd.append('icsFile', icsFile);
+      fd.append('categoryId', icsCategoryId);
+      const { data } = await axios.post(`${API_URL}/google-import/ics-file`, fd);
+      setResult({ type: 'imported', ...data });
+      setIcsPreview([]);
+      setIcsFile(null);
+    } catch (err) {
+      alert(err.response?.data?.error || 'Import failed');
+    } finally {
+      setIcsImporting(false);
+    }
+  };
+
+  const oneYearAgo = new Date();
+  oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+  const minDate = oneYearAgo.toISOString().slice(0, 10);
+  const nextYear = new Date();
+  nextYear.setFullYear(nextYear.getFullYear() + 1);
+  const maxDate = nextYear.toISOString().slice(0, 10);
+
+  if (loading) return <p>Loading...</p>;
+
+  return (
+    <div className="admin-import">
+      <div className="admin-section-header">
+        <h2>Google Calendar Import</h2>
+        <button
+          type="button"
+          className="admin-import-connect-btn"
+          onClick={handleConnect}
+          disabled={connecting}
+        >
+          {connecting ? 'Connecting…' : '+ Connect Google Calendar'}
+        </button>
+      </div>
+
+      <p className="admin-import-intro">
+        Connect your Google Calendar to import events as appointments, or upload an exported .ics file. You can add connections, import dates, remove imported data, and re-add anytime.
+      </p>
+
+      <div className="admin-import-file-section">
+        <h3>Import from exported file</h3>
+        <p className="admin-import-file-hint">
+          Export your Google Calendar (Settings → Export calendar) and upload the .ics file here. Max file size is configurable in Settings → Import.
+        </p>
+        <div className="admin-import-file-row">
+          <label className="admin-import-file-input-wrap">
+            <input
+              type="file"
+              accept=".ics,text/calendar,application/ics"
+              onChange={(e) => {
+                setIcsFile(e.target.files?.[0] || null);
+                setIcsPreview([]);
+              }}
+            />
+            <span className="admin-import-file-label">
+              {icsFile ? icsFile.name : 'Choose .ics file'}
+            </span>
+          </label>
+          <select
+            value={icsCategoryId}
+            onChange={(e) => setIcsCategoryId(e.target.value)}
+            className="admin-import-file-category"
+          >
+            <option value="">Select category</option>
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>{cat.name}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="admin-import-btn admin-import-btn-preview"
+            onClick={handleIcsPreview}
+            disabled={!icsFile || icsPreviewLoading}
+          >
+            {icsPreviewLoading ? 'Loading…' : 'Preview'}
+          </button>
+          <button
+            type="button"
+            className="admin-import-btn admin-import-btn-import"
+            onClick={handleIcsImport}
+            disabled={!icsFile || !icsCategoryId || icsImporting}
+          >
+            {icsImporting ? 'Importing…' : 'Import file'}
+          </button>
+        </div>
+        {icsPreview.length > 0 && (
+          <div className="admin-import-preview admin-import-file-preview">
+            <h4>Preview ({icsPreview.length} events)</h4>
+            <ul className="admin-import-preview-list">
+              {icsPreview.slice(0, 20).map((ev, i) => (
+                <li key={ev.uid || i}>
+                  <span className="preview-title">{ev.summary}</span>
+                  <span className="preview-date">
+                    {new Date(ev.start).toLocaleString()} – {new Date(ev.end).toLocaleString()}
+                  </span>
+                </li>
+              ))}
+              {icsPreview.length > 20 && (
+                <li className="preview-more">… and {icsPreview.length - 20} more</li>
+              )}
+            </ul>
+          </div>
+        )}
+      </div>
+
+      {result && (
+        <div className={`admin-import-result admin-import-result-${result.type}`}>
+          {result.type === 'imported' && (
+            <>✓ {result.message}</>
+          )}
+          {result.type === 'removed' && (
+            <>✓ Removed {result.count} imported appointment(s).</>
+          )}
+        </div>
+      )}
+
+      <div className="admin-import-form-section">
+        <h3>Import settings</h3>
+        <div className="admin-import-form-row">
+          <label>
+            <span>From date</span>
+            <input
+              type="date"
+              value={importForm.dateFrom}
+              onChange={(e) => setImportForm((f) => ({ ...f, dateFrom: e.target.value }))}
+              min={minDate}
+              max={maxDate}
+            />
+          </label>
+          <label>
+            <span>To date</span>
+            <input
+              type="date"
+              value={importForm.dateTo}
+              onChange={(e) => setImportForm((f) => ({ ...f, dateTo: e.target.value }))}
+              min={importForm.dateFrom || minDate}
+              max={maxDate}
+            />
+          </label>
+          <label>
+            <span>Category for imported events</span>
+            <select
+              value={importForm.categoryId}
+              onChange={(e) => setImportForm((f) => ({ ...f, categoryId: e.target.value }))}
+            >
+              <option value="">Select category</option>
+              {categories.map((cat) => (
+                <option key={cat.id} value={cat.id}>{cat.name}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div className="admin-import-connections">
+        <h3>Connected calendars</h3>
+        {connections.length === 0 ? (
+          <div className="admin-import-empty">
+            <p>No Google calendars connected yet.</p>
+            <p>Click <strong>Connect Google Calendar</strong> to authorize and add your first calendar.</p>
+          </div>
+        ) : (
+          connections.map((conn) => (
+            <div key={conn.id} className="admin-import-connection-card">
+              <div className="admin-import-connection-header">
+                <span className="admin-import-connection-name">{conn.google_calendar_name || conn.google_calendar_id}</span>
+                <span className="admin-import-connection-meta">
+                  {conn.imported_count > 0 && (
+                    <span className="admin-import-badge">{conn.imported_count} imported</span>
+                  )}
+                </span>
+              </div>
+              <div className="admin-import-connection-actions">
+                <button
+                  type="button"
+                  className="admin-import-btn admin-import-btn-preview"
+                  onClick={() => handlePreview(conn)}
+                  disabled={!importForm.dateFrom || !importForm.dateTo}
+                >
+                  Preview
+                </button>
+                <button
+                  type="button"
+                  className="admin-import-btn admin-import-btn-import"
+                  onClick={() => handleImport(conn)}
+                  disabled={!importForm.dateFrom || !importForm.dateTo || !importForm.categoryId || importing === conn.id}
+                >
+                  {importing === conn.id ? 'Importing…' : 'Import'}
+                </button>
+                {conn.imported_count > 0 && (
+                  <button
+                    type="button"
+                    className="admin-import-btn admin-import-btn-remove"
+                    onClick={() => handleRemoveImported(conn)}
+                  >
+                    Remove imported
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="admin-import-btn admin-import-btn-disconnect"
+                  onClick={() => handleDisconnect(conn)}
+                >
+                  Disconnect
+                </button>
+              </div>
+              {previewConn?.id === conn.id && (
+                <div className="admin-import-preview">
+                  <h4>Preview ({previewEvents.length} events)</h4>
+                  {previewLoading ? (
+                    <p>Loading…</p>
+                  ) : previewEvents.length === 0 ? (
+                    <p>No events in this date range.</p>
+                  ) : (
+                    <ul className="admin-import-preview-list">
+                      {previewEvents.slice(0, 20).map((ev) => (
+                        <li key={ev.id} className={ev.alreadyImported ? 'already-imported' : ''}>
+                          <span className="preview-title">{ev.summary}</span>
+                          <span className="preview-date">
+                            {new Date(ev.start).toLocaleString()} – {new Date(ev.end).toLocaleString()}
+                            {ev.alreadyImported && ' (already imported)'}
+                          </span>
+                        </li>
+                      ))}
+                      {previewEvents.length > 20 && (
+                        <li className="preview-more">… and {previewEvents.length - 20} more</li>
+                      )}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
 function SettingsTab() {
   const { get, updateSetting } = useSettings();
-  const [expandedSections, setExpandedSections] = useState({ calendar: true, appointmentForm: false });
+  const [expandedSections, setExpandedSections] = useState({ calendar: true, appointmentForm: false, import: false });
   const showWeekends = get('calendar_show_weekends');
   const showTimeInAppointmentForm = get('appointment_show_time');
   const showDateInAppointmentForm = get('appointment_show_date');
   const startHour = get('calendar_start_hour') ?? 7;
   const timeInterval = get('calendar_time_interval') ?? 60;
+  const icsMaxFileSizeMb = get('ics_max_file_size_mb') ?? 5;
 
   const toggleSection = (key) => {
     setExpandedSections((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -97,6 +508,13 @@ function SettingsTab() {
 
   const handleTimeIntervalChange = (e) => {
     updateSetting('calendar_time_interval', parseInt(e.target.value, 10)).catch(() => {});
+  };
+
+  const handleIcsMaxFileSizeChange = (e) => {
+    const val = parseInt(e.target.value, 10);
+    if (!Number.isNaN(val) && val >= 1 && val <= 100) {
+      updateSetting('ics_max_file_size_mb', val).catch(() => {});
+    }
   };
 
   return (
@@ -191,6 +609,35 @@ function SettingsTab() {
                 <span>Show time in new appointment form</span>
               </label>
               <p className="admin-settings-hint">When off, the time is hidden (auto-set to now).</p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="admin-settings-section">
+        <button
+          type="button"
+          className="admin-settings-section-header"
+          onClick={() => toggleSection('import')}
+          aria-expanded={expandedSections.import}
+        >
+          <span>Import</span>
+          <span className="admin-settings-section-chevron">{expandedSections.import ? '▾' : '▸'}</span>
+        </button>
+        {expandedSections.import && (
+          <div className="admin-settings-section-content">
+            <div className="admin-settings-row">
+              <label className="admin-settings-label">ICS file max size (MB)</label>
+              <input
+                type="number"
+                className="admin-settings-select"
+                value={icsMaxFileSizeMb}
+                onChange={handleIcsMaxFileSizeChange}
+                min={1}
+                max={100}
+                style={{ maxWidth: '80px' }}
+              />
+              <p className="admin-settings-hint">Maximum size for .ics file uploads (1–100 MB). Larger exports need a higher limit.</p>
             </div>
           </div>
         )}

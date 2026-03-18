@@ -31,6 +31,7 @@ app.use('/api/appointments', authMiddleware, appointmentsRoutes);
 app.use('/api/categories', authMiddleware, categoriesRoutes);
 app.use('/api/todos', authMiddleware, todosRoutes);
 app.use('/api/calendars', authMiddleware, require('./routes/calendars'));
+app.use('/api/google-import', require('./routes/google-import'));
 app.use('/api', uploadRoutes.router);
 
 app.get('/api/health', (req, res) => {
@@ -162,6 +163,24 @@ async function initDb() {
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
     `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS google_calendar_connections (
+        id SERIAL PRIMARY KEY,
+        calendar_id INTEGER NOT NULL REFERENCES calendars(id) ON DELETE CASCADE,
+        google_calendar_id VARCHAR(255) NOT NULL,
+        google_calendar_name VARCHAR(255),
+        access_token TEXT,
+        refresh_token TEXT,
+        token_expiry TIMESTAMP,
+        created_by INTEGER REFERENCES users(id),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(calendar_id, google_calendar_id)
+      )
+    `);
+
+    await client.query(`ALTER TABLE appointments ADD COLUMN IF NOT EXISTS google_event_id VARCHAR(255)`);
+    await client.query(`ALTER TABLE appointments ADD COLUMN IF NOT EXISTS google_connection_id INTEGER REFERENCES google_calendar_connections(id) ON DELETE SET NULL`);
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS todos (

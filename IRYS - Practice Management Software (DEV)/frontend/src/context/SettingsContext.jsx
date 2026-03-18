@@ -14,6 +14,7 @@ const DEFAULTS = {
   calendar_timeslots: true,
   calendar_start_hour: 7,
   calendar_time_interval: 60,
+  ics_max_file_size_mb: 5,
 };
 
 const SettingsContext = createContext(null);

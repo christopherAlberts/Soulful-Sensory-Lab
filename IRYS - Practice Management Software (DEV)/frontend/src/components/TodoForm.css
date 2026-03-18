@@ -198,6 +198,11 @@
   max-width: 85%;
 }
 
+.todo-form-chat-bubble-editing {
+  max-width: 95%;
+  width: 100%;
+}
+
 .todo-form-chat-bubble-me {
   align-self: flex-end;
   align-items: flex-end;
@@ -259,12 +264,24 @@
   word-break: break-word;
 }
 
+.todo-form-chat-bubble-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.todo-form-chat-bubble-footer-me {
+  justify-content: flex-end;
+}
+
+.todo-form-chat-bubble-footer-them {
+  justify-content: flex-start;
+}
+
 .todo-form-chat-bubble-inner .todo-form-chat-time {
   font-size: 0.7rem;
   color: var(--text-secondary);
-  margin-top: 0.25rem;
-  display: block;
-  text-align: right;
 }
 
 .todo-form-chat-bubble-me .todo-form-chat-bubble-inner .todo-form-chat-time {
@@ -273,6 +290,102 @@
 
 .todo-form-chat-bubble-them .todo-form-chat-bubble-inner .todo-form-chat-time {
   text-align: left;
+}
+
+.todo-form-chat-actions {
+  display: flex;
+  gap: 0.25rem;
+  opacity: 0.7;
+}
+
+.todo-form-chat-bubble-inner:hover .todo-form-chat-actions {
+  opacity: 1;
+}
+
+.todo-form-chat-action-btn {
+  background: none;
+  border: none;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+}
+
+.todo-form-chat-action-btn:hover {
+  color: var(--accent);
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.todo-form-chat-action-delete:hover {
+  color: #dc2626;
+}
+
+.todo-form-chat-edit-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+  min-width: 280px;
+  padding: 0.25rem 0;
+}
+
+.todo-form-chat-edit-input {
+  width: 100%;
+  min-width: 260px;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  resize: vertical;
+  min-height: 100px;
+  max-height: 240px;
+  box-sizing: border-box;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.todo-form-chat-edit-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+.todo-form-chat-edit-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.todo-form-chat-edit-actions button {
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.todo-form-chat-edit-actions button:first-child {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+}
+
+.todo-form-chat-edit-actions button:first-child:hover {
+  background: var(--border);
+}
+
+.todo-form-chat-edit-actions button:last-child {
+  background: var(--accent);
+  color: white;
+  border: none;
+}
+
+.todo-form-chat-edit-actions button:last-child:hover:not(:disabled) {
+  filter: brightness(1.08);
 }
 
 .todo-form-chat-input-wrap {

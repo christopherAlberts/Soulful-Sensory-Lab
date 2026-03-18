@@ -26,6 +26,8 @@ export default function TodoForm({ todo, adminUsers, currentUserId, onSave, onCl
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
+  const [editingMsgId, setEditingMsgId] = useState(null);
+  const [editText, setEditText] = useState('');
   const chatEndRef = useRef(null);
 
   const [form, setForm] = useState({
@@ -82,6 +84,38 @@ export default function TodoForm({ todo, adminUsers, currentUserId, onSave, onCl
       alert(err.response?.data?.error || 'Failed to send message');
     } finally {
       setSendingMessage(false);
+    }
+  };
+
+  const handleEditMessage = (m) => {
+    setEditingMsgId(m.id);
+    setEditText(m.message);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingMsgId || !editText.trim() || !todo?.id) return;
+    try {
+      const { data } = await axios.patch(`${API_URL}/todos/${todo.id}/messages/${editingMsgId}`, { message: editText.trim() });
+      setMessages((prev) => prev.map((msg) => (msg.id === data.id ? data : msg)));
+      setEditingMsgId(null);
+      setEditText('');
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to update message');
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setEditingMsgId(null);
+    setEditText('');
+  };
+
+  const handleDeleteMessage = async (m) => {
+    if (!confirm('Delete this message?')) return;
+    try {
+      await axios.delete(`${API_URL}/todos/${todo.id}/messages/${m.id}`);
+      setMessages((prev) => prev.filter((msg) => msg.id !== m.id));
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to delete message');
     }
   };
 
@@ -162,10 +196,11 @@ export default function TodoForm({ todo, adminUsers, currentUserId, onSave, onCl
               ) : (
                 messages.map((m) => {
                   const isMe = m.user_id === currentUserId;
+                  const isEditing = editingMsgId === m.id;
                   const isDark = typeof document !== 'undefined' && document.documentElement?.getAttribute('data-theme') === 'dark';
                   const bubbleColor = isMe ? null : getChatColor(m.user_id, isDark);
                   return (
-                    <div key={m.id} className={`todo-form-chat-bubble ${isMe ? 'todo-form-chat-bubble-me' : 'todo-form-chat-bubble-them'}`}>
+                    <div key={m.id} className={`todo-form-chat-bubble ${isMe ? 'todo-form-chat-bubble-me' : 'todo-form-chat-bubble-them'} ${isEditing ? 'todo-form-chat-bubble-editing' : ''}`}>
                       {!isMe && (
                         <span className="todo-form-chat-author">
                           <span className="todo-form-chat-author-dot" style={{ background: bubbleColor }} />
@@ -176,10 +211,42 @@ export default function TodoForm({ todo, adminUsers, currentUserId, onSave, onCl
                         className="todo-form-chat-bubble-inner"
                         style={bubbleColor ? { background: bubbleColor } : undefined}
                       >
-                        <p className="todo-form-chat-text">{m.message}</p>
-                        <span className="todo-form-chat-time">
-                          {new Date(m.created_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
-                        </span>
+                        {isEditing ? (
+                          <div className="todo-form-chat-edit-wrap">
+                            <textarea
+                              value={editText}
+                              onChange={(e) => setEditText(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSaveEdit(); }
+                                if (e.key === 'Escape') handleCancelEdit();
+                              }}
+                              autoFocus
+                              rows={4}
+                              maxLength={2000}
+                              className="todo-form-chat-edit-input"
+                              placeholder="Edit message..."
+                            />
+                            <div className="todo-form-chat-edit-actions">
+                              <button type="button" onClick={handleCancelEdit}>Cancel</button>
+                              <button type="button" onClick={handleSaveEdit} disabled={!editText.trim()}>Save</button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <p className="todo-form-chat-text">{m.message}</p>
+                            <div className={`todo-form-chat-bubble-footer ${isMe ? 'todo-form-chat-bubble-footer-me' : 'todo-form-chat-bubble-footer-them'}`}>
+                              <span className="todo-form-chat-time">
+                                {new Date(m.created_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                              </span>
+                              {isMe && (
+                                <span className="todo-form-chat-actions">
+                                  <button type="button" className="todo-form-chat-action-btn" onClick={() => handleEditMessage(m)} title="Edit">Edit</button>
+                                  <button type="button" className="todo-form-chat-action-btn todo-form-chat-action-delete" onClick={() => handleDeleteMessage(m)} title="Delete">Delete</button>
+                                </span>
+                              )}
+                            </div>
+                          </>
+                        )}
                       </div>
                     </div>
                   );

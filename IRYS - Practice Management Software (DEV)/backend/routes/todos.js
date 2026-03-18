@@ -197,4 +197,52 @@ router.post('/:id/messages', ensureTodoAccess, [
   }
 });
 
+router.patch('/:id/messages/:msgId', ensureTodoAccess, [
+  body('message').trim().notEmpty().withMessage('Message required'),
+], async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
+    const msgId = parseInt(req.params.msgId, 10);
+    const { message } = req.body;
+    const { rows } = await pool.query(
+      `UPDATE todo_messages SET message = $1
+       WHERE id = $2 AND todo_id = $3 AND user_id = $4
+       RETURNING id, todo_id, user_id, message, created_at`,
+      [message.trim(), msgId, req.todoId, req.user.id]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: 'Message not found or you can only edit your own messages' });
+    const msg = rows[0];
+    const { rows: withAuthor } = await pool.query(
+      `SELECT m.id, m.todo_id, m.user_id, m.message, m.created_at,
+              COALESCE(u.first_name, u.email) AS author_name
+       FROM todo_messages m
+       JOIN users u ON m.user_id = u.id
+       WHERE m.id = $1`,
+      [msg.id]
+    );
+    res.json(withAuthor[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to update message' });
+  }
+});
+
+router.delete('/:id/messages/:msgId', ensureTodoAccess, async (req, res) => {
+  try {
+    const msgId = parseInt(req.params.msgId, 10);
+    const { rows } = await pool.query(
+      `DELETE FROM todo_messages
+       WHERE id = $1 AND todo_id = $2 AND user_id = $3
+       RETURNING id`,
+      [msgId, req.todoId, req.user.id]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: 'Message not found or you can only delete your own messages' });
+    res.json({ deleted: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to delete message' });
+  }
+});
+
 module.exports = router;
