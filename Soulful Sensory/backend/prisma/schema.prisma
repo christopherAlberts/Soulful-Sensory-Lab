@@ -1,0 +1,177 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x", "linux-arm64-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PATIENT
+  THERAPIST
+  ADMIN
+}
+
+enum SensoryCategory {
+  VISUAL
+  AUDITORY
+  TACTILE
+  PROPRIOCEPTIVE
+  VESTIBULAR
+  OLFACTORY
+  GUSTATORY
+}
+
+enum ScoringType {
+  SEEKING
+  AVOIDANCE
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String    @map("password_hash")
+  firstName     String    @map("first_name")
+  lastName      String    @map("last_name")
+  role          Role      @default(PATIENT)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  patientProfile   PatientProfile?
+  therapistProfile TherapistProfile?
+  accessCodes      AccessCode[]     @relation("CodeRedeemer")
+  questionnaireResponses QuestionnaireResponse[]
+}
+
+model PatientProfile {
+  id        String   @id @default(cuid())
+  userId    String   @unique @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  therapistId String? @map("therapist_id")
+  therapist TherapistProfile? @relation(fields: [therapistId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  reports Report[]
+}
+
+model TherapistProfile {
+  id        String   @id @default(cuid())
+  userId    String   @unique @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  patients PatientProfile[]
+  codeRequests CodeRequest[]
+}
+
+model Question {
+  id                String         @id @default(cuid())
+  questionText      String         @map("question_text")
+  helpText          String?        @map("help_text")
+  category          SensoryCategory
+  scaleType         String         @default("Likert") @map("scale_type")
+  scalePreset       String         @default("LIKERT") @map("scale_preset")
+  scaleLabels       String?        @map("scale_labels")
+  allowNotApplicable Boolean       @default(false) @map("allow_not_applicable")
+  allowFollowUp     Boolean        @default(false) @map("allow_follow_up")
+  scoringType       ScoringType    @map("scoring_type")
+  weight            Float          @default(1)
+  reverseScoring    Boolean        @default(false) @map("reverse_scoring")
+  isActive          Boolean        @default(true) @map("is_active")
+  orderIndex        Int            @default(0) @map("order_index")
+  parentQuestionId  String?        @map("parent_question_id")
+  parentQuestion    Question?      @relation("SubQuestions", fields: [parentQuestionId], references: [id], onDelete: SetNull)
+  subQuestions      Question[]     @relation("SubQuestions")
+  showIfQuestionId  String?        @map("show_if_question_id")
+  showIfOperator    String?        @map("show_if_operator")
+  showIfValue       Int?           @map("show_if_value")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+
+  responses QuestionResponse[]
+}
+
+model AccessCode {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  userId      String?   @map("user_id")
+  user        User?     @relation("CodeRedeemer", fields: [userId], references: [id])
+  expiresAt   DateTime? @map("expires_at")
+  usedAt      DateTime? @map("used_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  questionnaireResponse QuestionnaireResponse?
+  report Report?
+}
+
+model QuestionnaireResponse {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessCodeId String @unique @map("access_code_id")
+  accessCode AccessCode @relation(fields: [accessCodeId], references: [id])
+  completedAt DateTime? @map("completed_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  questionResponses QuestionResponse[]
+  report Report?
+}
+
+model QuestionResponse {
+  id                   String   @id @default(cuid())
+  questionnaireResponseId String @map("questionnaire_response_id")
+  questionnaireResponse QuestionnaireResponse @relation(fields: [questionnaireResponseId], references: [id], onDelete: Cascade)
+  questionId           String   @map("question_id")
+  question             Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  response             Int
+  followUpText         String?  @map("follow_up_text")
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  @@unique([questionnaireResponseId, questionId])
+  @@map("question_responses")
+}
+
+model Report {
+  id                   String   @id @default(cuid())
+  patientProfileId     String   @map("patient_profile_id")
+  patientProfile       PatientProfile @relation(fields: [patientProfileId], references: [id], onDelete: Cascade)
+  questionnaireResponseId String @unique @map("questionnaire_response_id")
+  questionnaireResponse QuestionnaireResponse @relation(fields: [questionnaireResponseId], references: [id], onDelete: Cascade)
+  accessCodeId         String   @unique @map("access_code_id")
+  accessCode           AccessCode @relation(fields: [accessCodeId], references: [id])
+  scoresJson           String   @map("scores_json")
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  therapistNotes TherapistNote[]
+}
+
+model TherapistNote {
+  id        String   @id @default(cuid())
+  reportId  String   @map("report_id")
+  report    Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  therapistId String @map("therapist_id")
+  content   String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+}
+
+model CodeRequest {
+  id          String   @id @default(cuid())
+  therapistId String   @map("therapist_id")
+  therapist   TherapistProfile @relation(fields: [therapistId], references: [id], onDelete: Cascade)
+  quantity    Int
+  status      String   @default("pending")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+}
+
+model SystemSettings {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+}

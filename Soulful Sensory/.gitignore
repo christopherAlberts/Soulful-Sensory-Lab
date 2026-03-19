@@ -1,0 +1,11 @@
+node_modules
+.env
+.env.local
+*.log
+dist
+build
+.DS_Store
+coverage
+.nyc_output
+*.sqlite
+postgres_data

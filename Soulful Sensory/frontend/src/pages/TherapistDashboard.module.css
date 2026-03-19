@@ -1,0 +1,153 @@
+.page {
+  max-width: 700px;
+}
+
+@media (min-width: 1024px) {
+  .page {
+    max-width: 1400px;
+  }
+}
+
+.page h1 {
+  margin: 0 0 1.5rem;
+  color: var(--primary);
+}
+
+.card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  box-shadow: var(--shadow);
+}
+
+.card h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.card p {
+  margin: 0 0 1rem;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.hint {
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.requestRow {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.requestRow select {
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+
+.requestRow button {
+  padding: 0.5rem 1rem;
+  background: var(--primary);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  font-weight: 600;
+}
+
+.requestRow button:hover:not(:disabled) {
+  background: var(--primary-dark);
+}
+
+.patientList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.patientRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 1.25rem;
+  background: var(--bg);
+  border-radius: var(--radius);
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.patientInfo {
+  flex: 1;
+  min-width: 200px;
+}
+
+.email {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-top: 0.25rem;
+}
+
+.status {
+  margin-top: 0.5rem;
+}
+
+.badgeComplete {
+  display: inline-block;
+  padding: 0.25rem 0.5rem;
+  background: var(--success-bg);
+  color: var(--success);
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.badgePending {
+  display: inline-block;
+  padding: 0.25rem 0.5rem;
+  background: #dcfce7;
+  color: #5cb85c;
+  border-radius: 6px;
+  font-size: 0.8rem;
+}
+
+.summary {
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.patientActions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.viewReportBtn {
+  padding: 0.5rem 1rem;
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  color: white !important;
+  border-radius: var(--radius);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.viewReportBtn:hover {
+  opacity: 0.9;
+  text-decoration: none;
+}
+
+.reportCount {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.loading, .empty {
+  color: var(--text-muted);
+}

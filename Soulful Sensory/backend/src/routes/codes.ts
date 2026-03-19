@@ -1,0 +1,126 @@
+import { Router } from 'express';
+import { body, validationResult } from 'express-validator';
+import crypto from 'crypto';
+import { PrismaClient } from '@prisma/client';
+import { authenticate, requireRole } from '../middleware/auth';
+import { Role } from '@prisma/client';
+
+const router = Router();
+const prisma = new PrismaClient();
+
+function generateCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 8; i++) {
+    code += chars[crypto.randomInt(0, chars.length)];
+  }
+  return `${code.slice(0, 4)}-${code.slice(4)}`;
+}
+
+router.post('/redeem',
+  authenticate,
+  body('code').trim().notEmpty(),
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const { code } = req.body;
+    const normalized = code.replace(/\s/g, '').toUpperCase();
+
+    const accessCode = await prisma.accessCode.findUnique({
+      where: { code: normalized },
+    });
+
+    if (!accessCode) {
+      return res.status(404).json({ error: 'Invalid code' });
+    }
+
+    if (accessCode.usedAt) {
+      return res.status(400).json({ error: 'Code already used' });
+    }
+
+    if (accessCode.expiresAt && accessCode.expiresAt < new Date()) {
+      return res.status(400).json({ error: 'Code expired' });
+    }
+
+    if (accessCode.userId && accessCode.userId !== req.user!.userId) {
+      return res.status(403).json({ error: 'Code assigned to another user' });
+    }
+
+    await prisma.accessCode.update({
+      where: { id: accessCode.id },
+      data: { userId: req.user!.userId },
+    });
+
+    const existingResponse = await prisma.questionnaireResponse.findFirst({
+      where: { accessCodeId: accessCode.id },
+    });
+
+    if (existingResponse) {
+      return res.json({
+        success: true,
+        questionnaireResponseId: existingResponse.id,
+        completed: !!existingResponse.completedAt,
+      });
+    }
+
+    const response = await prisma.questionnaireResponse.create({
+      data: {
+        userId: req.user!.userId,
+        accessCodeId: accessCode.id,
+      },
+    });
+
+    res.json({
+      success: true,
+      questionnaireResponseId: response.id,
+      completed: false,
+    });
+  }
+);
+
+router.get('/my', authenticate, async (req, res) => {
+  const codes = await prisma.accessCode.findMany({
+    where: { userId: req.user!.userId },
+    orderBy: { createdAt: 'desc' },
+  });
+  res.json(codes);
+});
+
+router.post('/generate', authenticate, requireRole(Role.ADMIN), async (req, res) => {
+  const { count = 1, expiresAt } = req.body;
+  const codes: string[] = [];
+  const created = [];
+
+  for (let i = 0; i < Math.min(count, 100); i++) {
+    let code = generateCode();
+    while (await prisma.accessCode.findUnique({ where: { code } })) {
+      code = generateCode();
+    }
+    codes.push(code);
+    const ac = await prisma.accessCode.create({
+      data: {
+        code,
+        expiresAt: expiresAt ? new Date(expiresAt) : null,
+      },
+    });
+    created.push(ac);
+  }
+
+  res.status(201).json({ codes: created });
+});
+
+router.get('/admin', authenticate, requireRole(Role.ADMIN), async (req, res) => {
+  const codes = await prisma.accessCode.findMany({
+    orderBy: { createdAt: 'desc' },
+    take: 200,
+    include: {
+      user: { select: { email: true, firstName: true, lastName: true } },
+    },
+  });
+  res.json(codes);
+});
+
+export { router as codesRouter };

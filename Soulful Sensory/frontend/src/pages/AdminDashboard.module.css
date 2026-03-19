@@ -1,0 +1,532 @@
+.page {
+  max-width: 800px;
+}
+
+@media (min-width: 1024px) {
+  .page {
+    max-width: 1600px;
+  }
+}
+
+.page h1 {
+  margin: 0 0 1rem;
+  color: var(--primary);
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 2px solid var(--border);
+  padding-bottom: 0;
+}
+
+.tab {
+  padding: 0.6rem 1.25rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  border-radius: var(--radius) var(--radius) 0 0;
+  transition: color 0.2s, background 0.2s;
+}
+
+.tab:hover {
+  color: var(--primary);
+}
+
+.tabActive {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
+.tabPanel {
+  animation: adminFadeIn 0.3s ease;
+}
+
+@keyframes adminFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.loading {
+  padding: 2rem;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.statCard {
+  background: var(--bg-card);
+  padding: 1.25rem;
+  border-radius: var(--radius-lg);
+  text-align: center;
+  box-shadow: var(--shadow);
+  transition: transform 0.2s;
+}
+
+.statCard:hover {
+  transform: translateY(-2px);
+}
+
+.statNum {
+  display: block;
+  font-size: 1.75rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.card {
+  background: var(--bg-card);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  box-shadow: var(--shadow);
+}
+
+.card h2 {
+  margin: 0 0 1rem;
+  font-size: 1.1rem;
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.settings label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+}
+
+.settings input, .settings select {
+  padding: 0.5rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  max-width: 200px;
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+
+.form input, .form select {
+  padding: 0.5rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+
+.form button {
+  padding: 0.5rem 1rem;
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  font-weight: 600;
+}
+
+.card > button {
+  margin-bottom: 1rem;
+  padding: 0.6rem 1.2rem;
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(125, 211, 160, 0.25);
+}
+
+.card > button:hover {
+  transform: translateY(-1px);
+}
+
+.codeList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.codeRow {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.5rem;
+  background: var(--bg);
+  border-radius: var(--radius);
+}
+
+.codeRow code {
+  font-family: monospace;
+  letter-spacing: 0.05em;
+}
+
+.hint {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin: 0 0 1rem;
+}
+
+.addQuestionBtn {
+  padding: 0.5rem 1rem;
+  background: var(--primary);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  font-weight: 600;
+  cursor: pointer;
+  align-self: flex-end;
+}
+
+.addQuestionBtn:hover {
+  background: var(--primary-dark);
+}
+
+.questionModalForm {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.questionModalForm .formGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.questionModalForm .formGroup label {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.questionModalForm .formGroup input,
+.questionModalForm .formGroup textarea,
+.questionModalForm .formGroup select {
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius);
+  border: 2px solid var(--border);
+  font-size: 1rem;
+}
+
+.questionModalForm .formGroup textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+
+.questionModalForm .formRow {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.questionModalForm .formRow .formGroup {
+  flex: 1;
+  min-width: 140px;
+}
+
+.questionModalForm .formGroupCheck {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.optional {
+  font-weight: 400;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.advancedSection {
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.advancedSection h4 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+}
+
+.questionForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.questionForm input[type="text"],
+.questionForm input[placeholder="Question text"] {
+  flex: 1;
+  min-width: 200px;
+  padding: 0.5rem;
+  border-radius: var(--radius);
+  border: 2px solid var(--border);
+}
+
+.questionForm select {
+  padding: 0.5rem;
+  border-radius: var(--radius);
+  border: 2px solid var(--border);
+}
+
+.questionForm input[type="number"] {
+  width: 70px;
+  padding: 0.5rem;
+  border-radius: var(--radius);
+  border: 2px solid var(--border);
+}
+
+.checkLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.formActions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.cancelBtn {
+  background: var(--bg) !important;
+  color: var(--text) !important;
+  border: 2px solid var(--border);
+}
+
+.questionFilters {
+  display: flex;
+  gap: 1.5rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+
+.questionFilters label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.questionFilters select {
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  border: 2px solid var(--border);
+  background: var(--bg);
+  min-width: 160px;
+}
+
+.questionList {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.questionCategory {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.categoryHeading {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--primary);
+  font-weight: 600;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.questionRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--bg);
+  border-radius: var(--radius);
+}
+
+.questionRow.inactive {
+  opacity: 0.6;
+}
+
+.questionContent {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.questionMeta {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.questionActions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.smallBtn {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+  background: var(--primary);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+}
+
+.dangerBtn {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+  background: var(--error, #c62828);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+}
+
+/* Therapists & Patients */
+.therapistsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1.25rem;
+}
+
+.therapistCard {
+  background: var(--bg);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+}
+
+.therapistHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.therapistHeader strong {
+  font-size: 1.05rem;
+  color: var(--primary-dark);
+}
+
+.therapistEmail {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.patientCount {
+  font-size: 0.85rem;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.patientList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.patientItem {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  font-size: 0.95rem;
+}
+
+.patientMeta {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.unassignedSection {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.unassignedSection h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  color: var(--text-muted);
+}
+
+.assignList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.assignRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem;
+  background: var(--bg);
+  border-radius: var(--radius);
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.assignRow strong {
+  display: block;
+}
+
+.assignActions {
+  flex-shrink: 0;
+}
+
+.therapistSelect {
+  padding: 0.4rem 0.75rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+
+.requestList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.requestRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem;
+  background: var(--bg);
+  border-radius: var(--radius);
+}
+
+.requestRow strong {
+  display: block;
+}

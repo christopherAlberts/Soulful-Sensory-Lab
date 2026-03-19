@@ -1,0 +1,802 @@
+import { useEffect, useState, useCallback } from 'react';
+import { api } from '../api/client';
+import Toast from '../components/Toast';
+import Modal from '../components/Modal';
+import styles from './AdminDashboard.module.css';
+
+const CATEGORIES = ['VISUAL', 'AUDITORY', 'TACTILE', 'PROPRIOCEPTIVE', 'VESTIBULAR', 'OLFACTORY', 'GUSTATORY'];
+const SCORING_TYPES = ['SEEKING', 'AVOIDANCE'];
+const SCALE_PRESETS = [
+  { value: 'LIKERT', label: 'Agreement (Strongly Disagree → Strongly Agree)' },
+  { value: 'FREQUENCY', label: 'Frequency (Never → Always)' },
+  { value: 'INTENSITY', label: 'Intensity (Not at all → Extremely)' },
+];
+const BRANCH_OPERATORS = [
+  { value: 'gte', label: '≥ (greater or equal)' },
+  { value: 'lte', label: '≤ (less or equal)' },
+  { value: 'eq', label: '= (equal)' },
+  { value: 'neq', label: '≠ (not equal)' },
+];
+
+interface Question {
+  id: string;
+  questionText: string;
+  helpText?: string | null;
+  category: string;
+  scoringType: string;
+  weight: number;
+  reverseScoring: boolean;
+  isActive: boolean;
+  orderIndex: number;
+  scalePreset?: string;
+  scaleLabels?: string | null;
+  allowNotApplicable?: boolean;
+  allowFollowUp?: boolean;
+  parentQuestionId?: string | null;
+  showIfQuestionId?: string | null;
+  showIfOperator?: string | null;
+  showIfValue?: number | null;
+}
+
+interface TherapistWithPatients {
+  id: string;
+  user: { id: string; email: string; firstName: string; lastName: string };
+  patients: {
+    id: string;
+    user: { id: string; email: string; firstName: string; lastName: string };
+    _count: { reports: number };
+  }[];
+}
+
+interface UnassignedPatient {
+  id: string;
+  user: { id: string; email: string; firstName: string; lastName: string };
+  _count: { reports: number };
+}
+
+export default function AdminDashboard() {
+  const [stats, setStats] = useState<{
+    totalUsers: number;
+    totalQuestions: number;
+    totalCodes: number;
+    usedCodes: number;
+    totalReports: number;
+    pendingCodeRequests: number;
+  } | null>(null);
+  const [settings, setSettings] = useState<Record<string, string>>({});
+  const [newUser, setNewUser] = useState({ email: '', password: 'changeme123', firstName: '', lastName: '', role: 'THERAPIST' });
+  const [codes, setCodes] = useState<{ code: string; usedAt: string | null }[]>([]);
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [therapistsData, setTherapistsData] = useState<{
+    therapists: TherapistWithPatients[];
+    unassigned: UnassignedPatient[];
+  } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
+  const [newQuestion, setNewQuestion] = useState({
+    questionText: '',
+    helpText: '',
+    category: 'VISUAL',
+    scoringType: 'SEEKING',
+    weight: 1,
+    reverseScoring: false,
+    orderIndex: 0,
+    scalePreset: 'LIKERT',
+    allowNotApplicable: false,
+    allowFollowUp: false,
+    parentQuestionId: '' as string | null,
+    showIfQuestionId: '' as string | null,
+    showIfOperator: 'gte' as string | null,
+    showIfValue: 4 as number | null,
+  });
+  const [questionModalOpen, setQuestionModalOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<'overview' | 'settings' | 'therapists' | 'codes' | 'requests' | 'questions'>('overview');
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [codeRequests, setCodeRequests] = useState<any[]>([]);
+  const [questionCategoryFilter, setQuestionCategoryFilter] = useState<string>('');
+  const [questionStatusFilter, setQuestionStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+
+  const loadTherapistsData = useCallback(() => {
+    api<{ therapists: TherapistWithPatients[]; unassigned: UnassignedPatient[] }>('/admin/therapists-with-patients')
+      .then(setTherapistsData)
+      .catch(() => setTherapistsData({ therapists: [], unassigned: [] }));
+  }, []);
+
+  const loadQuestions = () => {
+    api<Question[]>('/questions/all').then(setQuestions).catch(console.error);
+  };
+
+  useEffect(() => {
+    Promise.all([
+      api<typeof stats>('/admin/dashboard'),
+      api<Record<string, string>>('/admin/settings'),
+      api<{ code: string; usedAt: string | null }[]>('/codes/admin'),
+    ])
+      .then(([s, st, c]) => {
+        setStats(s);
+        setSettings(st);
+        setCodes((c as any).slice(0, 20) || []);
+      })
+      .catch(console.error)
+      .finally(() => setLoading(false));
+
+    loadTherapistsData();
+
+    loadQuestions();
+  }, [loadTherapistsData]);
+
+  useEffect(() => {
+    if (activeTab === 'requests') {
+      api<any[]>('/admin/code-requests').then(setCodeRequests).catch(() => setCodeRequests([]));
+    }
+  }, [activeTab]);
+
+  const updateSetting = async (key: string, value: string) => {
+    await api('/admin/settings', {
+      method: 'PUT',
+      body: JSON.stringify({ [key]: value }),
+    });
+    setSettings((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const createUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await api('/admin/users', {
+        method: 'POST',
+        body: JSON.stringify(newUser),
+      });
+      setToast({ message: 'User created successfully', type: 'success' });
+      setNewUser({ email: '', password: 'changeme123', firstName: '', lastName: '', role: 'THERAPIST' });
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to create user', type: 'error' });
+    }
+  };
+
+  const assignPatient = async (patientId: string, therapistId: string) => {
+    try {
+      await api('/admin/assign-patient', {
+        method: 'POST',
+        body: JSON.stringify({ patientId, therapistId }),
+      });
+      setToast({ message: 'Patient assigned successfully', type: 'success' });
+      loadTherapistsData();
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to assign patient', type: 'error' });
+    }
+  };
+
+  const generateCodes = async () => {
+    try {
+      const r = await api<{ codes: { code: string }[] }>('/codes/generate', {
+        method: 'POST',
+        body: JSON.stringify({ count: 5 }),
+      });
+      const allCodes = await api<{ code: string; usedAt: string | null }[]>('/codes/admin');
+      setCodes((allCodes as any).slice(0, 20) || []);
+      setToast({ message: `Generated: ${r.codes.map((c: any) => c.code).join(', ')}`, type: 'success' });
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to generate codes', type: 'error' });
+    }
+  };
+
+  const fulfillCodeRequest = async (requestId: string) => {
+    try {
+      const r = await api<{ codes: string[] }>(`/admin/code-requests/${requestId}/fulfill`, {
+        method: 'POST',
+      });
+      setToast({ message: `Fulfilled: ${r.codes?.length || 0} codes generated`, type: 'success' });
+      setCodeRequests((prev) => prev.filter((req) => req.id !== requestId));
+      if (stats) setStats({ ...stats, pendingCodeRequests: Math.max(0, stats.pendingCodeRequests - 1) });
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to fulfill request', type: 'error' });
+    }
+  };
+
+  const saveQuestion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      if (editingQuestion) {
+        await api(`/questions/${editingQuestion.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+          ...editingQuestion,
+          helpText: editingQuestion.helpText || null,
+          parentQuestionId: editingQuestion.parentQuestionId || null,
+          showIfQuestionId: editingQuestion.showIfQuestionId || null,
+          showIfValue: editingQuestion.showIfValue ?? null,
+        }),
+        });
+        setEditingQuestion(null);
+        setQuestionModalOpen(false);
+      } else {
+        await api('/questions', {
+          method: 'POST',
+          body: JSON.stringify({
+            ...newQuestion,
+            helpText: newQuestion.helpText || null,
+            parentQuestionId: newQuestion.parentQuestionId || null,
+            showIfQuestionId: newQuestion.showIfQuestionId || null,
+            showIfValue: newQuestion.showIfValue ?? null,
+          }),
+        });
+        setNewQuestion({ questionText: '', helpText: '', category: 'VISUAL', scoringType: 'SEEKING', weight: 1, reverseScoring: false, orderIndex: 0, scalePreset: 'LIKERT', allowNotApplicable: false, allowFollowUp: false, parentQuestionId: null, showIfQuestionId: null, showIfOperator: 'gte', showIfValue: 4 });
+        setQuestionModalOpen(false);
+      }
+      loadQuestions();
+      setToast({ message: editingQuestion ? 'Question updated' : 'Question added', type: 'success' });
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to save question', type: 'error' });
+    }
+  };
+
+  const deleteQuestion = async (id: string) => {
+    if (!confirm('Delete this question?')) return;
+    try {
+      await api(`/questions/${id}`, { method: 'DELETE' });
+      loadQuestions();
+      setToast({ message: 'Question deleted', type: 'success' });
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to delete question', type: 'error' });
+    }
+  };
+
+  if (loading || !stats) {
+    return <div className={styles.loading}>Loading...</div>;
+  }
+
+  const tabs = [
+    { id: 'overview' as const, label: 'Overview' },
+    { id: 'settings' as const, label: 'Settings' },
+    { id: 'therapists' as const, label: 'Therapists' },
+    { id: 'codes' as const, label: 'Generate Codes' },
+    { id: 'requests' as const, label: stats.pendingCodeRequests ? `Code Requests (${stats.pendingCodeRequests})` : 'Code Requests' },
+    { id: 'questions' as const, label: 'Questions' },
+  ];
+
+  return (
+    <div className={styles.page}>
+      {toast && (
+        <Toast
+          message={toast.message}
+          type={toast.type}
+          onDismiss={() => setToast(null)}
+        />
+      )}
+      <h1>Admin Dashboard</h1>
+
+      <nav className={styles.tabs}>
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            className={`${styles.tab} ${activeTab === tab.id ? styles.tabActive : ''}`}
+            onClick={() => setActiveTab(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+
+      {activeTab === 'overview' && (
+        <div className={styles.tabPanel}>
+          <div className={styles.stats}>
+            <div className={styles.statCard}>
+              <span className={styles.statNum}>{stats.totalUsers}</span>
+              <span>Users</span>
+            </div>
+            <div className={styles.statCard}>
+              <span className={styles.statNum}>{stats.totalReports}</span>
+              <span>Reports</span>
+            </div>
+            <div className={styles.statCard}>
+              <span className={styles.statNum}>{stats.totalCodes}</span>
+              <span>Codes</span>
+            </div>
+            <div className={styles.statCard}>
+              <span className={styles.statNum}>{stats.usedCodes}</span>
+              <span>Used</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'settings' && (
+        <div className={styles.tabPanel}>
+          <section className={styles.card}>
+            <h2>Settings</h2>
+            <div className={styles.settings}>
+              <label>
+                Payments enabled
+                <select
+                  value={settings.payments_enabled ?? 'true'}
+                  onChange={(e) => updateSetting('payments_enabled', e.target.value)}
+                >
+                  <option value="true">Yes</option>
+                  <option value="false">No</option>
+                </select>
+              </label>
+              <label>
+                Default price (cents)
+                <input
+                  type="number"
+                  value={settings.default_price_cents ?? '2999'}
+                  onChange={(e) => updateSetting('default_price_cents', e.target.value)}
+                />
+              </label>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {activeTab === 'therapists' && (
+        <div className={styles.tabPanel}>
+          <section className={styles.card}>
+            <h2>Create Therapist/Admin</h2>
+            <form onSubmit={createUser} className={styles.form}>
+              <input
+                placeholder="Email"
+                value={newUser.email}
+                onChange={(e) => setNewUser((u) => ({ ...u, email: e.target.value }))}
+                required
+              />
+              <input
+                placeholder="First name"
+                value={newUser.firstName}
+                onChange={(e) => setNewUser((u) => ({ ...u, firstName: e.target.value }))}
+              />
+              <input
+                placeholder="Last name"
+                value={newUser.lastName}
+                onChange={(e) => setNewUser((u) => ({ ...u, lastName: e.target.value }))}
+              />
+              <select
+                value={newUser.role}
+                onChange={(e) => setNewUser((u) => ({ ...u, role: e.target.value }))}
+              >
+                <option value="THERAPIST">Therapist</option>
+                <option value="ADMIN">Admin</option>
+              </select>
+              <button type="submit">Create</button>
+            </form>
+          </section>
+
+          {therapistsData && (
+            <section className={styles.card}>
+              <h2>Therapists & Patients</h2>
+              <div className={styles.therapistsGrid}>
+                {therapistsData.therapists.map((t) => (
+                  <div key={t.id} className={styles.therapistCard}>
+                    <div className={styles.therapistHeader}>
+                      <strong>{t.user.firstName} {t.user.lastName}</strong>
+                      <span className={styles.therapistEmail}>{t.user.email}</span>
+                      <span className={styles.patientCount}>{t.patients.length} patient{t.patients.length !== 1 ? 's' : ''}</span>
+                    </div>
+                    <ul className={styles.patientList}>
+                      {t.patients.length === 0 ? (
+                        <li className={styles.patientItem}>No patients assigned</li>
+                      ) : (
+                        t.patients.map((p) => (
+                          <li key={p.id} className={styles.patientItem}>
+                            <span>{p.user.firstName} {p.user.lastName}</span>
+                            <span className={styles.patientMeta}>{p.user.email} · {p._count.reports} report{p._count.reports !== 1 ? 's' : ''}</span>
+                          </li>
+                        ))
+                      )}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+              {therapistsData.unassigned.length > 0 && (
+                <div className={styles.unassignedSection}>
+                  <h3>Unassigned Patients</h3>
+                  <p className={styles.hint}>Assign patients to therapists using the dropdown below.</p>
+                  <div className={styles.assignList}>
+                    {therapistsData.unassigned.map((p) => (
+                      <div key={p.id} className={styles.assignRow}>
+                        <div>
+                          <strong>{p.user.firstName} {p.user.lastName}</strong>
+                          <span className={styles.patientMeta}>{p.user.email} · {p._count.reports} report{p._count.reports !== 1 ? 's' : ''}</span>
+                        </div>
+                        <div className={styles.assignActions}>
+                          <select
+                            className={styles.therapistSelect}
+                            defaultValue=""
+                            onChange={(e) => {
+                              const tid = e.target.value;
+                              if (tid) {
+                                assignPatient(p.id, tid);
+                                e.target.value = '';
+                              }
+                            }}
+                          >
+                            <option value="">Assign to...</option>
+                            {therapistsData.therapists.map((t) => (
+                              <option key={t.id} value={t.id}>
+                                {t.user.firstName} {t.user.lastName}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'requests' && (
+        <div className={styles.tabPanel}>
+          <section className={styles.card}>
+            <h2>Pending Code Requests</h2>
+            {codeRequests.length === 0 ? (
+              <p className={styles.hint}>No pending code requests.</p>
+            ) : (
+              <div className={styles.requestList}>
+                {codeRequests.map((req) => (
+                  <div key={req.id} className={styles.requestRow}>
+                    <div>
+                      <strong>{req.therapist?.user?.firstName} {req.therapist?.user?.lastName}</strong>
+                      <span className={styles.patientMeta}>{req.therapist?.user?.email}</span>
+                      <span>Requested {req.quantity} codes</span>
+                    </div>
+                    <button
+                      type="button"
+                      className={styles.smallBtn}
+                      onClick={() => fulfillCodeRequest(req.id)}
+                    >
+                      Fulfill
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {activeTab === 'codes' && (
+        <div className={styles.tabPanel}>
+          <section className={styles.card}>
+            <h2>Generate Codes</h2>
+            <button onClick={generateCodes}>Generate 5 Codes</button>
+            <div className={styles.codeList}>
+              {codes.map((c: any, i) => (
+                <div key={i} className={styles.codeRow}>
+                  <code>{c.code}</code>
+                  <span>{c.usedAt ? 'Used' : 'Available'}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {activeTab === 'questions' && (
+        <div className={styles.tabPanel}>
+          <section className={styles.card}>
+            <h2>Questionnaire Questions</h2>
+            <p className={styles.hint}>Add, edit, or remove questions. Toggle active to hide from questionnaire.</p>
+
+            <div className={styles.questionFilters}>
+              <label>
+                Category
+                <select
+                  value={questionCategoryFilter}
+                  onChange={(e) => setQuestionCategoryFilter(e.target.value)}
+                >
+                  <option value="">All categories</option>
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Status
+                <select
+                  value={questionStatusFilter}
+                  onChange={(e) => setQuestionStatusFilter(e.target.value as 'all' | 'active' | 'inactive')}
+                >
+                  <option value="all">All</option>
+                  <option value="active">Active only</option>
+                  <option value="inactive">Inactive only</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingQuestion(null);
+                  setNewQuestion({ questionText: '', helpText: '', category: 'VISUAL', scoringType: 'SEEKING', weight: 1, reverseScoring: false, orderIndex: 0, scalePreset: 'LIKERT', allowNotApplicable: false, allowFollowUp: false, parentQuestionId: null, showIfQuestionId: null, showIfOperator: 'gte', showIfValue: 4 });
+                  setQuestionModalOpen(true);
+                }}
+                className={styles.addQuestionBtn}
+              >
+                Add Question
+              </button>
+            </div>
+
+            <Modal
+              isOpen={questionModalOpen}
+              onClose={() => {
+                setQuestionModalOpen(false);
+                setEditingQuestion(null);
+              }}
+              title={editingQuestion ? 'Edit Question' : 'Add Question'}
+            >
+              <form onSubmit={saveQuestion} className={styles.questionModalForm}>
+                <div className={styles.formGroup}>
+                  <label>Question text</label>
+                  <input
+                    placeholder="e.g. I enjoy bright, colorful environments"
+                    value={editingQuestion?.questionText ?? newQuestion.questionText}
+                    onChange={(e) =>
+                      editingQuestion
+                        ? setEditingQuestion((q) => (q ? { ...q, questionText: e.target.value } : null))
+                        : setNewQuestion((q) => ({ ...q, questionText: e.target.value }))
+                    }
+                    required
+                  />
+                </div>
+                <div className={styles.formGroup}>
+                  <label>Help text <span className={styles.optional}>(optional)</span></label>
+                  <textarea
+                    placeholder="Additional context or instructions for the respondent, e.g. Think about how you feel in crowded spaces"
+                    rows={3}
+                    value={editingQuestion?.helpText ?? newQuestion.helpText}
+                    onChange={(e) =>
+                      editingQuestion
+                        ? setEditingQuestion((q) => (q ? { ...q, helpText: e.target.value } : null))
+                        : setNewQuestion((q) => ({ ...q, helpText: e.target.value }))
+                    }
+                  />
+                </div>
+                <div className={styles.formRow}>
+                  <div className={styles.formGroup}>
+                    <label>Category</label>
+                    <select
+                      value={editingQuestion?.category ?? newQuestion.category}
+                      onChange={(e) =>
+                        editingQuestion
+                          ? setEditingQuestion((q) => (q ? { ...q, category: e.target.value } : null))
+                          : setNewQuestion((q) => ({ ...q, category: e.target.value }))
+                      }
+                    >
+                      {CATEGORIES.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className={styles.formGroup}>
+                    <label>Scoring type</label>
+                    <select
+                      value={editingQuestion?.scoringType ?? newQuestion.scoringType}
+                      onChange={(e) =>
+                        editingQuestion
+                          ? setEditingQuestion((q) => (q ? { ...q, scoringType: e.target.value } : null))
+                          : setNewQuestion((q) => ({ ...q, scoringType: e.target.value }))
+                      }
+                    >
+                      {SCORING_TYPES.map((t) => (
+                        <option key={t} value={t}>{t}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div className={styles.formRow}>
+                  <div className={styles.formGroup}>
+                    <label>Weight</label>
+                    <input
+                      type="number"
+                      placeholder="1"
+                      min="0.5"
+                      step="0.5"
+                      value={editingQuestion?.weight ?? newQuestion.weight}
+                      onChange={(e) =>
+                        editingQuestion
+                          ? setEditingQuestion((q) => (q ? { ...q, weight: parseFloat(e.target.value) } : null))
+                          : setNewQuestion((q) => ({ ...q, weight: parseFloat(e.target.value) || 1 }))
+                      }
+                    />
+                  </div>
+                  <div className={styles.formGroupCheck}>
+                    <label className={styles.checkLabel}>
+                      <input
+                        type="checkbox"
+                        checked={editingQuestion?.reverseScoring ?? newQuestion.reverseScoring}
+                        onChange={(e) =>
+                          editingQuestion
+                            ? setEditingQuestion((q) => (q ? { ...q, reverseScoring: e.target.checked } : null))
+                            : setNewQuestion((q) => ({ ...q, reverseScoring: e.target.checked }))
+                        }
+                      />
+                      Reverse scoring
+                    </label>
+                    {editingQuestion && (
+                      <label className={styles.checkLabel}>
+                        <input
+                          type="checkbox"
+                          checked={editingQuestion.isActive}
+                          onChange={(e) => setEditingQuestion((q) => (q ? { ...q, isActive: e.target.checked } : null))}
+                        />
+                        Active
+                      </label>
+                    )}
+                    <label className={styles.checkLabel}>
+                      <input
+                        type="checkbox"
+                        checked={editingQuestion?.allowNotApplicable ?? newQuestion.allowNotApplicable}
+                        onChange={(e) =>
+                          editingQuestion
+                            ? setEditingQuestion((q) => (q ? { ...q, allowNotApplicable: e.target.checked } : null))
+                            : setNewQuestion((q) => ({ ...q, allowNotApplicable: e.target.checked }))
+                        }
+                      />
+                      Allow &quot;Not applicable&quot;
+                    </label>
+                    <label className={styles.checkLabel}>
+                      <input
+                        type="checkbox"
+                        checked={editingQuestion?.allowFollowUp ?? newQuestion.allowFollowUp}
+                        onChange={(e) =>
+                          editingQuestion
+                            ? setEditingQuestion((q) => (q ? { ...q, allowFollowUp: e.target.checked } : null))
+                            : setNewQuestion((q) => ({ ...q, allowFollowUp: e.target.checked }))
+                        }
+                      />
+                      Allow open-ended follow-up
+                    </label>
+                  </div>
+                </div>
+                <div className={styles.formRow}>
+                  <div className={styles.formGroup}>
+                    <label>Scale preset</label>
+                    <select
+                      value={editingQuestion?.scalePreset ?? newQuestion.scalePreset}
+                      onChange={(e) =>
+                        editingQuestion
+                          ? setEditingQuestion((q) => (q ? { ...q, scalePreset: e.target.value } : null))
+                          : setNewQuestion((q) => ({ ...q, scalePreset: e.target.value }))
+                      }
+                    >
+                      {SCALE_PRESETS.map((p) => (
+                        <option key={p.value} value={p.value}>{p.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div className={styles.advancedSection}>
+                  <h4>Branching (optional)</h4>
+                  <p className={styles.hint}>Show this question only when another question meets a condition.</p>
+                  <div className={styles.formRow}>
+                    <div className={styles.formGroup}>
+                      <label>When question</label>
+                      <select
+                        value={editingQuestion?.showIfQuestionId ?? newQuestion.showIfQuestionId ?? ''}
+                        onChange={(e) => {
+                          const v = e.target.value || null;
+                          editingQuestion
+                            ? setEditingQuestion((q) => (q ? { ...q, showIfQuestionId: v } : null))
+                            : setNewQuestion((q) => ({ ...q, showIfQuestionId: v }));
+                        }}
+                      >
+                        <option value="">— None (always show) —</option>
+                        {questions.filter((q) => q.id !== (editingQuestion?.id ?? '')).map((q) => (
+                          <option key={q.id} value={q.id}>{q.questionText.slice(0, 50)}…</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className={styles.formGroup}>
+                      <label>is</label>
+                      <select
+                        value={editingQuestion?.showIfOperator ?? newQuestion.showIfOperator ?? 'gte'}
+                        onChange={(e) => {
+                          const v = e.target.value || null;
+                          editingQuestion
+                            ? setEditingQuestion((q) => (q ? { ...q, showIfOperator: v } : null))
+                            : setNewQuestion((q) => ({ ...q, showIfOperator: v }));
+                        }}
+                      >
+                        {BRANCH_OPERATORS.map((o) => (
+                          <option key={o.value} value={o.value}>{o.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className={styles.formGroup}>
+                      <label>value (1–5)</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={5}
+                        value={editingQuestion?.showIfValue ?? newQuestion.showIfValue ?? 4}
+                        onChange={(e) => {
+                          const v = parseInt(e.target.value, 10);
+                          editingQuestion
+                            ? setEditingQuestion((q) => (q ? { ...q, showIfValue: isNaN(v) ? null : v } : null))
+                            : setNewQuestion((q) => ({ ...q, showIfValue: isNaN(v) ? null : v }));
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+                <div className={styles.formRow}>
+                  <div className={styles.formGroup}>
+                    <label>Sub-question of <span className={styles.optional}>(optional)</span></label>
+                    <select
+                      value={editingQuestion?.parentQuestionId ?? newQuestion.parentQuestionId ?? ''}
+                      onChange={(e) => {
+                        const v = e.target.value || null;
+                        editingQuestion
+                          ? setEditingQuestion((q) => (q ? { ...q, parentQuestionId: v } : null))
+                          : setNewQuestion((q) => ({ ...q, parentQuestionId: v }));
+                      }}
+                    >
+                      <option value="">— None (standalone question) —</option>
+                      {questions.filter((q) => !q.parentQuestionId && q.id !== (editingQuestion?.id ?? '')).map((q) => (
+                        <option key={q.id} value={q.id}>{q.questionText.slice(0, 50)}…</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div className={styles.formActions}>
+                  <button type="submit">{editingQuestion ? 'Update' : 'Add'} Question</button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuestionModalOpen(false);
+                      setEditingQuestion(null);
+                    }}
+                    className={styles.cancelBtn}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </Modal>
+
+            <div className={styles.questionList}>
+              {(() => {
+                const filtered = questions.filter((q) => {
+                  if (questionCategoryFilter && q.category !== questionCategoryFilter) return false;
+                  if (questionStatusFilter === 'active' && !q.isActive) return false;
+                  if (questionStatusFilter === 'inactive' && q.isActive) return false;
+                  return true;
+                });
+                if (filtered.length === 0) {
+                  return <p className={styles.hint}>No questions match the current filters.</p>;
+                }
+                const byCategory = CATEGORIES.reduce<Record<string, Question[]>>((acc, cat) => {
+                  acc[cat] = filtered.filter((q) => q.category === cat).sort((a, b) => a.orderIndex - b.orderIndex);
+                  return acc;
+                }, {});
+                return CATEGORIES.map((cat) => {
+                  const list = byCategory[cat];
+                  if (list.length === 0) return null;
+                  return (
+                    <div key={cat} className={styles.questionCategory}>
+                      <h3 className={styles.categoryHeading}>{cat}</h3>
+                      {list.map((q) => (
+                        <div key={q.id} className={`${styles.questionRow} ${!q.isActive ? styles.inactive : ''}`}>
+                          <div className={styles.questionContent}>
+                            <strong>{q.questionText}</strong>
+                            <span className={styles.questionMeta}>{q.scoringType} • w:{q.weight} {q.reverseScoring && '• Rev'}</span>
+                          </div>
+                          <div className={styles.questionActions}>
+                            <button onClick={() => { setEditingQuestion(q); setQuestionModalOpen(true); }} className={styles.smallBtn}>Edit</button>
+                            <button onClick={() => deleteQuestion(q.id)} className={styles.dangerBtn}>Delete</button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}

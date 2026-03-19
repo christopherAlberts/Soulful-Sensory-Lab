@@ -1,0 +1,18 @@
+# Cloudflare Tunnel configuration for Soulful Sensory Lab
+#
+# 1. Replace <YOUR_TUNNEL_ID> with your tunnel ID from Cloudflare Zero Trust dashboard
+# 2. Ensure credentials file exists at the path below
+# 3. Copy to ~/.cloudflared/config.yml (or use: cloudflared tunnel --config cloudflared-config.yml run)
+# 4. Start frontend FIRST: cd frontend && npm run dev (port 3010)
+# 5. Start tunnel: cloudflared tunnel run
+#
+# If tunnel runs on SAME machine as frontend: use http://127.0.0.1:3010
+# If tunnel runs on DIFFERENT machine: use http://192.168.0.251:3010
+
+tunnel: <YOUR_TUNNEL_ID>
+credentials-file: /home/admin/.cloudflared/<YOUR_TUNNEL_ID>.json
+
+ingress:
+  - hostname: soulfulsensorylab.streblainnovations.com
+    service: http://127.0.0.1:3010
+  - service: http_status:404

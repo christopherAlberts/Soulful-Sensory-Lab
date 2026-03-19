@@ -1,0 +1,23 @@
+# Development override - run backend and frontend in dev mode without full Docker build
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: soulful_postgres
+    environment:
+      POSTGRES_USER: soulful
+      POSTGRES_PASSWORD: soulful_secret
+      POSTGRES_DB: soulful_sensory
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U soulful -d soulful_sensory"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
