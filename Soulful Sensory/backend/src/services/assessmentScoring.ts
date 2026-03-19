@@ -66,6 +66,71 @@ export interface Eq5dResult {
   interpretation: string;
 }
 
+export interface Aq10Result {
+  total: number;       // 0-10
+  interpretation: string;
+  interpretationText: string;
+  suggestReferral: boolean;  // >= 6
+}
+
+export interface IsiResult {
+  total: number;       // 0-28
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface Phq2Result {
+  total: number;       // 0-6
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface Gad2Result {
+  total: number;       // 0-6
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface CatqResult {
+  total: number;       // 25-175
+  compensation: number;
+  masking: number;
+  assimilation: number;
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface Raads14Result {
+  total: number;       // 0-42
+  interpretation: string;
+  interpretationText: string;
+  suggestReferral: boolean;  // >= 14
+}
+
+export interface Spsq10Result {
+  total: number;       // 0-60
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface OverloadResult {
+  total: number;       // 0-20
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface InteroResult {
+  total: number;       // 0-30
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface BurnoutResult {
+  total: number;       // 0-30 (exhaustion+cynicism, efficacy reversed)
+  interpretation: string;
+  interpretationText: string;
+}
+
 export interface ClinicalFlags {
   suicideRisk?: boolean;      // PHQ-9 item 9
   probablePtsd?: boolean;     // PCL-5 >= 31
@@ -104,6 +169,16 @@ export type AdditionalScores = {
   pcl5?: Pcl5Result;
   ace?: AceResult;
   eq5d?: Eq5dResult;
+  aq10?: Aq10Result;
+  isi?: IsiResult;
+  phq2?: Phq2Result;
+  gad2?: Gad2Result;
+  catq?: CatqResult;
+  raads14?: Raads14Result;
+  spsq10?: Spsq10Result;
+  overload?: OverloadResult;
+  intero?: InteroResult;
+  burnout?: BurnoutResult;
   clinicalFlags?: ClinicalFlags;
   compositeMentalHealth?: CompositeMentalHealth;
   sensoryMentalHealthCorrelation?: SensoryMentalHealthCorrelation;
@@ -350,6 +425,141 @@ export function scoreEq5d(responses: Record<string, number>): Eq5dResult | null 
   return { dimensions, indexScore: Math.max(0, Math.min(100, indexScore)), interpretation };
 }
 
+export function scoreAq10(responses: Record<string, number>): Aq10Result | null {
+  // Q1,2,9,10: agree (2 or 3) = 1 point. Q3,4,5,6,7,8: disagree (0 or 1) = 1 point.
+  const agreeItems = ['aq10_q1', 'aq10_q2', 'aq10_q9', 'aq10_q10'];
+  const disagreeItems = ['aq10_q3', 'aq10_q4', 'aq10_q5', 'aq10_q6', 'aq10_q7', 'aq10_q8'];
+  let total = 0;
+  for (const id of agreeItems) {
+    const v = responses[id];
+    if (typeof v !== 'number' || v < 0 || v > 3) return null;
+    if (v >= 2) total += 1;
+  }
+  for (const id of disagreeItems) {
+    const v = responses[id];
+    if (typeof v !== 'number' || v < 0 || v > 3) return null;
+    if (v <= 1) total += 1;
+  }
+  const suggestReferral = total >= 6;
+  let interpretationText = 'Below threshold.';
+  if (suggestReferral) {
+    interpretationText = 'Score ≥6 suggests referral for specialist autism assessment may be warranted (NICE guideline). Screening tool only; not diagnostic.';
+  }
+  return { total, interpretation: suggestReferral ? 'above_threshold' : 'below_threshold', interpretationText, suggestReferral };
+}
+
+export function scoreIsi(responses: Record<string, number>): IsiResult | null {
+  const ids = ['isi_q1', 'isi_q2', 'isi_q3', 'isi_q4', 'isi_q5', 'isi_q6', 'isi_q7'];
+  let total = 0;
+  for (const id of ids) {
+    const v = responses[id];
+    if (typeof v !== 'number' || v < 0 || v > 4) return null;
+    total += v;
+  }
+  let interpretation = 'No clinically significant insomnia.';
+  if (total >= 22) interpretation = 'Clinical insomnia (severe).';
+  else if (total >= 15) interpretation = 'Clinical insomnia (moderate).';
+  else if (total >= 8) interpretation = 'Subthreshold insomnia.';
+  return { total, interpretation: total >= 15 ? 'clinical' : total >= 8 ? 'subthreshold' : 'none', interpretationText: interpretation };
+}
+
+export function scorePhq2(responses: Record<string, number>): Phq2Result | null {
+  const v1 = responses['phq2_q1'], v2 = responses['phq2_q2'];
+  if (typeof v1 !== 'number' || v1 < 0 || v1 > 3 || typeof v2 !== 'number' || v2 < 0 || v2 > 3) return null;
+  const total = v1 + v2;
+  const suggestFollowUp = total >= 3;
+  return { total, interpretation: suggestFollowUp ? 'positive' : 'negative', interpretationText: suggestFollowUp ? 'PHQ-2 ≥3 suggests follow-up with full PHQ-9.' : 'Below threshold.' };
+}
+
+export function scoreGad2(responses: Record<string, number>): Gad2Result | null {
+  const v1 = responses['gad2_q1'], v2 = responses['gad2_q2'];
+  if (typeof v1 !== 'number' || v1 < 0 || v1 > 3 || typeof v2 !== 'number' || v2 < 0 || v2 > 3) return null;
+  const total = v1 + v2;
+  const suggestFollowUp = total >= 3;
+  return { total, interpretation: suggestFollowUp ? 'positive' : 'negative', interpretationText: suggestFollowUp ? 'GAD-2 ≥3 suggests follow-up with full GAD-7.' : 'Below threshold.' };
+}
+
+export function scoreCatq(responses: Record<string, number>): CatqResult | null {
+  const reverseItems = ['catq_q3', 'catq_q12', 'catq_q19', 'catq_q22', 'catq_q24'];
+  const compensationIds = ['catq_q1', 'catq_q4', 'catq_q5', 'catq_q8', 'catq_q11', 'catq_q14', 'catq_q17', 'catq_q20', 'catq_q23'];
+  const maskingIds = ['catq_q2', 'catq_q6', 'catq_q9', 'catq_q12', 'catq_q15', 'catq_q18', 'catq_q21', 'catq_q24'];
+  const assimilationIds = ['catq_q3', 'catq_q7', 'catq_q10', 'catq_q13', 'catq_q16', 'catq_q19', 'catq_q22', 'catq_q25'];
+  let total = 0, compensation = 0, masking = 0, assimilation = 0;
+  for (let i = 1; i <= 25; i++) {
+    const id = `catq_q${i}`;
+    const v = responses[id];
+    if (typeof v !== 'number' || v < 1 || v > 7) return null;
+    const score = reverseItems.includes(id) ? 8 - v : v;
+    total += score;
+    if (compensationIds.includes(id)) compensation += reverseItems.includes(id) ? 8 - v : v;
+    if (maskingIds.includes(id)) masking += reverseItems.includes(id) ? 8 - v : v;
+    if (assimilationIds.includes(id)) assimilation += reverseItems.includes(id) ? 8 - v : v;
+  }
+  const suggestCamouflaging = total >= 100;
+  return { total, compensation, masking, assimilation, interpretation: suggestCamouflaging ? 'elevated' : 'typical', interpretationText: suggestCamouflaging ? 'Score ≥100 suggests significant camouflaging. Complements AQ-10; high camouflaging may lower other autism scores.' : 'Typical range.' };
+}
+
+export function scoreRaads14(responses: Record<string, number>): Raads14Result | null {
+  const reverseItem = 'raads14_q6'; // "I can chat and make small talk" - Never true = high score
+  let total = 0;
+  for (let i = 1; i <= 14; i++) {
+    const id = `raads14_q${i}`;
+    const v = responses[id];
+    if (typeof v !== 'number' || v < 0 || v > 3) return null;
+    total += id === reverseItem ? (3 - v) : v;
+  }
+  const suggestReferral = total >= 14;
+  return { total, interpretation: suggestReferral ? 'above_threshold' : 'below_threshold', interpretationText: suggestReferral ? 'RAADS-14 ≥14 suggests referral for autism assessment. 97% sensitivity.' : 'Below threshold.', suggestReferral };
+}
+
+export function scoreSpsq10(responses: Record<string, number>): Spsq10Result | null {
+  const ids = ['spsq10_q1', 'spsq10_q2', 'spsq10_q3', 'spsq10_q4', 'spsq10_q5', 'spsq10_q6', 'spsq10_q7', 'spsq10_q8', 'spsq10_q9', 'spsq10_q10'];
+  let total = 0;
+  for (const id of ids) {
+    const v = responses[id];
+    if (typeof v !== 'number' || v < 0 || v > 6) return null;
+    total += v;
+  }
+  const highSensitivity = total >= 36;
+  return { total, interpretation: highSensitivity ? 'high' : 'moderate', interpretationText: highSensitivity ? 'Elevated sensory processing sensitivity.' : 'Moderate sensory sensitivity.' };
+}
+
+export function scoreOverload(responses: Record<string, number>): OverloadResult | null {
+  const ids = ['overload_q1', 'overload_q2', 'overload_q3', 'overload_q4', 'overload_q5'];
+  let total = 0;
+  for (const id of ids) {
+    const v = responses[id];
+    if (typeof v !== 'number' || v < 0 || v > 4) return null;
+    total += v;
+  }
+  const elevated = total >= 12;
+  return { total, interpretation: elevated ? 'elevated' : 'moderate', interpretationText: elevated ? 'Frequent sensory overload reported. Consider environmental modifications and recovery strategies.' : 'Moderate sensory overload.' };
+}
+
+export function scoreIntero(responses: Record<string, number>): InteroResult | null {
+  const ids = ['intero_q1', 'intero_q2', 'intero_q3', 'intero_q4', 'intero_q5', 'intero_q6'];
+  let total = 0;
+  for (const id of ids) {
+    const v = responses[id];
+    if (typeof v !== 'number' || v < 0 || v > 5) return null;
+    total += v;
+  }
+  const highAwareness = total >= 20;
+  return { total, interpretation: highAwareness ? 'high' : 'moderate', interpretationText: highAwareness ? 'Good interoceptive awareness.' : 'Moderate body awareness.' };
+}
+
+export function scoreBurnout(responses: Record<string, number>): BurnoutResult | null {
+  const ids = ['burnout_q1', 'burnout_q2', 'burnout_q3', 'burnout_q4', 'burnout_q5'];
+  let total = 0;
+  for (let i = 0; i < ids.length; i++) {
+    const v = responses[ids[i]];
+    if (typeof v !== 'number' || v < 0 || v > 6) return null;
+    total += i < 4 ? v : (6 - v); // item 5 (efficacy) reversed
+  }
+  const elevated = total >= 18;
+  return { total, interpretation: elevated ? 'elevated' : 'moderate', interpretationText: elevated ? 'Elevated burnout indicators. Consider stress management and boundaries.' : 'Moderate burnout indicators.' };
+}
+
 export function computeClinicalFlags(scores: AdditionalScores): ClinicalFlags {
   const flags: ClinicalFlags = {};
   if (scores.phq9?.clinicalFlags?.some((f) => f.includes('suicidal'))) flags.suicideRisk = true;
@@ -361,14 +571,26 @@ export function computeClinicalFlags(scores: AdditionalScores): ClinicalFlags {
   return flags;
 }
 
+const CATEGORY_LABELS: Record<string, string> = {
+  VISUAL: 'Visual',
+  AUDITORY: 'Auditory',
+  TACTILE: 'Tactile',
+  PROPRIOCEPTIVE: 'Proprioceptive',
+  VESTIBULAR: 'Vestibular',
+  OLFACTORY: 'Olfactory',
+  GUSTATORY: 'Gustatory',
+};
+
 export function computeSensoryMentalHealthCorrelation(
   sensoryQuadrants: SensoryQuadrantScores | undefined,
-  scores: AdditionalScores
+  scores: AdditionalScores,
+  categories?: Record<string, { seekingNormalized: number; avoidanceNormalized: number; interpretation: string }>
 ): SensoryMentalHealthCorrelation | null {
   if (!sensoryQuadrants) return null;
   const insights: string[] = [];
   const d = sensoryQuadrants.dominantQuadrant;
 
+  // --- Quadrant-level correlations ---
   if (scores.gad7 && scores.gad7.total >= 10) {
     if (d === 'sensationAvoiding' || d === 'sensorySensitivity') {
       insights.push('Sensation avoiding/sensitivity patterns may correlate with elevated anxiety.');
@@ -391,6 +613,61 @@ export function computeSensoryMentalHealthCorrelation(
   }
   if (scores.cdrisc10 && scores.cdrisc10.total < 24 && (d === 'sensationSeeking' || d === 'lowRegistration')) {
     insights.push('Lower resilience with sensation seeking/low registration may benefit from structured sensory regulation strategies.');
+  }
+  if (scores.aq10?.suggestReferral && (d === 'sensorySensitivity' || d === 'sensationAvoiding')) {
+    insights.push('AQ-10 above threshold with sensory sensitivity/avoiding aligns with common autism–sensory overlap; consider autism-informed sensory support.');
+  }
+
+  // --- Per-category correlations ---
+  if (categories) {
+    const highAvoidance = (cat: string) => (categories[cat]?.avoidanceNormalized ?? 0) >= 70;
+    const highSeeking = (cat: string) => (categories[cat]?.seekingNormalized ?? 0) >= 70;
+
+    if (scores.gad7 && scores.gad7.total >= 10) {
+      if (highAvoidance('AUDITORY')) {
+        insights.push('High auditory avoidance with elevated anxiety may suggest sound sensitivity contributing to anxiety; consider noise-reduction strategies.');
+      }
+      if (highAvoidance('VESTIBULAR')) {
+        insights.push('Vestibular sensitivity with anxiety may indicate movement-related stress; gradual exposure to movement activities could help.');
+      }
+    }
+    if (scores.pss4 && scores.pss4.total >= 10) {
+      const avoidantCats = Object.entries(categories).filter(([, c]) => c.avoidanceNormalized >= 70).map(([k]) => CATEGORY_LABELS[k] || k);
+      if (avoidantCats.length >= 2) {
+        insights.push(`High stress with avoidance in ${avoidantCats.slice(0, 3).join(', ')} may indicate sensory overload as a stress driver.`);
+      }
+    }
+    if (scores.phq9 && scores.phq9.total >= 10) {
+      if (highAvoidance('TACTILE') || highAvoidance('OLFACTORY')) {
+        insights.push('Tactile or olfactory avoidance with depression may benefit from gentle, predictable sensory input.');
+      }
+    }
+    if (scores.cdrisc10 && scores.cdrisc10.total < 24) {
+      if (highSeeking('PROPRIOCEPTIVE') || highSeeking('TACTILE')) {
+        insights.push('High proprioceptive/tactile seeking with lower resilience may benefit from structured heavy work or deep pressure activities.');
+      }
+    }
+  }
+
+  // --- Cross-assessment pattern detection ---
+  const as = scores as AdditionalScores;
+  if (as.ace && as.ace.total >= 4 && (d === 'sensorySensitivity' || d === 'sensationAvoiding') && as.pcl5?.probablePtsd) {
+    insights.push('ACE + sensory sensitivity + probable PTSD → trauma-informed sensory care pathway recommended.');
+  }
+  if (as.aq10?.suggestReferral && (d === 'sensorySensitivity' || d === 'sensationAvoiding') && as.gad7 && as.gad7.total >= 10) {
+    insights.push('AQ-10 + sensory + anxiety → autism-informed anxiety support may be beneficial.');
+  }
+  if (as.cdrisc10 && as.cdrisc10.total < 24 && categories) {
+    const avoidCount = Object.values(categories).filter((c) => c.avoidanceNormalized >= 70).length;
+    if (avoidCount >= 2) {
+      insights.push('Low resilience + high avoidance in multiple categories → gradual exposure with safety focus recommended.');
+    }
+  }
+  if (as.isi && as.isi.total >= 15 && (d === 'sensorySensitivity' || d === 'sensationAvoiding')) {
+    insights.push('Poor sleep with sensory sensitivity may benefit from sleep hygiene plus sensory wind-down routines.');
+  }
+  if (as.overload && as.overload.total >= 12 && as.isi && as.isi.total >= 8) {
+    insights.push('Sensory overload with sleep disturbance suggests addressing sensory environment before bed.');
   }
 
   if (insights.length === 0) return null;
@@ -476,6 +753,46 @@ export function scoreStandardizedAssessments(
   if (assessments.includes('eq5d') && standardizedResponses.eq5d) {
     const r = scoreEq5d(standardizedResponses.eq5d);
     if (r) result.eq5d = r;
+  }
+  if (assessments.includes('aq10') && standardizedResponses.aq10) {
+    const r = scoreAq10(standardizedResponses.aq10);
+    if (r) result.aq10 = r;
+  }
+  if (assessments.includes('isi') && standardizedResponses.isi) {
+    const r = scoreIsi(standardizedResponses.isi);
+    if (r) result.isi = r;
+  }
+  if (assessments.includes('phq2') && standardizedResponses.phq2) {
+    const r = scorePhq2(standardizedResponses.phq2);
+    if (r) result.phq2 = r;
+  }
+  if (assessments.includes('gad2') && standardizedResponses.gad2) {
+    const r = scoreGad2(standardizedResponses.gad2);
+    if (r) result.gad2 = r;
+  }
+  if (assessments.includes('catq') && standardizedResponses.catq) {
+    const r = scoreCatq(standardizedResponses.catq);
+    if (r) result.catq = r;
+  }
+  if (assessments.includes('raads14') && standardizedResponses.raads14) {
+    const r = scoreRaads14(standardizedResponses.raads14);
+    if (r) result.raads14 = r;
+  }
+  if (assessments.includes('spsq10') && standardizedResponses.spsq10) {
+    const r = scoreSpsq10(standardizedResponses.spsq10);
+    if (r) result.spsq10 = r;
+  }
+  if (assessments.includes('overload') && standardizedResponses.overload) {
+    const r = scoreOverload(standardizedResponses.overload);
+    if (r) result.overload = r;
+  }
+  if (assessments.includes('intero') && standardizedResponses.intero) {
+    const r = scoreIntero(standardizedResponses.intero);
+    if (r) result.intero = r;
+  }
+  if (assessments.includes('burnout') && standardizedResponses.burnout) {
+    const r = scoreBurnout(standardizedResponses.burnout);
+    if (r) result.burnout = r;
   }
   const flags = computeClinicalFlags(result);
   if (Object.keys(flags).length > 0) result.clinicalFlags = flags;

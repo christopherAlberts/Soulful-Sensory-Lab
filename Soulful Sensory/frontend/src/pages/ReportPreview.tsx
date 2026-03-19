@@ -22,6 +22,7 @@ import {
   Legend,
 } from 'recharts';
 import { ASSESSMENT_IDS, type AssessmentId } from '../config/assessments';
+import ReportGraph from '../components/ReportGraph';
 import styles from './Report.module.css';
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -194,6 +195,7 @@ export default function ReportPreview() {
   const [searchParams] = useSearchParams();
   const [pdfLoading, setPdfLoading] = useState<'view' | 'download' | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'report' | 'graph'>('report');
   const [report, setReport] = useState<ReturnType<typeof buildSampleReport> | null>(null);
   const assessmentsParam = searchParams.get('assessments');
   const assessments: AssessmentId[] = assessmentsParam
@@ -314,12 +316,48 @@ export default function ReportPreview() {
         </div>
       </div>
 
+      <div className={styles.viewToggle}>
+        <button
+          type="button"
+          className={viewMode === 'report' ? styles.viewToggleActive : styles.viewToggleBtn}
+          onClick={() => setViewMode('report')}
+        >
+          Report View
+        </button>
+        <button
+          type="button"
+          className={viewMode === 'graph' ? styles.viewToggleActive : styles.viewToggleBtn}
+          onClick={() => setViewMode('graph')}
+        >
+          Interactive Graph
+        </button>
+      </div>
+
+      {viewMode === 'graph' && (
+        <section className={styles.graphSection}>
+          <h2>Results, Links & Deductions</h2>
+          <p className={styles.graphIntro}>
+            Explore how assessment results connect to clinical deductions and recommendations. Click nodes for details. Pan and zoom to navigate.
+          </p>
+          <ReportGraph
+            report={{
+              scores: displayReport.scores,
+              sentimentScores: displayReport.sentimentScores,
+              additionalScores: displayReport.additionalScores as Record<string, unknown> | null,
+              recommendations: (displayReport as { recommendations?: ReportRecommendations }).recommendations ?? null,
+            }}
+          />
+        </section>
+      )}
+
       {pdfError && (
         <div className={styles.previewBanner} style={{ background: 'linear-gradient(135deg, #fee2e2 0%, #fecaca 100%)', borderColor: '#dc2626', color: '#991b1b' }}>
           {pdfError}
         </div>
       )}
 
+      {viewMode === 'report' && (
+        <>
       <div className={styles.previewBanner}>
         <strong>Test Report Preview</strong> — This shows how a report will look (web + PDF) when patients complete the selected assessments:{' '}
         {assessments.join(', ')}. Data is sample/dummy for demonstration. Use <strong>View PDF</strong> or <strong>Download PDF</strong> above to see the PDF report.
@@ -615,6 +653,8 @@ export default function ReportPreview() {
             ))}
           </div>
         </section>
+      )}
+        </>
       )}
     </div>
   );

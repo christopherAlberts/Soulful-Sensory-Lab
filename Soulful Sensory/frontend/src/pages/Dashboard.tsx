@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../hooks/useAuth';
 import { api } from '../api/client';
 import styles from './Dashboard.module.css';
@@ -12,6 +13,7 @@ interface Report {
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const { t } = useTranslation();
   const [reports, setReports] = useState<Report[]>([]);
   const [codes, setCodes] = useState<{ id: string; code: string; usedAt: string | null }[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,27 +42,34 @@ export default function Dashboard() {
 
   return (
     <div className={styles.dashboard}>
-      <h1>Welcome, {user?.firstName}</h1>
+      <h1>{t('dashboard.welcome', { name: user?.firstName })}</h1>
       {paymentSuccess && (
         <div className={styles.success}>
-          Payment successful! Your access code(s) have been sent to your email.
+          {t('dashboard.paymentSuccess')}
         </div>
       )}
       <section className={styles.section}>
-        <h2>Your Reports</h2>
+        <h2>{t('dashboard.yourReports')}</h2>
         {loading ? (
-          <div className={styles.loading}>Loading...</div>
+          <div className={styles.loading}>{t('common.loading')}</div>
         ) : reports.length === 0 ? (
           <p className={styles.empty}>
-            No reports yet. <Link to="/purchase">Purchase an access code</Link> to take the questionnaire.
+            {t('dashboard.noReports')} <Link to="/purchase">{t('dashboard.purchaseLink')}</Link> to take the questionnaire.
           </p>
         ) : (
           <div className={styles.reportList}>
+            {reports.length >= 2 && (
+              <div className={styles.progressBanner}>
+                <Link to="/progress" className={styles.progressLink}>
+                  {t('dashboard.viewProgress')} →
+                </Link>
+              </div>
+            )}
             {reports.map((r) => (
               <div key={r.id} className={styles.reportCard}>
                 <span>{new Date(r.createdAt).toLocaleDateString()}</span>
                 <Link to={`/report/${r.id}`} className={styles.btn}>
-                  View Report
+                  {t('dashboard.viewReport')}
                 </Link>
               </div>
             ))}
@@ -68,17 +77,17 @@ export default function Dashboard() {
         )}
       </section>
       <section className={styles.section}>
-        <h2>Your Access Codes</h2>
+        <h2>{t('dashboard.yourCodes')}</h2>
         {codes.length === 0 ? (
           <p className={styles.empty}>
-            No codes. <Link to="/purchase">Purchase</Link> or redeem a code below.
+            {t('dashboard.noCodes')} <Link to="/purchase">{t('nav.purchase')}</Link> or redeem a code below.
           </p>
         ) : (
           <div className={styles.codeList}>
             {codes.map((c) => (
               <div key={c.id} className={styles.codeCard}>
                 <code>{c.code}</code>
-                <span>{c.usedAt ? 'Used' : 'Available'}</span>
+                <span>{c.usedAt ? t('dashboard.used') : t('dashboard.available')}</span>
               </div>
             ))}
           </div>

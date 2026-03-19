@@ -88,6 +88,76 @@ export const ASSESSMENT_TYPES = {
     required: false,
     estimatedMinutes: 2,
   },
+  aq10: {
+    id: 'aq10',
+    label: 'AQ-10 Autism Screening',
+    description: 'Brief autism spectrum quotient screening (NICE-recommended)',
+    required: false,
+    estimatedMinutes: 3,
+  },
+  isi: {
+    id: 'isi',
+    label: 'ISI Insomnia',
+    description: 'Insomnia Severity Index (7 items)',
+    required: false,
+    estimatedMinutes: 2,
+  },
+  phq2: {
+    id: 'phq2',
+    label: 'PHQ-2 Depression (Brief)',
+    description: 'Ultra-brief 2-item depression screen',
+    required: false,
+    estimatedMinutes: 1,
+  },
+  gad2: {
+    id: 'gad2',
+    label: 'GAD-2 Anxiety (Brief)',
+    description: 'Ultra-brief 2-item anxiety screen',
+    required: false,
+    estimatedMinutes: 1,
+  },
+  catq: {
+    id: 'catq',
+    label: 'CAT-Q Camouflaging',
+    description: 'Camouflaging Autistic Traits Questionnaire',
+    required: false,
+    estimatedMinutes: 6,
+  },
+  raads14: {
+    id: 'raads14',
+    label: 'RAADS-14 Autism',
+    description: '14-item autism screening (Eriksson et al.)',
+    required: false,
+    estimatedMinutes: 5,
+  },
+  spsq10: {
+    id: 'spsq10',
+    label: 'SPSQ-10 Sensitivity',
+    description: 'Brief sensory processing sensitivity',
+    required: false,
+    estimatedMinutes: 3,
+  },
+  overload: {
+    id: 'overload',
+    label: 'Sensory Overload Brief',
+    description: 'Self-reported sensory overload',
+    required: false,
+    estimatedMinutes: 2,
+  },
+  intero: {
+    id: 'intero',
+    label: 'Interoception Brief',
+    description: 'Body awareness and emotional-body connection',
+    required: false,
+    estimatedMinutes: 2,
+  },
+  burnout: {
+    id: 'burnout',
+    label: 'Burnout Brief',
+    description: 'Emotional exhaustion and efficacy (MBI-GS based)',
+    required: false,
+    estimatedMinutes: 2,
+  },
 } as const;
 
 export type AssessmentId = keyof typeof ASSESSMENT_TYPES;
@@ -116,7 +186,8 @@ export function includesAssessment(assessments: AssessmentId[], id: AssessmentId
 
 const SECTION_ORDER: AssessmentId[] = [
   'sensory', 'sentiment', 'phq9', 'gad7', 'pss4', 'who5',
-  'k10', 'cdrisc10', 'rosenberg', 'pcl5', 'ace', 'eq5d',
+  'k10', 'cdrisc10', 'rosenberg', 'pcl5', 'ace', 'eq5d', 'aq10',
+  'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'intero', 'burnout',
 ];
 
 /** Build section order for questionnaire. Filter by enabled assessments. If random, shuffle. */

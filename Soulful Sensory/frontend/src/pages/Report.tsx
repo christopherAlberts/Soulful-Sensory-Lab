@@ -15,8 +15,15 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
+  PieChart,
+  Pie,
+  Cell,
+  ScatterChart,
+  Scatter,
 } from 'recharts';
+import { useTranslation } from 'react-i18next';
 import { api, apiBlob } from '../api/client';
+import ReportGraph from '../components/ReportGraph';
 import styles from './Report.module.css';
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -83,6 +90,8 @@ interface ReportRecommendations {
   nextSteps: string[];
   sensoryInterventions: string[];
   prioritizedRecommendations: string[];
+  clinicalPriority?: number;
+  clinicalPriorityLabel?: string;
 }
 
 const ASSESSMENT_DISPLAY: Record<string, { label: string; format: (s: any) => string }> = {
@@ -96,11 +105,22 @@ const ASSESSMENT_DISPLAY: Record<string, { label: string; format: (s: any) => st
   pcl5: { label: 'PCL-5 (PTSD)', format: (s) => `Score: ${s.total} / 80${s.probablePtsd ? ' • Probable PTSD' : ''}` },
   ace: { label: 'ACE (Trauma)', format: (s) => `Score: ${s.total} / 10` },
   eq5d: { label: 'EQ-5D-5L (Quality of Life)', format: (s) => `Index: ${s.indexScore} / 100` },
+  aq10: { label: 'AQ-10 (Autism Screening)', format: (s) => `Score: ${s.total} / 10${s.suggestReferral ? ' • Referral suggested' : ''}` },
+  isi: { label: 'ISI (Insomnia)', format: (s) => `Score: ${s.total} / 28` },
+  phq2: { label: 'PHQ-2 (Depression Brief)', format: (s) => `Score: ${s.total} / 6` },
+  gad2: { label: 'GAD-2 (Anxiety Brief)', format: (s) => `Score: ${s.total} / 6` },
+  catq: { label: 'CAT-Q (Camouflaging)', format: (s) => `Total: ${s.total} | Compensation: ${s.compensation} | Masking: ${s.masking} | Assimilation: ${s.assimilation}` },
+  raads14: { label: 'RAADS-14 (Autism)', format: (s) => `Score: ${s.total} / 42${s.suggestReferral ? ' • Referral suggested' : ''}` },
+  spsq10: { label: 'SPSQ-10 (Sensitivity)', format: (s) => `Score: ${s.total} / 60` },
+  overload: { label: 'Sensory Overload', format: (s) => `Score: ${s.total} / 20` },
+  intero: { label: 'Interoception', format: (s) => `Score: ${s.total} / 30` },
+  burnout: { label: 'Burnout Brief', format: (s) => `Score: ${s.total} / 30` },
 };
 
 export default function Report() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const { t } = useTranslation();
   const [report, setReport] = useState<{
     id: string;
     patientName: string;
@@ -116,7 +136,8 @@ export default function Report() {
   const [error, setError] = useState<string | null>(null);
   const [newNote, setNewNote] = useState('');
   const [addingNote, setAddingNote] = useState(false);
-  const [pdfLoading, setPdfLoading] = useState<'view' | 'download' | null>(null);
+  const [pdfLoading, setPdfLoading] = useState<'view' | 'download' | 'toolkit' | 'fhir' | null>(null);
+  const [viewMode, setViewMode] = useState<'report' | 'graph'>('report');
 
   const loadReport = () => {
     if (!id) return;
@@ -151,6 +172,24 @@ export default function Report() {
     }
   };
 
+  const downloadToolkit = async () => {
+    if (!id) return;
+    setPdfLoading('toolkit');
+    try {
+      const blob = await apiBlob(`/reports/${id}/toolkit`);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sensory-toolkit-${id}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError('Failed to download toolkit');
+    } finally {
+      setPdfLoading(null);
+    }
+  };
+
   const viewPDF = async () => {
     if (!id) return;
     setPdfLoading('view');
@@ -179,6 +218,25 @@ export default function Report() {
       URL.revokeObjectURL(url);
     } catch (err) {
       setError('Failed to download PDF');
+    } finally {
+      setPdfLoading(null);
+    }
+  };
+
+  const downloadFHIR = async () => {
+    if (!id) return;
+    setPdfLoading('fhir');
+    try {
+      const bundle = await api<Record<string, unknown>>(`/reports/${id}/fhir`);
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/fhir+json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `soulful-sensory-report-${id}.fhir.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError('Failed to export FHIR');
     } finally {
       setPdfLoading(null);
     }
@@ -225,6 +283,48 @@ export default function Report() {
   }, {});
   const primaryInterpretation = Object.entries(interpCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
 
+  // Mental health comparison chart data (normalized 0–100 for display)
+  const mentalHealthChartData: { name: string; score: number; max: number; fill: string }[] = [];
+  const as = report.additionalScores;
+  if (as?.phq9) mentalHealthChartData.push({ name: 'PHQ-9', score: Math.round(100 - (as.phq9.total / 27) * 100), max: 100, fill: '#7dd3a0' });
+  if (as?.gad7) mentalHealthChartData.push({ name: 'GAD-7', score: Math.round(100 - (as.gad7!.total / 21) * 100), max: 100, fill: '#5cb85c' });
+  if (as?.who5) mentalHealthChartData.push({ name: 'WHO-5', score: as.who5!.index, max: 100, fill: '#14b8a6' });
+  if (as?.k10) mentalHealthChartData.push({ name: 'K10', score: Math.round(100 - ((as.k10!.total - 10) / 40) * 100), max: 100, fill: '#0d9488' });
+  if (as?.cdrisc10) mentalHealthChartData.push({ name: 'CD-RISC', score: Math.round((as.cdrisc10!.total / 40) * 100), max: 100, fill: '#2dd4bf' });
+  if (as?.rosenberg) mentalHealthChartData.push({ name: 'Self-Esteem', score: Math.round((as.rosenberg!.total / 30) * 100), max: 100, fill: '#5eead4' });
+
+  // Sensory–mental health scatter (category avg vs composite index)
+  const compositeIndex = as?.compositeMentalHealth?.index;
+  const scatterData = compositeIndex != null && categories.length > 0
+    ? categories.map((cat) => {
+        const c = report.scores.categories[cat];
+        const avgSensory = (c.seekingNormalized + (100 - c.avoidanceNormalized)) / 2;
+        return { x: avgSensory, y: compositeIndex, name: CATEGORY_LABELS[cat] || cat };
+      })
+    : [];
+
+  // Category interpretation pie data
+  const pieData = Object.entries(interpCounts).map(([name, value]) => ({ name, value }));
+
+  // Dunn quadrant heatmap colors (intensity based on value)
+  const quadrantMax = report.scores.sensoryQuadrants
+    ? Math.max(
+        report.scores.sensoryQuadrants.lowRegistration,
+        report.scores.sensoryQuadrants.sensationSeeking,
+        report.scores.sensoryQuadrants.sensorySensitivity,
+        report.scores.sensoryQuadrants.sensationAvoiding
+      )
+    : 0;
+  const getQuadrantColor = (val: number) => {
+    if (quadrantMax === 0) return '#e5e7eb';
+    const pct = val / quadrantMax;
+    if (pct >= 0.8) return '#0d9488';
+    if (pct >= 0.6) return '#14b8a6';
+    if (pct >= 0.4) return '#5eead4';
+    if (pct >= 0.2) return '#99f6e4';
+    return '#ccfbf1';
+  };
+
   return (
     <div className={styles.page}>
       <div className={styles.header}>
@@ -235,14 +335,58 @@ export default function Report() {
           </div>
           <div className={styles.headerActions}>
             <button onClick={viewPDF} className={styles.viewPdfBtn} disabled={!!pdfLoading}>
-              {pdfLoading === 'view' ? 'Opening...' : 'View PDF'}
+              {pdfLoading === 'view' ? t('report.opening') : t('report.viewPdf')}
             </button>
             <button onClick={downloadPDF} className={styles.downloadBtn} disabled={!!pdfLoading}>
-              {pdfLoading === 'download' ? 'Downloading...' : 'Download PDF'}
+              {pdfLoading === 'download' ? t('report.downloading') : t('report.downloadPdf')}
+            </button>
+            <button onClick={downloadToolkit} className={styles.viewPdfBtn} disabled={!!pdfLoading} title="Personalized sensory strategies">
+              {pdfLoading === 'toolkit' ? t('report.downloading') : t('report.toolkitPdf')}
+            </button>
+            <button onClick={downloadFHIR} className={styles.viewPdfBtn} disabled={!!pdfLoading} title="Export to EHR (FHIR R4)">
+              {pdfLoading === 'fhir' ? t('report.exporting') : t('report.exportFhir')}
             </button>
           </div>
         </div>
       </div>
+
+      <div className={styles.viewToggle}>
+        <button
+          type="button"
+          className={viewMode === 'report' ? styles.viewToggleActive : styles.viewToggleBtn}
+          onClick={() => setViewMode('report')}
+        >
+          Report View
+        </button>
+        <button
+          type="button"
+          className={viewMode === 'graph' ? styles.viewToggleActive : styles.viewToggleBtn}
+          onClick={() => setViewMode('graph')}
+        >
+          Interactive Graph
+        </button>
+      </div>
+
+      {viewMode === 'graph' && (
+        <section className={styles.graphSection}>
+          <h2>Results, Links & Deductions</h2>
+          <p className={styles.graphIntro}>
+            Explore how assessment results connect to clinical deductions and recommendations. Click nodes for details. Pan and zoom to navigate.
+          </p>
+          <ReportGraph report={{ scores: report.scores, sentimentScores: report.sentimentScores, additionalScores: report.additionalScores as Record<string, unknown> | null, recommendations: report.recommendations }} />
+        </section>
+      )}
+
+      {viewMode === 'report' && (
+        <>
+      {report.recommendations?.clinicalPriority != null && (
+        <section className={styles.priorityCard}>
+          <h2>Clinical Priority</h2>
+          <div className={styles.priorityBadge} data-level={report.recommendations.clinicalPriorityLabel?.toLowerCase()}>
+            {report.recommendations.clinicalPriorityLabel} ({report.recommendations.clinicalPriority}/100)
+          </div>
+        </section>
+      )}
 
       <section className={styles.atGlanceCard}>
         <h2>At a Glance</h2>
@@ -369,26 +513,30 @@ export default function Report() {
         <section className={styles.sentimentCard}>
           <h2>Sensory Quadrant Model (Dunn 1997)</h2>
           <p className={styles.sectionIntro}>Dunn&apos;s model maps sensory processing along two dimensions: neurological threshold (high vs low) and self-regulation (passive vs active). Each quadrant has distinct implications for intervention.</p>
-          <div className={styles.quadrantGrid}>
-            <div className={styles.quadrantItem}>
-              <span className={styles.quadrantLabel}>Low Registration</span>
-              <span className={styles.quadrantValue}>{report.scores.sensoryQuadrants.lowRegistration}</span>
-              <span className={styles.quadrantHint}>High threshold, passive</span>
+          <div className={styles.quadrantHeatmap}>
+            <div className={styles.quadrantHeatmapRow}>
+              <div className={styles.quadrantHeatmapCell} style={{ backgroundColor: getQuadrantColor(report.scores.sensoryQuadrants.lowRegistration) }}>
+                <span className={styles.quadrantLabel}>Low Registration</span>
+                <span className={styles.quadrantValue}>{report.scores.sensoryQuadrants.lowRegistration}</span>
+                <span className={styles.quadrantHint}>High threshold, passive</span>
+              </div>
+              <div className={styles.quadrantHeatmapCell} style={{ backgroundColor: getQuadrantColor(report.scores.sensoryQuadrants.sensationSeeking) }}>
+                <span className={styles.quadrantLabel}>Sensation Seeking</span>
+                <span className={styles.quadrantValue}>{report.scores.sensoryQuadrants.sensationSeeking}</span>
+                <span className={styles.quadrantHint}>High threshold, active</span>
+              </div>
             </div>
-            <div className={styles.quadrantItem}>
-              <span className={styles.quadrantLabel}>Sensation Seeking</span>
-              <span className={styles.quadrantValue}>{report.scores.sensoryQuadrants.sensationSeeking}</span>
-              <span className={styles.quadrantHint}>High threshold, active</span>
-            </div>
-            <div className={styles.quadrantItem}>
-              <span className={styles.quadrantLabel}>Sensory Sensitivity</span>
-              <span className={styles.quadrantValue}>{report.scores.sensoryQuadrants.sensorySensitivity}</span>
-              <span className={styles.quadrantHint}>Low threshold, passive</span>
-            </div>
-            <div className={styles.quadrantItem}>
-              <span className={styles.quadrantLabel}>Sensation Avoiding</span>
-              <span className={styles.quadrantValue}>{report.scores.sensoryQuadrants.sensationAvoiding}</span>
-              <span className={styles.quadrantHint}>Low threshold, active</span>
+            <div className={styles.quadrantHeatmapRow}>
+              <div className={styles.quadrantHeatmapCell} style={{ backgroundColor: getQuadrantColor(report.scores.sensoryQuadrants.sensorySensitivity) }}>
+                <span className={styles.quadrantLabel}>Sensory Sensitivity</span>
+                <span className={styles.quadrantValue}>{report.scores.sensoryQuadrants.sensorySensitivity}</span>
+                <span className={styles.quadrantHint}>Low threshold, passive</span>
+              </div>
+              <div className={styles.quadrantHeatmapCell} style={{ backgroundColor: getQuadrantColor(report.scores.sensoryQuadrants.sensationAvoiding) }}>
+                <span className={styles.quadrantLabel}>Sensation Avoiding</span>
+                <span className={styles.quadrantValue}>{report.scores.sensoryQuadrants.sensationAvoiding}</span>
+                <span className={styles.quadrantHint}>Low threshold, active</span>
+              </div>
             </div>
           </div>
           <p className={styles.sentimentInterpretation}>{report.scores.sensoryQuadrants.interpretation}</p>
@@ -416,7 +564,18 @@ export default function Report() {
       {report.additionalScores?.compositeMentalHealth && (
         <section className={styles.compositeCard}>
           <h2>Composite Mental Health Index</h2>
-          <p className={styles.sentimentLabel}>Index: <strong>{report.additionalScores.compositeMentalHealth.index}</strong> / 100</p>
+          <div className={styles.gaugeContainer}>
+            <div className={styles.gaugeTrack}>
+              <div
+                className={styles.gaugeFill}
+                style={{
+                  width: `${report.additionalScores.compositeMentalHealth.index}%`,
+                  backgroundColor: report.additionalScores.compositeMentalHealth.index >= 70 ? '#0d9488' : report.additionalScores.compositeMentalHealth.index < 40 ? '#dc2626' : '#f59e0b',
+                }}
+              />
+            </div>
+            <p className={styles.gaugeLabel}>{report.additionalScores.compositeMentalHealth.index} / 100</p>
+          </div>
           <p className={styles.sentimentInterpretation}>{report.additionalScores.compositeMentalHealth.interpretation}</p>
           <p className={styles.summaryHint}>Based on: {report.additionalScores.compositeMentalHealth.components.join(', ')}</p>
         </section>
@@ -424,7 +583,13 @@ export default function Report() {
 
       {report.additionalScores?.clinicalFlags && (report.additionalScores.clinicalFlags.suicideRisk || report.additionalScores.clinicalFlags.probablePtsd || report.additionalScores.clinicalFlags.highAce || report.additionalScores.clinicalFlags.combinedAnxietyDepression) && (
         <section className={styles.flagsCard}>
-          <h2>Clinical Flags</h2>
+          <h2>Clinical Flags Dashboard</h2>
+          <div className={styles.flagsDashboard}>
+            {report.additionalScores.clinicalFlags.suicideRisk && <div className={styles.flagItem} data-status="critical"><span className={styles.flagDot} /> Suicide risk</div>}
+            {report.additionalScores.clinicalFlags.probablePtsd && <div className={styles.flagItem} data-status="high"><span className={styles.flagDot} /> Probable PTSD</div>}
+            {report.additionalScores.clinicalFlags.highAce && <div className={styles.flagItem} data-status="high"><span className={styles.flagDot} /> High ACE</div>}
+            {report.additionalScores.clinicalFlags.combinedAnxietyDepression && <div className={styles.flagItem} data-status="moderate"><span className={styles.flagDot} /> Combined anxiety/depression</div>}
+          </div>
           <ul className={styles.flagsList}>
             {report.additionalScores.clinicalFlags.suicideRisk && <li>PHQ-9 item 9 endorsed — assess suicide risk</li>}
             {report.additionalScores.clinicalFlags.probablePtsd && <li>PCL-5 suggests probable PTSD — consider diagnostic assessment</li>}
@@ -468,6 +633,24 @@ export default function Report() {
                 {key === 'who5' && (
                   <p className={styles.assessmentCutoffs}>Index 0–100. &lt;28 indicates poor well-being; ≥52 good.</p>
                 )}
+                {key === 'aq10' && (
+                  <p className={styles.assessmentCutoffs}>Score ≥6 suggests referral for specialist autism assessment (NICE guideline). Screening tool only; not diagnostic.</p>
+                )}
+                {key === 'isi' && (
+                  <p className={styles.assessmentCutoffs}>0–7 none; 8–14 subthreshold; 15–21 clinical (moderate); 22–28 clinical (severe).</p>
+                )}
+                {key === 'phq2' && (
+                  <p className={styles.assessmentCutoffs}>≥3 suggests follow-up with full PHQ-9.</p>
+                )}
+                {key === 'gad2' && (
+                  <p className={styles.assessmentCutoffs}>≥3 suggests follow-up with full GAD-7.</p>
+                )}
+                {key === 'catq' && (
+                  <p className={styles.assessmentCutoffs}>≥100 suggests significant camouflaging. Complements AQ-10.</p>
+                )}
+                {key === 'raads14' && (
+                  <p className={styles.assessmentCutoffs}>≥14 suggests referral for autism assessment. 97% sensitivity.</p>
+                )}
                 {Array.isArray(s.clinicalFlags) && (s.clinicalFlags as string[]).length > 0 && (
                   <ul className={styles.clinicalFlagsInline}>
                     {(s.clinicalFlags as string[]).map((f, i) => <li key={i}>{String(f)}</li>)}
@@ -492,48 +675,125 @@ export default function Report() {
       <div className={styles.chartsGrid}>
         <section className={styles.section}>
           <h2>Radar Chart</h2>
-        <div className={styles.chart}>
-          <ResponsiveContainer width="100%" height={350}>
-            <RadarChart data={radarData}>
-              <PolarGrid />
-              <PolarAngleAxis dataKey="category" tick={{ fontSize: 12 }} />
-              <PolarRadiusAxis angle={30} domain={[0, 100]} />
-              <Radar
-                name="Seeking"
-                dataKey="seeking"
-                stroke="#7dd3a0"
-                fill="#7dd3a0"
-                fillOpacity={0.4}
-              />
-              <Radar
-                name="Avoidance"
-                dataKey="avoidance"
-                stroke="#5cb85c"
-                fill="#5cb85c"
-                fillOpacity={0.3}
-              />
-              <Legend />
-            </RadarChart>
-          </ResponsiveContainer>
-        </div>
+          <div className={styles.chart}>
+            <ResponsiveContainer width="100%" height={350}>
+              <RadarChart data={radarData}>
+                <PolarGrid />
+                <PolarAngleAxis dataKey="category" tick={{ fontSize: 12 }} />
+                <PolarRadiusAxis angle={30} domain={[0, 100]} />
+                <Radar name="Seeking" dataKey="seeking" stroke="#7dd3a0" fill="#7dd3a0" fillOpacity={0.4} />
+                <Radar name="Avoidance" dataKey="avoidance" stroke="#5cb85c" fill="#5cb85c" fillOpacity={0.3} />
+                <Legend />
+              </RadarChart>
+            </ResponsiveContainer>
+          </div>
         </section>
 
         <section className={styles.section}>
           <h2>Seeking vs Avoidance by Category</h2>
-        <div className={styles.chart}>
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={barData} layout="vertical" margin={{ left: 80 }}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis type="number" domain={[0, 100]} />
-              <YAxis type="category" dataKey="name" width={70} />
-              <Tooltip />
-              <Legend />
-              <Bar dataKey="Seeking" fill="#7dd3a0" radius={[0, 4, 4, 0]} />
-              <Bar dataKey="Avoidance" fill="#5cb85c" radius={[0, 4, 4, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+          <div className={styles.chart}>
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={barData} layout="vertical" margin={{ left: 80 }}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis type="number" domain={[0, 100]} />
+                <YAxis type="category" dataKey="name" width={70} />
+                <Tooltip />
+                <Legend />
+                <Bar dataKey="Seeking" fill="#7dd3a0" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="Avoidance" fill="#5cb85c" radius={[0, 4, 4, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </section>
+
+        {mentalHealthChartData.length > 0 && (
+          <section className={styles.section}>
+            <h2>Mental Health Scores Comparison</h2>
+            <p className={styles.sectionIntro}>Normalized scores (higher = better) across standardized assessments.</p>
+            <div className={styles.chart}>
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart data={mentalHealthChartData} layout="vertical" margin={{ left: 90 }}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis type="number" domain={[0, 100]} />
+                  <YAxis type="category" dataKey="name" width={80} />
+                  <Tooltip formatter={(v: number) => [`${v}%`, 'Score']} />
+                  <Bar dataKey="score" radius={[0, 4, 4, 0]}>
+                    {mentalHealthChartData.map((entry, i) => (
+                      <Cell key={i} fill={entry.fill} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+        )}
+
+        {pieData.length > 0 && (
+          <section className={styles.section}>
+            <h2>Profile Pattern Distribution</h2>
+            <p className={styles.sectionIntro}>How many sensory categories fall into each interpretation type.</p>
+            <div className={styles.chart}>
+              <ResponsiveContainer width="100%" height={260}>
+                <PieChart>
+                  <Pie
+                    data={pieData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    outerRadius={90}
+                    label={({ name, value }) => `${name}: ${value}`}
+                  >
+                    {pieData.map((_, i) => (
+                      <Cell key={i} fill={['#14b8a6', '#5eead4', '#99f6e4', '#ccfbf1', '#f0fdfa'][i % 5]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+        )}
+
+        {scatterData.length > 0 && (
+          <section className={styles.section}>
+            <h2>Sensory–Mental Health Relationship</h2>
+            <p className={styles.sectionIntro}>Each point is a sensory category; position shows its profile vs overall mental health index.</p>
+            <div className={styles.chart}>
+              <ResponsiveContainer width="100%" height={280}>
+                <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis type="number" dataKey="x" name="Sensory profile" domain={[0, 100]} />
+                  <YAxis type="number" dataKey="y" name="Mental health" domain={[0, 100]} />
+                  <Tooltip cursor={{ strokeDasharray: '3 3' }} />
+                  <Scatter name="Categories" data={scatterData} fill="#14b8a6" />
+                </ScatterChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+        )}
+
+        {as?.eq5d?.dimensions && Object.keys(as.eq5d.dimensions).length > 0 && (
+          <section className={styles.section}>
+            <h2>EQ-5D Quality of Life Dimensions</h2>
+            <p className={styles.sectionIntro}>1 = no problems, 5 = extreme problems. Lower is better.</p>
+            <div className={styles.chart}>
+              <ResponsiveContainer width="100%" height={260}>
+                <BarChart
+                  data={Object.entries(as.eq5d.dimensions).map(([k, v]) => ({ name: k.replace(/([A-Z])/g, ' $1').trim(), value: v }))}
+                  layout="vertical"
+                  margin={{ left: 100 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis type="number" domain={[1, 5]} />
+                  <YAxis type="category" dataKey="name" width={90} />
+                  <Tooltip />
+                  <Bar dataKey="value" fill="#0d9488" radius={[0, 4, 4, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+        )}
       </div>
 
       {report.followUpResponses && report.followUpResponses.length > 0 && (
@@ -574,6 +834,38 @@ export default function Report() {
           })}
         </div>
       </section>
+
+      <section className={styles.patientSummaryCard}>
+        <h2>Patient-Friendly Summary</h2>
+        <p className={styles.sectionIntro}>A plain-language overview to share with the patient or family.</p>
+        <div className={styles.patientSummaryContent}>
+          <p><strong>Your sensory profile:</strong> {report.scores.sensoryQuadrants ? `You tend to ${report.scores.sensoryQuadrants.dominantQuadrant.replace(/([A-Z])/g, ' $1').toLowerCase().trim()} sensory input.` : 'See the full report for details.'}</p>
+          {report.sentimentScores && <p><strong>Current mood:</strong> {report.sentimentScores.moodLabel}.</p>}
+          {report.recommendations?.keyStrengths && report.recommendations.keyStrengths.length > 0 && (
+            <p><strong>Strengths:</strong> {report.recommendations.keyStrengths.slice(0, 2).join('. ')}</p>
+          )}
+          {report.recommendations?.sensoryInterventions && report.recommendations.sensoryInterventions.length > 0 && (
+            <p><strong>Suggested strategies:</strong> {report.recommendations.sensoryInterventions.slice(0, 3).join(' ')}</p>
+          )}
+        </div>
+      </section>
+
+      <section className={styles.communicationCard}>
+        <h2>How to Communicate Results to the Patient</h2>
+        <p className={styles.sectionIntro}>Guidance for discussing this report in a supportive, collaborative way.</p>
+        <ul className={styles.communicationList}>
+          <li><strong>Start with strengths.</strong> Highlight positive findings (e.g., balanced areas, good mental health indicators) before discussing areas of concern. This builds rapport and reduces defensiveness.</li>
+          <li><strong>Use plain language.</strong> Avoid jargon like &quot;low registration&quot; or &quot;sensation avoiding.&quot; Instead: &quot;You might not always notice sensory input&quot; or &quot;You may prefer to limit certain sounds or textures.&quot;</li>
+          <li><strong>Normalize and validate.</strong> Emphasize that sensory differences are common and not a flaw. Frame them as &quot;how your nervous system works&quot; rather than something to fix.</li>
+          <li><strong>Collaborate on goals.</strong> Ask what matters most to the patient. Use their priorities to guide which recommendations to focus on first.</li>
+          <li><strong>Offer choice.</strong> Present interventions as options, not prescriptions. &quot;Some people find X helpful—would you like to try that?&quot;</li>
+          <li><strong>Address clinical flags with care.</strong> If suicide risk, PTSD, or high ACE scores are present, use trauma-informed language and ensure appropriate follow-up before diving into sensory strategies.</li>
+          <li><strong>Leave space for questions.</strong> Pause regularly and invite the patient to reflect. &quot;Does this match your experience?&quot; &quot;What would you like to explore further?&quot;</li>
+        </ul>
+      </section>
+
+        </>
+      )}
 
       {(report.therapistNotes?.length || canAddNotes) && (
         <section className={styles.section}>

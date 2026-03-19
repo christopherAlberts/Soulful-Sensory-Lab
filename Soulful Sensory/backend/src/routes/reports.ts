@@ -2,8 +2,9 @@ import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { authenticate, requireRole } from '../middleware/auth';
 import { Role } from '@prisma/client';
-import { generatePDF } from '../services/pdfReport';
+import { generatePDF, generateToolkitPDF } from '../services/pdfReport';
 import { generateReportRecommendations } from '../services/reportRecommendations';
+import { reportToFhirBundle } from '../services/fhirExport';
 import { buildSampleReportData } from '../services/sampleReportData';
 import { ASSESSMENT_IDS } from '../config/assessments';
 
@@ -55,6 +56,142 @@ router.get('/preview/pdf', authenticate, requireRole(Role.ADMIN), async (req, re
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', 'inline; filename="soulful-sensory-report-preview.pdf"');
   res.send(pdf);
+});
+
+// History - must be before /:id routes
+router.get('/history', authenticate, async (req, res) => {
+  const patientProfileId = req.query.patientProfileId as string | undefined;
+  const user = await prisma.user.findUnique({
+    where: { id: req.user!.userId },
+    include: { patientProfile: true },
+  });
+
+  let targetProfileId: string | null = null;
+  if (patientProfileId) {
+    const tp = await prisma.therapistProfile.findUnique({ where: { userId: req.user!.userId } });
+    const patient = await prisma.patientProfile.findFirst({
+      where: { id: patientProfileId, therapistId: tp?.id ?? undefined },
+    });
+    if (patient) targetProfileId = patient.id;
+  } else if (user?.patientProfile) {
+    targetProfileId = user.patientProfile.id;
+  }
+
+  if (!targetProfileId) {
+    return res.status(403).json({ error: 'Access denied or patient not found' });
+  }
+
+  const reports = await prisma.report.findMany({
+    where: { patientProfileId: targetProfileId },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, createdAt: true, scoresJson: true, sentimentScoresJson: true, additionalScoresJson: true },
+  });
+
+  const history = reports.map((r) => {
+    let dominantQuadrant = '';
+    let compositeIndex: number | null = null;
+    let clinicalPriority: number | null = null;
+    try {
+      const scores = JSON.parse(r.scoresJson);
+      dominantQuadrant = scores.sensoryQuadrants?.dominantQuadrant || '';
+      const add = r.additionalScoresJson ? JSON.parse(r.additionalScoresJson) : {};
+      compositeIndex = add.compositeMentalHealth?.index ?? null;
+      const recs = generateReportRecommendations(scores, r.sentimentScoresJson ? JSON.parse(r.sentimentScoresJson) : null, add);
+      clinicalPriority = recs.clinicalPriority ?? null;
+    } catch {
+      // ignore parse errors
+    }
+    return {
+      id: r.id,
+      createdAt: r.createdAt,
+      dominantQuadrant,
+      compositeMentalHealthIndex: compositeIndex,
+      clinicalPriority,
+    };
+  });
+
+  res.json(history);
+});
+
+// Compare - must be before /:id routes
+router.get('/compare', authenticate, async (req, res) => {
+  const idsParam = req.query.ids as string | undefined;
+  const ids = idsParam ? idsParam.split(',').map((s) => s.trim()).filter(Boolean) : [];
+  if (ids.length !== 2) {
+    return res.status(400).json({ error: 'Exactly two report IDs required (ids=id1,id2)' });
+  }
+
+  const reports = await prisma.report.findMany({
+    where: { id: { in: ids } },
+    include: { patientProfile: { include: { user: true } } },
+  });
+
+  if (reports.length !== 2) {
+    return res.status(404).json({ error: 'One or both reports not found' });
+  }
+
+  const samePatient = reports[0].patientProfileId === reports[1].patientProfileId;
+  if (!samePatient) {
+    return res.status(400).json({ error: 'Reports must be from the same patient' });
+  }
+
+  const isPatient = reports[0].patientProfile.userId === req.user!.userId;
+  const isTherapist = reports[0].patientProfile.therapistId &&
+    (await prisma.therapistProfile.findUnique({ where: { id: reports[0].patientProfile.therapistId } }))?.userId === req.user!.userId;
+  const isAdmin = req.user!.role === Role.ADMIN;
+
+  if (!isPatient && !isTherapist && !isAdmin) {
+    return res.status(403).json({ error: 'Access denied' });
+  }
+
+  const [r1, r2] = reports.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  const s1 = JSON.parse(r1.scoresJson);
+  const s2 = JSON.parse(r2.scoresJson);
+  const add1 = r1.additionalScoresJson ? JSON.parse(r1.additionalScoresJson) : {};
+  const add2 = r2.additionalScoresJson ? JSON.parse(r2.additionalScoresJson) : {};
+
+  const comparison: Record<string, { baseline: number | string; current: number | string; change: string }> = {};
+  const cats = s1.categories || {};
+  for (const [cat, v1] of Object.entries(cats)) {
+    const v2 = (s2.categories || {})[cat];
+    if (!v2) continue;
+    const s1Avg = ((v1 as any).seekingNormalized + (v1 as any).avoidanceNormalized) / 2;
+    const s2Avg = ((v2 as any).seekingNormalized + (v2 as any).avoidanceNormalized) / 2;
+    const diff = s2Avg - s1Avg;
+    comparison[`sensory_${cat}`] = {
+      baseline: Math.round(s1Avg),
+      current: Math.round(s2Avg),
+      change: diff > 0 ? 'increased' : diff < 0 ? 'decreased' : 'unchanged',
+    };
+  }
+
+  const q1 = s1.sensoryQuadrants;
+  const q2 = s2.sensoryQuadrants;
+  if (q1 && q2) {
+    comparison.dominantQuadrant = {
+      baseline: q1.dominantQuadrant,
+      current: q2.dominantQuadrant,
+      change: q1.dominantQuadrant === q2.dominantQuadrant ? 'unchanged' : 'changed',
+    };
+  }
+
+  const c1 = add1.compositeMentalHealth?.index;
+  const c2 = add2.compositeMentalHealth?.index;
+  if (c1 != null && c2 != null) {
+    const diff = c2 - c1;
+    comparison.compositeMentalHealth = {
+      baseline: c1,
+      current: c2,
+      change: diff > 0 ? 'improved' : diff < 0 ? 'declined' : 'unchanged',
+    };
+  }
+
+  res.json({
+    baseline: { id: r1.id, createdAt: r1.createdAt },
+    current: { id: r2.id, createdAt: r2.createdAt },
+    patientName: `${r1.patientProfile.user.firstName} ${r1.patientProfile.user.lastName}`,
+    comparison,
+  });
 });
 
 router.get('/', authenticate, async (req, res) => {
@@ -208,6 +345,74 @@ router.get('/:id/pdf', authenticate, async (req, res) => {
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="soulful-sensory-report-${report.id}.pdf"`);
   res.send(pdf);
+});
+
+router.get('/:id/toolkit', authenticate, async (req, res) => {
+  const report = await prisma.report.findFirst({
+    where: { id: req.params.id },
+    include: { patientProfile: { include: { user: true } } },
+  });
+
+  if (!report) return res.status(404).json({ error: 'Report not found' });
+
+  const isPatient = report.patientProfile.userId === req.user!.userId;
+  const isTherapist = report.patientProfile.therapistId &&
+    (await prisma.therapistProfile.findUnique({ where: { id: report.patientProfile.therapistId } }))?.userId === req.user!.userId;
+  const isAdmin = req.user!.role === Role.ADMIN;
+
+  if (!isPatient && !isTherapist && !isAdmin) return res.status(403).json({ error: 'Access denied' });
+
+  const scores = JSON.parse(report.scoresJson) as import('../services/scoring').ScoringResult;
+  const patientName = `${report.patientProfile.user.firstName} ${report.patientProfile.user.lastName}`;
+  const sentimentScores = report.sentimentScoresJson
+    ? (JSON.parse(report.sentimentScoresJson) as import('../services/pdfReport').SentimentResult)
+    : null;
+  const additionalScores = report.additionalScoresJson
+    ? (JSON.parse(report.additionalScoresJson) as import('../services/pdfReport').AdditionalScores)
+    : null;
+
+  const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores);
+  const pdf = await generateToolkitPDF(patientName, recommendations);
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="sensory-toolkit-${report.id}.pdf"`);
+  res.send(pdf);
+});
+
+router.get('/:id/fhir', authenticate, async (req, res) => {
+  const report = await prisma.report.findFirst({
+    where: { id: req.params.id },
+    include: { patientProfile: { include: { user: true } } },
+  });
+
+  if (!report) return res.status(404).json({ error: 'Report not found' });
+
+  const isPatient = report.patientProfile.userId === req.user!.userId;
+  const isTherapist = report.patientProfile.therapistId &&
+    (await prisma.therapistProfile.findUnique({ where: { id: report.patientProfile.therapistId } }))?.userId === req.user!.userId;
+  const isAdmin = req.user!.role === Role.ADMIN;
+
+  if (!isPatient && !isTherapist && !isAdmin) return res.status(403).json({ error: 'Access denied' });
+
+  const scores = JSON.parse(report.scoresJson) as import('../services/scoring').ScoringResult;
+  const sentimentScores = report.sentimentScoresJson
+    ? (JSON.parse(report.sentimentScoresJson) as import('../services/pdfReport').SentimentResult)
+    : null;
+  const additionalScores = report.additionalScoresJson
+    ? (JSON.parse(report.additionalScoresJson) as Record<string, unknown>)
+    : null;
+
+  const bundle = reportToFhirBundle(
+    report.id,
+    report.patientProfileId,
+    report.createdAt.toISOString(),
+    scores,
+    sentimentScores,
+    additionalScores
+  );
+
+  res.setHeader('Content-Type', 'application/fhir+json');
+  res.json(bundle);
 });
 
 router.post('/:id/notes', authenticate, requireRole(Role.THERAPIST), async (req, res) => {

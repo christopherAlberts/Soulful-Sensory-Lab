@@ -14,6 +14,8 @@ export interface ReportRecommendations {
   nextSteps: string[];
   sensoryInterventions: string[];
   prioritizedRecommendations: string[];
+  clinicalPriority?: number;  // 0-100, higher = more urgent
+  clinicalPriorityLabel?: string;
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -238,16 +240,66 @@ export function generateReportRecommendations(
     }
   }
 
-  // --- Category-specific sensory suggestions ---
+  // --- Category-specific sensory suggestions (concrete interventions) ---
+  const CATEGORY_INTERVENTIONS: Record<string, { avoidance: string[]; seeking: string[] }> = {
+    AUDITORY: { avoidance: ['Noise-cancelling headphones or ear defenders', 'Quiet spaces; advance notice of loud events', 'Reduce background noise; offer breaks from sound'], seeking: ['Music, audiobooks, or preferred sounds', 'Structured listening activities'] },
+    VISUAL: { avoidance: ['Reduce fluorescent lighting; dimmer switches', 'Avoid clutter; calm visual environment', 'Sunglasses or tinted lenses if helpful'], seeking: ['Visual schedules, charts', 'Structured visual input (art, nature)'] },
+    TACTILE: { avoidance: ['Respect touch boundaries; ask before touching', 'Soft, preferred textures; avoid tags/rough fabrics', 'Gradual exposure to tolerated textures'], seeking: ['Fidget tools, textured objects', 'Hands-on activities, crafts'] },
+    PROPRIOCEPTIVE: { avoidance: ['Gentle movement; avoid sudden changes', 'Predictable positioning and support'], seeking: ['Heavy work: pushing, pulling, carrying', 'Weighted blankets, compression garments', 'Movement breaks, exercise'] },
+    VESTIBULAR: { avoidance: ['Gradual exposure to movement', 'Avoid sudden spins or fast changes', 'Stable seating; advance notice of movement'], seeking: ['Swinging, spinning (with tolerance)', 'Movement breaks, balance activities'] },
+    OLFACTORY: { avoidance: ['Unscented products; avoid strong smells', 'Ventilation; control over scent exposure'], seeking: ['Preferred scents for calming or alerting', 'Aromatherapy if tolerated'] },
+    GUSTATORY: { avoidance: ['Respect food preferences; no pressure', 'Gradual exposure if desired', 'Familiar, preferred textures and flavors'], seeking: ['Chewy or crunchy foods for regulation', 'Varied tastes if seeking'] },
+  };
   const categories = scores.categories as Record<string, { seekingNormalized: number; avoidanceNormalized: number; interpretation: string }>;
   for (const [cat, s] of Object.entries(categories || {})) {
     const label = CATEGORY_LABELS[cat] || cat;
-    if (s.avoidanceNormalized >= 70) {
+    const interventions = CATEGORY_INTERVENTIONS[cat];
+    if (s.avoidanceNormalized >= 70 && interventions?.avoidance?.length) {
+      sensoryInterventions.push(`${label} (high avoidance): ${interventions.avoidance[0]}. ${interventions.avoidance.slice(1, 2).join(' ')}`);
+    } else if (s.avoidanceNormalized >= 70) {
       sensoryInterventions.push(`${label}: High avoidance — reduce intensity, offer choice, gradual exposure.`);
     }
-    if (s.seekingNormalized >= 70) {
+    if (s.seekingNormalized >= 70 && interventions?.seeking?.length) {
+      sensoryInterventions.push(`${label} (high seeking): ${interventions.seeking[0]}. ${interventions.seeking.slice(1, 2).join(' ')}`);
+    } else if (s.seekingNormalized >= 70) {
       sensoryInterventions.push(`${label}: High seeking — provide structured input opportunities.`);
     }
+  }
+
+  // --- ISI (Insomnia) ---
+  const isi = as.isi as { total: number } | undefined;
+  if (isi && isi.total >= 15) {
+    concerns.push(`Clinical insomnia (ISI: ${isi.total}/28).`);
+    treatments.push('Sleep hygiene: consistent schedule, limit screens before bed, cool dark room.');
+    sensoryInterventions.push('Sensory wind-down: dim lights, reduce noise, calming textures before sleep.');
+  } else if (isi && isi.total >= 8) {
+    sensoryInterventions.push('Subthreshold insomnia — consider sensory environment at bedtime.');
+  }
+
+  // --- Sensory overload ---
+  const overload = as.overload as { total: number } | undefined;
+  if (overload && overload.total >= 12) {
+    concerns.push(`Frequent sensory overload reported (${overload.total}/20).`);
+    sensoryInterventions.push('Environmental modifications: reduce stimuli, create recovery spaces.');
+    sensoryInterventions.push('Schedule recovery time after busy environments.');
+  }
+
+  // --- Burnout ---
+  const burnout = as.burnout as { total: number } | undefined;
+  if (burnout && burnout.total >= 18) {
+    concerns.push(`Elevated burnout indicators (${burnout.total}/30).`);
+    treatments.push('Boundaries; stress management; differentiate burnout from depression.');
+  }
+
+  // --- AQ-10 / RAADS-14 / CAT-Q ---
+  const aq10 = as.aq10 as { suggestReferral?: boolean } | undefined;
+  const raads14 = as.raads14 as { suggestReferral?: boolean } | undefined;
+  const catq = as.catq as { total: number } | undefined;
+  if ((aq10?.suggestReferral || raads14?.suggestReferral) && quadrants) {
+    nextSteps.push('Consider referral for autism assessment; sensory profile aligns with common autism patterns.');
+  }
+  if (catq && catq.total >= 100) {
+    sensoryInterventions.push('High camouflaging (CAT-Q) — masking may increase sensory fatigue; support authentic self-expression.');
   }
 
   // --- Sensory–mental health correlation insights ---
@@ -277,6 +329,21 @@ export function generateReportRecommendations(
     prioritized.push('Continue to monitor; current profile suggests stability.');
   }
 
+  // --- Clinical priority score (0-100, higher = more urgent) ---
+  let priorityScore = 0;
+  if (flags?.suicideRisk) priorityScore += 40;
+  else if (flags?.probablePtsd) priorityScore += 25;
+  else if (flags?.highAce) priorityScore += 15;
+  if (flags?.combinedAnxietyDepression) priorityScore += 20;
+  const phq9 = as.phq9 as { total: number } | undefined;
+  const gad7 = as.gad7 as { total: number } | undefined;
+  if (phq9 && phq9.total >= 15) priorityScore += 15;
+  if (gad7 && gad7.total >= 15) priorityScore += 15;
+  if (overload && overload.total >= 12) priorityScore += 5;
+  if (isi && isi.total >= 15) priorityScore += 5;
+  priorityScore = Math.min(100, priorityScore);
+  const priorityLabel = priorityScore >= 50 ? 'High' : priorityScore >= 25 ? 'Moderate' : 'Routine';
+
   // --- Deduplicate ---
   const unique = <T>(arr: T[]): T[] => [...new Set(arr)];
 
@@ -293,5 +360,7 @@ export function generateReportRecommendations(
     nextSteps: unique(nextSteps),
     sensoryInterventions: unique(sensoryInterventions),
     prioritizedRecommendations: unique(prioritized),
+    clinicalPriority: priorityScore,
+    clinicalPriorityLabel: priorityLabel,
   };
 }

@@ -1,9 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import Toast from '../components/Toast';
 import { ASSESSMENT_TYPES, ASSESSMENT_IDS, type AssessmentId } from '../config/assessments';
 import styles from './TherapistDashboard.module.css';
+
+interface Analytics {
+  totalPatients: number;
+  totalReports: number;
+  dominantQuadrants: Record<string, number>;
+  clinicalFlags: Record<string, number>;
+  referralSuggestedCount: number;
+  averageCompositeMentalHealth: number | null;
+  reportsLast30Days: number;
+}
 
 interface Patient {
   id: string;
@@ -25,6 +36,8 @@ export default function TherapistDashboard() {
   const [requesting, setRequesting] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [tab, setTab] = useState<'patients' | 'analytics'>('patients');
+  const [analytics, setAnalytics] = useState<Analytics | null>(null);
 
   useEffect(() => {
     api<Patient[]>('/therapist/patients')
@@ -32,6 +45,14 @@ export default function TherapistDashboard() {
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    if (tab === 'analytics') {
+      api<Analytics>('/therapist/analytics')
+        .then(setAnalytics)
+        .catch(console.error);
+    }
+  }, [tab]);
 
   const requestCodes = async () => {
     setRequesting(true);
@@ -79,15 +100,97 @@ export default function TherapistDashboard() {
     }
   };
 
+  const { t } = useTranslation();
+  const QUADRANT_LABELS: Record<string, string> = {
+    lowRegistration: 'Low Registration',
+    sensationSeeking: 'Sensation Seeking',
+    sensorySensitivity: 'Sensory Sensitivity',
+    sensationAvoiding: 'Sensation Avoiding',
+    balanced: 'Balanced',
+  };
+
   return (
     <div className={styles.page}>
       {toast && (
         <Toast message={toast.message} type={toast.type} onDismiss={() => setToast(null)} />
       )}
-      <h1>Therapist Dashboard</h1>
+      <h1>{t('therapist.dashboard')}</h1>
 
+      <div className={styles.tabs}>
+        <button
+          className={tab === 'patients' ? styles.tabActive : styles.tab}
+          onClick={() => setTab('patients')}
+        >
+          {t('therapist.patients')}
+        </button>
+        <button
+          className={tab === 'analytics' ? styles.tabActive : styles.tab}
+          onClick={() => setTab('analytics')}
+        >
+          {t('therapist.analytics')}
+        </button>
+      </div>
+
+      {tab === 'analytics' && (
+        <section className={styles.card}>
+          <h2>{t('therapist.practiceAnalytics')}</h2>
+          {analytics ? (
+            <div className={styles.analyticsGrid}>
+              <div className={styles.analyticsStat}>
+                <span className={styles.analyticsValue}>{analytics.totalPatients}</span>
+                <span className={styles.analyticsLabel}>{t('therapist.totalPatients')}</span>
+              </div>
+              <div className={styles.analyticsStat}>
+                <span className={styles.analyticsValue}>{analytics.totalReports}</span>
+                <span className={styles.analyticsLabel}>{t('therapist.totalReports')}</span>
+              </div>
+              <div className={styles.analyticsStat}>
+                <span className={styles.analyticsValue}>{analytics.reportsLast30Days}</span>
+                <span className={styles.analyticsLabel}>{t('therapist.reportsLast30Days')}</span>
+              </div>
+              {analytics.averageCompositeMentalHealth != null && (
+                <div className={styles.analyticsStat}>
+                  <span className={styles.analyticsValue}>{analytics.averageCompositeMentalHealth}</span>
+                  <span className={styles.analyticsLabel}>{t('therapist.avgMentalHealthIndex')}</span>
+                </div>
+              )}
+              <div className={styles.analyticsStat}>
+                <span className={styles.analyticsValue}>{analytics.referralSuggestedCount}</span>
+                <span className={styles.analyticsLabel}>{t('therapist.referralSuggested')}</span>
+              </div>
+              {Object.keys(analytics.dominantQuadrants).length > 0 && (
+                <div className={styles.analyticsBlock}>
+                  <h3>{t('therapist.dominantQuadrants')}</h3>
+                  <ul>
+                    {Object.entries(analytics.dominantQuadrants)
+                      .sort((a, b) => b[1] - a[1])
+                      .map(([q, n]) => (
+                        <li key={q}>{QUADRANT_LABELS[q] || q}: {n}</li>
+                      ))}
+                  </ul>
+                </div>
+              )}
+              {Object.keys(analytics.clinicalFlags).length > 0 && (
+                <div className={styles.analyticsBlock}>
+                  <h3>{t('therapist.clinicalFlags')}</h3>
+                  <ul>
+                    {Object.entries(analytics.clinicalFlags).map(([f, n]) => (
+                      <li key={f}>{f.replace(/([A-Z])/g, ' $1').trim()}: {n}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className={styles.loading}>{t('therapist.loadingAnalytics')}</div>
+          )}
+        </section>
+      )}
+
+      {tab === 'patients' && (
+      <>
       <section className={styles.card}>
-        <h2>Request Bulk Codes</h2>
+        <h2>{t('therapist.requestBulkCodes')}</h2>
         <p>Request discounted codes from admin. Select which assessments to include (at least one required):</p>
         <div className={styles.assessmentCheckboxes}>
           {ASSESSMENT_IDS.map((id) => (
@@ -114,18 +217,18 @@ export default function TherapistDashboard() {
             ))}
           </select>
           <button onClick={requestCodes} disabled={requesting}>
-            {requesting ? 'Submitting...' : 'Request Codes'}
+            {requesting ? t('therapist.submitting') : t('therapist.requestCodes')}
           </button>
         </div>
       </section>
 
       <section className={styles.card}>
-        <h2>Patients</h2>
-        <p className={styles.hint}>Your assigned patients. View questionnaire status and reports.</p>
+        <h2>{t('therapist.patients')}</h2>
+        <p className={styles.hint}>{t('therapist.yourPatients')}</p>
         {loading ? (
           <div className={styles.loading}>Loading...</div>
         ) : patients.length === 0 ? (
-          <p className={styles.empty}>No patients in the system yet.</p>
+          <p className={styles.empty}>{t('therapist.noPatients')}</p>
         ) : (
           <>
             {generatedCode && (
@@ -145,7 +248,7 @@ export default function TherapistDashboard() {
                   <span className={styles.email}>{p.user.email}</span>
                   <div className={styles.status}>
                     <span className={p.questionnaireTaken ? styles.badgeComplete : styles.badgePending}>
-                      {p.questionnaireTaken ? 'Questionnaire completed' : 'Not yet taken'}
+                      {p.questionnaireTaken ? t('therapist.questionnaireComplete') : t('therapist.notYetTaken')}
                     </span>
                   </div>
                   {p.reportSummary && (
@@ -171,17 +274,22 @@ export default function TherapistDashboard() {
                       disabled={generating}
                       className={styles.generateCodeBtn}
                     >
-                      {generatingForPatient === p.id ? 'Generating...' : 'Generate Code'}
+                      {generatingForPatient === p.id ? t('therapist.generating') : t('therapist.generateCode')}
                     </button>
                   </div>
                 </div>
                 <div className={styles.patientActions}>
                   {p.reports.length > 0 && (
                     <Link to={`/report/${p.reports[0].id}`} className={styles.viewReportBtn}>
-                      View Report
+                      {t('therapist.viewReport')}
                     </Link>
                   )}
-                  <span className={styles.reportCount}>{p.reports.length} report(s)</span>
+                  {p.reports.length >= 2 && (
+                    <Link to={`/progress?patientProfileId=${p.id}`} className={styles.progressLink}>
+                      {t('therapist.viewProgress')}
+                    </Link>
+                  )}
+                  <span className={styles.reportCount}>{t('therapist.reportsCount', { count: p.reports.length })}</span>
                 </div>
               </div>
             ))}
@@ -189,6 +297,8 @@ export default function TherapistDashboard() {
           </>
         )}
       </section>
+      </>
+      )}
     </div>
   );
 }

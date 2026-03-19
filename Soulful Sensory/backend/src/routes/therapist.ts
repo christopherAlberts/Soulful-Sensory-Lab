@@ -74,6 +74,69 @@ router.get('/patients', async (req, res) => {
   );
 });
 
+router.get('/analytics', async (req, res) => {
+  const tp = await prisma.therapistProfile.findUnique({
+    where: { userId: req.user!.userId },
+  });
+
+  if (!tp) {
+    return res.status(404).json({ error: 'Therapist profile not found' });
+  }
+
+  const reports = await prisma.report.findMany({
+    where: { patientProfile: { therapistId: tp.id } },
+    include: { patientProfile: { include: { user: true } } },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  const patients = await prisma.patientProfile.count({
+    where: { therapistId: tp.id },
+  });
+
+  const quadrantCounts: Record<string, number> = {};
+  const flagCounts: Record<string, number> = {};
+  let referralSuggestedCount = 0;
+  const compositeScores: number[] = [];
+
+  for (const r of reports) {
+    try {
+      const scores = JSON.parse(r.scoresJson);
+      const add = r.additionalScoresJson ? JSON.parse(r.additionalScoresJson) : {};
+      const q = scores.sensoryQuadrants?.dominantQuadrant;
+      if (q) quadrantCounts[q] = (quadrantCounts[q] || 0) + 1;
+      const flags = add.clinicalFlags || {};
+      if (flags.suicideRisk) flagCounts.suicideRisk = (flagCounts.suicideRisk || 0) + 1;
+      if (flags.probablePtsd) flagCounts.probablePtsd = (flagCounts.probablePtsd || 0) + 1;
+      if (flags.highAce) flagCounts.highAce = (flagCounts.highAce || 0) + 1;
+      if (flags.combinedAnxietyDepression) flagCounts.combinedAnxietyDepression = (flagCounts.combinedAnxietyDepression || 0) + 1;
+      if (add.aq10?.suggestReferral || add.raads14?.suggestReferral) referralSuggestedCount++;
+      const c = add.compositeMentalHealth?.index;
+      if (c != null) compositeScores.push(c);
+    } catch {
+      // skip parse errors
+    }
+  }
+
+  const avgComposite = compositeScores.length > 0
+    ? Math.round(compositeScores.reduce((a, b) => a + b, 0) / compositeScores.length)
+    : null;
+
+  res.json({
+    totalPatients: patients,
+    totalReports: reports.length,
+    dominantQuadrants: quadrantCounts,
+    clinicalFlags: flagCounts,
+    referralSuggestedCount,
+    averageCompositeMentalHealth: avgComposite,
+    reportsLast30Days: reports.filter((r) => {
+      const d = new Date(r.createdAt);
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - 30);
+      return d >= cutoff;
+    }).length,
+  });
+});
+
 router.get('/reports', async (req, res) => {
   const tp = await prisma.therapistProfile.findUnique({
     where: { userId: req.user!.userId },

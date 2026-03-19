@@ -65,6 +65,53 @@
   color: #92400e;
 }
 
+.viewToggle {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.viewToggleBtn {
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.viewToggleBtn:hover {
+  background: var(--accent-soft);
+  border-color: var(--primary);
+}
+
+.viewToggleActive {
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+  background: var(--primary);
+  color: white;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.graphSection {
+  margin-bottom: 2rem;
+}
+
+.graphSection h2 {
+  margin: 0 0 0.5rem;
+  color: var(--primary);
+}
+
+.graphIntro {
+  margin: 0 0 1rem;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
 .headerActions {
   display: flex;
   gap: 0.75rem;
@@ -255,6 +302,124 @@
   letter-spacing: 0.05em;
 }
 
+.gaugeContainer {
+  margin-bottom: 1rem;
+}
+
+.gaugeTrack {
+  height: 24px;
+  background: #e5e7eb;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.gaugeFill {
+  height: 100%;
+  border-radius: 12px;
+  transition: width 0.4s ease;
+}
+
+.gaugeLabel {
+  margin: 0.5rem 0 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #1e40af;
+}
+
+.patientSummaryCard {
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  border: 1px solid #6ee7b7;
+}
+
+.patientSummaryCard h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  color: #065f46;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.patientSummaryContent p {
+  margin: 0 0 0.75rem;
+  line-height: 1.5;
+}
+
+.patientSummaryContent p:last-child {
+  margin-bottom: 0;
+}
+
+.communicationCard {
+  background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  border: 1px solid #c4b5fd;
+}
+
+.communicationCard h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  color: #5b21b6;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.communicationList {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: var(--text);
+}
+
+.communicationList li {
+  margin-bottom: 0.75rem;
+  line-height: 1.5;
+}
+
+.priorityCard {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border-radius: var(--radius-lg);
+  padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+  border: 1px solid #f59e0b;
+}
+
+.priorityCard h2 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  color: #92400e;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.priorityBadge {
+  display: inline-block;
+  padding: 0.4rem 0.8rem;
+  border-radius: var(--radius);
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.priorityBadge[data-level="high"] {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.priorityBadge[data-level="moderate"] {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.priorityBadge[data-level="routine"] {
+  background: #d1fae5;
+  color: #065f46;
+}
+
 .flagsCard {
   background: linear-gradient(135deg, #fee2e2 0%, #fef2f2 100%);
   border-radius: var(--radius-lg);
@@ -270,6 +435,34 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+.flagsDashboard {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.flagItem {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.flagItem[data-status="critical"] { background: #fee2e2; color: #b91c1c; }
+.flagItem[data-status="high"] { background: #ffedd5; color: #c2410c; }
+.flagItem[data-status="moderate"] { background: #fef3c7; color: #92400e; }
+
+.flagDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .flagsList {
@@ -359,6 +552,30 @@
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 1rem;
   margin-bottom: 1rem;
+}
+
+.quadrantHeatmap {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.quadrantHeatmapRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.quadrantHeatmapCell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(20, 184, 166, 0.3);
+  min-height: 90px;
 }
 
 .quadrantItem {

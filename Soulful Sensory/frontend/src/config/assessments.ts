@@ -100,6 +100,23 @@ export const ASSESSMENT_TYPES = {
     estimatedMinutes: 2,
     detailedDescription: '5-dimension health-related quality of life measure: mobility, self-care, usual activities, pain/discomfort, anxiety/depression. Each dimension rated 1–5 (no problems to extreme problems). Produces an index 0–100. Used for health economic evaluation and tracking quality of life over time.',
   },
+  aq10: {
+    id: 'aq10',
+    label: 'AQ-10 Autism Screening',
+    description: 'Brief autism spectrum quotient screening',
+    required: false,
+    estimatedMinutes: 3,
+    detailedDescription: '10-item autism screening tool (Allison, Auyeung, Baron-Cohen 2012). NICE-recommended for primary care. Score ≥6 suggests referral for specialist autism assessment. Screening only; not diagnostic. Complements sensory profile given overlap between autism and sensory processing differences.',
+  },
+  isi: { id: 'isi', label: 'ISI Insomnia', description: 'Insomnia Severity Index (7 items)', required: false, estimatedMinutes: 2, detailedDescription: '7-item measure of insomnia severity. Links sleep and sensory regulation.' },
+  phq2: { id: 'phq2', label: 'PHQ-2 Depression (Brief)', description: 'Ultra-brief 2-item depression screen', required: false, estimatedMinutes: 1, detailedDescription: 'First 2 items of PHQ-9. Quick screen; ≥3 suggests full PHQ-9.' },
+  gad2: { id: 'gad2', label: 'GAD-2 Anxiety (Brief)', description: 'Ultra-brief 2-item anxiety screen', required: false, estimatedMinutes: 1, detailedDescription: 'First 2 items of GAD-7. Quick screen; ≥3 suggests full GAD-7.' },
+  catq: { id: 'catq', label: 'CAT-Q Camouflaging', description: 'Camouflaging Autistic Traits Questionnaire', required: false, estimatedMinutes: 6, detailedDescription: '25-item measure of social camouflaging. Complements AQ-10; high camouflaging may lower other autism scores.' },
+  raads14: { id: 'raads14', label: 'RAADS-14 Autism', description: '14-item autism screening', required: false, estimatedMinutes: 5, detailedDescription: 'Eriksson et al. 14-item autism screen. ≥14 suggests referral. 97% sensitivity.' },
+  spsq10: { id: 'spsq10', label: 'SPSQ-10 Sensitivity', description: 'Brief sensory processing sensitivity', required: false, estimatedMinutes: 3, detailedDescription: '10-item sensory sensitivity scale. Measures HSP-like traits.' },
+  overload: { id: 'overload', label: 'Sensory Overload Brief', description: 'Self-reported sensory overload', required: false, estimatedMinutes: 2, detailedDescription: '5-item custom scale for sensory overload frequency and impact.' },
+  intero: { id: 'intero', label: 'Interoception Brief', description: 'Body awareness', required: false, estimatedMinutes: 2, detailedDescription: '6-item body awareness scale. Links to emotional regulation.' },
+  burnout: { id: 'burnout', label: 'Burnout Brief', description: 'Emotional exhaustion (MBI-GS based)', required: false, estimatedMinutes: 2, detailedDescription: '5-item burnout scale. Differentiates from depression.' },
 } as const;
 
 export type AssessmentId = keyof typeof ASSESSMENT_TYPES;

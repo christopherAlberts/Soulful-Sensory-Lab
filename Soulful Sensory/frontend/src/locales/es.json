@@ -1,0 +1,74 @@
+{
+  "nav": {
+    "dashboard": "Panel",
+    "purchase": "Comprar",
+    "profile": "Perfil",
+    "logout": "Cerrar sesión",
+    "logo": "Soulful Sensory Lab"
+  },
+  "dashboard": {
+    "welcome": "Bienvenido, {{name}}",
+    "yourReports": "Tus informes",
+    "yourCodes": "Tus códigos de acceso",
+    "noReports": "Aún no hay informes.",
+    "purchaseLink": "Comprar un código de acceso",
+    "viewReport": "Ver informe",
+    "noCodes": "Sin códigos.",
+    "available": "Disponible",
+    "used": "Usado",
+    "viewProgress": "Ver progreso e historial",
+    "paymentSuccess": "¡Pago exitoso! Tu(s) código(s) de acceso han sido enviados a tu correo."
+  },
+  "progress": {
+    "title": "Progreso e historial",
+    "subtitle": "Sigue tu perfil sensorial y salud mental a lo largo del tiempo.",
+    "timeline": "Línea de tiempo de informes",
+    "compare": "Comparar",
+    "runComparison": "Ejecutar comparación",
+    "comparisonResults": "Resultados de la comparación",
+    "mentalHealthOverTime": "Índice de salud mental a lo largo del tiempo",
+    "backToDashboard": "Volver al panel",
+    "needTwoReports": "Necesitas al menos 2 informes para ver el progreso."
+  },
+  "report": {
+    "title": "Informe de perfil sensorial",
+    "viewPdf": "Ver PDF",
+    "downloadPdf": "Descargar PDF",
+    "toolkitPdf": "PDF de herramientas",
+    "exportFhir": "Exportar FHIR",
+    "opening": "Abriendo...",
+    "downloading": "Descargando...",
+    "exporting": "Exportando..."
+  },
+  "therapist": {
+    "dashboard": "Panel del terapeuta",
+    "patients": "Pacientes",
+    "analytics": "Análisis",
+    "requestBulkCodes": "Solicitar códigos en masa",
+    "requestCodes": "Solicitar códigos",
+    "submitting": "Enviando...",
+    "yourPatients": "Tus pacientes asignados. Ver estado del cuestionario e informes.",
+    "noPatients": "Aún no hay pacientes en el sistema.",
+    "questionnaireComplete": "Cuestionario completado",
+    "notYetTaken": "Aún no realizado",
+    "generateCode": "Generar código",
+    "generating": "Generando...",
+    "viewReport": "Ver informe",
+    "viewProgress": "Ver progreso",
+    "reportsCount": "{{count}} informe(s)",
+    "practiceAnalytics": "Análisis de la práctica",
+    "totalPatients": "Total de pacientes",
+    "totalReports": "Total de informes",
+    "reportsLast30Days": "Informes (últimos 30 días)",
+    "avgMentalHealthIndex": "Índice promedio de salud mental",
+    "referralSuggested": "Referencia sugerida (AQ-10/RAADS-14)",
+    "dominantQuadrants": "Cuadrantes dominantes",
+    "clinicalFlags": "Indicadores clínicos",
+    "loadingAnalytics": "Cargando análisis..."
+  },
+  "common": {
+    "loading": "Cargando...",
+    "error": "Error",
+    "accessDenied": "Acceso denegado"
+  }
+}

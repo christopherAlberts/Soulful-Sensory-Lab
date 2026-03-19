@@ -113,6 +113,36 @@ export function buildSampleReportData(assessments: string[]): {
       interpretation: 'Good health-related quality of life.',
     };
   }
+  if (assessments.includes('aq10')) {
+    additionalScores.aq10 = { total: 4, interpretation: 'below_threshold', interpretationText: 'Below threshold.', suggestReferral: false };
+  }
+  if (assessments.includes('isi')) {
+    additionalScores.isi = { total: 10, interpretation: 'subthreshold', interpretationText: 'Subthreshold insomnia.' };
+  }
+  if (assessments.includes('phq2')) {
+    additionalScores.phq2 = { total: 2, interpretation: 'negative', interpretationText: 'Below threshold.' };
+  }
+  if (assessments.includes('gad2')) {
+    additionalScores.gad2 = { total: 3, interpretation: 'positive', interpretationText: 'GAD-2 ≥3 suggests follow-up with full GAD-7.' };
+  }
+  if (assessments.includes('catq')) {
+    additionalScores.catq = { total: 95, compensation: 32, masking: 30, assimilation: 33, interpretation: 'typical', interpretationText: 'Typical range.' };
+  }
+  if (assessments.includes('raads14')) {
+    additionalScores.raads14 = { total: 12, interpretation: 'below_threshold', interpretationText: 'Below threshold.', suggestReferral: false };
+  }
+  if (assessments.includes('spsq10')) {
+    additionalScores.spsq10 = { total: 28, interpretation: 'moderate', interpretationText: 'Moderate sensory sensitivity.' };
+  }
+  if (assessments.includes('overload')) {
+    additionalScores.overload = { total: 8, interpretation: 'moderate', interpretationText: 'Moderate sensory overload.' };
+  }
+  if (assessments.includes('intero')) {
+    additionalScores.intero = { total: 18, interpretation: 'moderate', interpretationText: 'Moderate body awareness.' };
+  }
+  if (assessments.includes('burnout')) {
+    additionalScores.burnout = { total: 14, interpretation: 'moderate', interpretationText: 'Moderate burnout indicators.' };
+  }
 
   const compositeComponents = ['who5', 'phq9', 'gad7', 'k10'].filter((id) => assessments.includes(id));
   if (compositeComponents.length > 0) {

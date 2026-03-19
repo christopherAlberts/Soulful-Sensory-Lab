@@ -7,7 +7,7 @@ import { scoreStandardizedAssessments, computeSensoryMentalHealthCorrelation } f
 import { parseAssessmentsJson, includesAssessment, parseSectionOrderJson } from '../config/assessments';
 import { getQuestionsForAssessment } from '../config/standardizedAssessments';
 
-const STANDARDIZED_IDS = ['phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'pcl5', 'ace', 'eq5d'] as const;
+const STANDARDIZED_IDS = ['phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'pcl5', 'ace', 'eq5d', 'aq10', 'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'intero', 'burnout'] as const;
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -222,8 +222,8 @@ router.post('/:responseId/standardized', authenticate, async (req, res) => {
   const { responseId } = req.params;
   const { assessmentId, responses } = req.body;
 
-  if (!assessmentId || typeof assessmentId !== 'string' || !STANDARDIZED_IDS.includes(assessmentId as typeof STANDARDIZED_IDS[number])) {
-    return res.status(400).json({ error: 'Invalid assessmentId. Must be one of: phq9, gad7, pss4, who5' });
+  if (!assessmentId || typeof assessmentId !== 'string' || !STANDARDIZED_IDS.includes(assessmentId as (typeof STANDARDIZED_IDS)[number])) {
+    return res.status(400).json({ error: `Invalid assessmentId. Must be one of: ${STANDARDIZED_IDS.join(', ')}` });
   }
   if (!responses || typeof responses !== 'object' || Array.isArray(responses)) {
     return res.status(400).json({ error: 'responses must be an object mapping question ids to numbers' });
@@ -236,11 +236,11 @@ router.post('/:responseId/standardized', authenticate, async (req, res) => {
   if (qr.completedAt) return res.status(400).json({ error: 'Questionnaire already completed' });
 
   const assessments = parseAssessmentsJson(qr.assessmentsJson);
-  if (!includesAssessment(assessments, assessmentId as typeof STANDARDIZED_IDS[number])) {
+  if (!includesAssessment(assessments, assessmentId as (typeof STANDARDIZED_IDS)[number])) {
     return res.status(400).json({ error: `Assessment ${assessmentId} not included for this questionnaire` });
   }
 
-  const questions = getQuestionsForAssessment(assessmentId as 'phq9' | 'gad7' | 'pss4' | 'who5');
+  const questions = getQuestionsForAssessment(assessmentId);
   for (const q of questions) {
     const v = responses[q.id];
     if (typeof v !== 'number' || v < q.min || v > q.max) {
@@ -419,7 +419,15 @@ router.post('/:responseId/complete', authenticate, async (req, res) => {
   }
 
   const additionalScores = scoreStandardizedAssessments(assessments, standardizedResponses);
-  const correlation = computeSensoryMentalHealthCorrelation(scores.sensoryQuadrants, additionalScores);
+  const categoriesForCorrelation = scores.categories
+    ? Object.fromEntries(
+        Object.entries(scores.categories).map(([k, v]) => [
+          k,
+          { seekingNormalized: v.seekingNormalized, avoidanceNormalized: v.avoidanceNormalized, interpretation: v.interpretation },
+        ])
+      )
+    : undefined;
+  const correlation = computeSensoryMentalHealthCorrelation(scores.sensoryQuadrants, additionalScores, categoriesForCorrelation);
   if (correlation) additionalScores.sensoryMentalHealthCorrelation = correlation;
   const additionalScoresJson = Object.keys(additionalScores).length > 0 ? JSON.stringify(additionalScores) : null;
 

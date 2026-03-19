@@ -159,6 +159,148 @@ export const EQ5D_QUESTIONS: StandardizedQuestion[] = [
   { id: 'eq5d_q5', questionText: 'Anxiety/Depression', scale: EQ5D_SCALE, min: 1, max: 5 },
 ];
 
+// AQ-10: 0-3 scale (Definitely disagree, Slightly disagree, Slightly agree, Definitely agree). Score 1 for "autistic" response.
+const AQ10_SCALE = ['Definitely disagree', 'Slightly disagree', 'Slightly agree', 'Definitely agree'];
+
+export const AQ10_QUESTIONS: StandardizedQuestion[] = [
+  { id: 'aq10_q1', questionText: 'I often notice small sounds when others do not', scale: AQ10_SCALE, min: 0, max: 3 },
+  { id: 'aq10_q2', questionText: "When I'm reading a story, I find it difficult to work out the characters' intentions", scale: AQ10_SCALE, min: 0, max: 3 },
+  { id: 'aq10_q3', questionText: 'I find it easy to "read between the lines" when someone is talking to me', scale: AQ10_SCALE, min: 0, max: 3 },
+  { id: 'aq10_q4', questionText: 'I usually concentrate more on the whole picture, rather than the small details', scale: AQ10_SCALE, min: 0, max: 3 },
+  { id: 'aq10_q5', questionText: 'I know how to tell if someone listening to me is getting bored', scale: AQ10_SCALE, min: 0, max: 3 },
+  { id: 'aq10_q6', questionText: 'I find it easy to do more than one thing at once', scale: AQ10_SCALE, min: 0, max: 3 },
+  { id: 'aq10_q7', questionText: 'I find it easy to work out what someone is thinking or feeling just by looking at their face', scale: AQ10_SCALE, min: 0, max: 3 },
+  { id: 'aq10_q8', questionText: 'If there is an interruption, I can switch back to what I was doing very quickly', scale: AQ10_SCALE, min: 0, max: 3 },
+  { id: 'aq10_q9', questionText: 'I like to collect information about categories of things', scale: AQ10_SCALE, min: 0, max: 3 },
+  { id: 'aq10_q10', questionText: "I find it difficult to work out people's intentions", scale: AQ10_SCALE, min: 0, max: 3 },
+];
+
+// ISI (Insomnia Severity Index): 0-4 scale (None, Mild, Moderate, Severe, Very Severe)
+const ISI_SCALE = ['None', 'Mild', 'Moderate', 'Severe', 'Very Severe'];
+
+export const ISI_QUESTIONS: StandardizedQuestion[] = [
+  { id: 'isi_q1', questionText: 'Difficulty falling asleep', scale: ISI_SCALE, min: 0, max: 4 },
+  { id: 'isi_q2', questionText: 'Difficulty staying asleep', scale: ISI_SCALE, min: 0, max: 4 },
+  { id: 'isi_q3', questionText: 'Problem waking up too early', scale: ISI_SCALE, min: 0, max: 4 },
+  { id: 'isi_q4', questionText: 'How satisfied are you with your current sleep pattern?', scale: ['Very satisfied', 'Satisfied', 'Neutral', 'Dissatisfied', 'Very dissatisfied'], min: 0, max: 4 },
+  { id: 'isi_q5', questionText: 'How noticeable to others is your sleep problem in terms of impairing quality of life?', scale: ISI_SCALE, min: 0, max: 4 },
+  { id: 'isi_q6', questionText: 'How worried/distressed are you about your current sleep problem?', scale: ISI_SCALE, min: 0, max: 4 },
+  { id: 'isi_q7', questionText: 'To what extent does your sleep problem interfere with daily functioning?', scale: ISI_SCALE, min: 0, max: 4 },
+];
+
+// PHQ-2: 2 items, same scale as PHQ-9 (items 1 and 2)
+export const PHQ2_QUESTIONS: StandardizedQuestion[] = [
+  { id: 'phq2_q1', questionText: 'Little interest or pleasure in doing things', scale: PHQ9_SCALE, min: 0, max: 3 },
+  { id: 'phq2_q2', questionText: 'Feeling down, depressed, or hopeless', scale: PHQ9_SCALE, min: 0, max: 3 },
+];
+
+// GAD-2: 2 items, same scale as GAD-7 (items 1 and 2)
+export const GAD2_QUESTIONS: StandardizedQuestion[] = [
+  { id: 'gad2_q1', questionText: 'Feeling nervous, anxious, or on edge', scale: PHQ9_SCALE, min: 0, max: 3 },
+  { id: 'gad2_q2', questionText: 'Not being able to stop or control worrying', scale: PHQ9_SCALE, min: 0, max: 3 },
+];
+
+// CAT-Q (Camouflaging Autistic Traits Questionnaire): 1-7 scale (Strongly disagree to Strongly agree). Hull et al.
+const CATQ_SCALE = ['Strongly disagree', 'Disagree', 'Somewhat disagree', 'Neither agree nor disagree', 'Somewhat agree', 'Agree', 'Strongly agree'];
+
+export const CATQ_QUESTIONS: StandardizedQuestion[] = [
+  { id: 'catq_q1', questionText: 'When I am interacting with someone, I deliberately copy their body language or facial expressions', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q2', questionText: 'I monitor my body language or facial expressions so that I appear relaxed', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q3', questionText: 'I rarely feel the need to put on an act in order to get through a social situation', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q4', questionText: 'I have developed a script to follow in social situations (for example, a list of questions or topics of conversation)', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q5', questionText: 'I will repeat phrases that I have heard others say in the exact same way that I first heard them', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q6', questionText: 'I adjust my body language or facial expressions so that I appear interested by the person I am interacting with', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q7', questionText: "In social situations, I feel like I'm 'performing' rather than being myself", scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q8', questionText: 'In my own social interactions, I use behaviours that I have learned from watching other people interacting', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q9', questionText: 'I always think about the impression I make on other people', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q10', questionText: 'I need the support of other people in order to socialise', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q11', questionText: 'I practice my facial expressions and body language to make sure they look natural', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q12', questionText: "I don't feel the need to make eye contact with other people if I don't want to", scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q13', questionText: 'I have to force myself to interact with people when I am in social situations', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q14', questionText: 'I have tried to improve my understanding of social skills by watching other people', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q15', questionText: 'I monitor my body language or facial expressions so that I appear interested by the person I am interacting with', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q16', questionText: 'When in social situations, I try to find ways to avoid interacting with others', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q17', questionText: 'I have researched the rules of social interactions (for example, by studying psychology or reading books on human behaviour) to improve my own social skills', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q18', questionText: 'I am always aware of the impression I make on other people', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q19', questionText: 'I feel free to be myself when I am with other people', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q20', questionText: 'I learn how people use their bodies and faces to interact by watching television or films, or by reading fiction', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q21', questionText: 'I adjust my body language or facial expressions so that I appear relaxed', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q22', questionText: 'When talking to other people, I feel like the conversation flows naturally', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q23', questionText: 'I have spent time learning social skills from television shows and films, and try to use these in my interactions', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q24', questionText: 'In social interactions, I do not pay attention to what my face or body are doing', scale: CATQ_SCALE, min: 1, max: 7 },
+  { id: 'catq_q25', questionText: "In social situations, I feel like I am pretending to be 'normal'", scale: CATQ_SCALE, min: 1, max: 7 },
+];
+
+// RAADS-14: 0-3 scale (True now and when young, True only now, True only when I was younger, Never true)
+const RAADS14_SCALE = ['True now and when young', 'True only now', 'True only when I was younger', 'Never true'];
+
+export const RAADS14_QUESTIONS: StandardizedQuestion[] = [
+  { id: 'raads14_q1', questionText: 'It is difficult for me to understand how other people are feeling when we are talking', scale: RAADS14_SCALE, min: 0, max: 3 },
+  { id: 'raads14_q2', questionText: 'Some ordinary textures that do not bother others feel very offensive when they touch my skin', scale: RAADS14_SCALE, min: 0, max: 3 },
+  { id: 'raads14_q3', questionText: 'It is very difficult for me to work and function in groups', scale: RAADS14_SCALE, min: 0, max: 3 },
+  { id: 'raads14_q4', questionText: 'It is difficult to figure out what other people expect of me', scale: RAADS14_SCALE, min: 0, max: 3 },
+  { id: 'raads14_q5', questionText: "I often don't know how to act in social situations", scale: RAADS14_SCALE, min: 0, max: 3 },
+  { id: 'raads14_q6', questionText: 'I can chat and make small talk with people', scale: RAADS14_SCALE, min: 0, max: 3 },
+  { id: 'raads14_q7', questionText: 'When I feel overwhelmed by my senses, I have to isolate myself to shut them down', scale: RAADS14_SCALE, min: 0, max: 3 },
+  { id: 'raads14_q8', questionText: 'How to make friends and socialize is a mystery to me', scale: RAADS14_SCALE, min: 0, max: 3 },
+  { id: 'raads14_q9', questionText: 'When talking to someone, I have a hard time telling when it is my turn to talk or to listen', scale: RAADS14_SCALE, min: 0, max: 3 },
+  { id: 'raads14_q10', questionText: 'Sometimes I have to cover my ears to block out painful noises (like vacuum cleaners or people talking too much or too loudly)', scale: RAADS14_SCALE, min: 0, max: 3 },
+  { id: 'raads14_q11', questionText: 'It can be very hard to read someone\'s face, hand, and body movements when we are talking', scale: RAADS14_SCALE, min: 0, max: 3 },
+  { id: 'raads14_q12', questionText: 'I focus on details rather than the overall idea', scale: RAADS14_SCALE, min: 0, max: 3 },
+  { id: 'raads14_q13', questionText: 'I take things too literally, so I often miss what people are trying to say', scale: RAADS14_SCALE, min: 0, max: 3 },
+  { id: 'raads14_q14', questionText: 'I get extremely upset when the way I like to do things is suddenly changed', scale: RAADS14_SCALE, min: 0, max: 3 },
+];
+
+// SPSQ-10: 10-item brief sensory sensitivity scale, 0-6 scale
+const SPSQ10_SCALE = ['Not at all', 'Slightly', 'A little', 'Moderately', 'Quite a bit', 'Very much', 'Extremely'];
+
+export const SPSQ10_QUESTIONS: StandardizedQuestion[] = [
+  { id: 'spsq10_q1', questionText: 'I notice subtle sensory stimuli that others seem to miss', scale: SPSQ10_SCALE, min: 0, max: 6 },
+  { id: 'spsq10_q2', questionText: 'Sensory input (sounds, lights, textures) affects my emotional state strongly', scale: SPSQ10_SCALE, min: 0, max: 6 },
+  { id: 'spsq10_q3', questionText: 'I experience discomfort from certain textures, sounds, or lights', scale: SPSQ10_SCALE, min: 0, max: 6 },
+  { id: 'spsq10_q4', questionText: 'I feel overwhelmed when there is a lot of sensory input at once', scale: SPSQ10_SCALE, min: 0, max: 6 },
+  { id: 'spsq10_q5', questionText: 'I am more sensitive to sensory stimuli than most people I know', scale: SPSQ10_SCALE, min: 0, max: 6 },
+  { id: 'spsq10_q6', questionText: 'Unexpected or sudden sensory input can startle or distress me', scale: SPSQ10_SCALE, min: 0, max: 6 },
+  { id: 'spsq10_q7', questionText: 'I need to limit my exposure to certain environments due to sensory sensitivity', scale: SPSQ10_SCALE, min: 0, max: 6 },
+  { id: 'spsq10_q8', questionText: 'Sensory experiences can make me feel irritable or anxious', scale: SPSQ10_SCALE, min: 0, max: 6 },
+  { id: 'spsq10_q9', questionText: 'I am easily overstimulated by busy or noisy environments', scale: SPSQ10_SCALE, min: 0, max: 6 },
+  { id: 'spsq10_q10', questionText: 'After intense sensory experiences, I need time to recover', scale: SPSQ10_SCALE, min: 0, max: 6 },
+];
+
+// Sensory overload brief: 5 items, custom scale (0-4 or similar)
+const OVERLOAD_SCALE = ['Never', 'Rarely', 'Sometimes', 'Often', 'Always'];
+
+export const OVERLOAD_QUESTIONS: StandardizedQuestion[] = [
+  { id: 'overload_q1', questionText: 'I feel overwhelmed by sensory input (sounds, lights, textures) often', scale: OVERLOAD_SCALE, min: 0, max: 4 },
+  { id: 'overload_q2', questionText: 'I need to avoid certain environments due to sensory overload', scale: OVERLOAD_SCALE, min: 0, max: 4 },
+  { id: 'overload_q3', questionText: 'After busy environments I need significant recovery time', scale: OVERLOAD_SCALE, min: 0, max: 4 },
+  { id: 'overload_q4', questionText: 'Sensory input affects my ability to concentrate', scale: OVERLOAD_SCALE, min: 0, max: 4 },
+  { id: 'overload_q5', questionText: 'I experience sensory overload at least weekly', scale: OVERLOAD_SCALE, min: 0, max: 4 },
+];
+
+// Interoception brief: 6 items, based on MAIA (body awareness, noticing sensations, emotional-body connection). 0-5 scale
+const INTERO_SCALE = ['Never', 'Rarely', 'Sometimes', 'Often', 'Very often', 'Always'];
+
+export const INTERO_QUESTIONS: StandardizedQuestion[] = [
+  { id: 'intero_q1', questionText: 'I notice body sensations when I am relaxed or calm', scale: INTERO_SCALE, min: 0, max: 5 },
+  { id: 'intero_q2', questionText: 'I notice when my body feels tense or relaxed', scale: INTERO_SCALE, min: 0, max: 5 },
+  { id: 'intero_q3', questionText: 'I notice how my body changes when I feel different emotions', scale: INTERO_SCALE, min: 0, max: 5 },
+  { id: 'intero_q4', questionText: 'I can pay attention to my breathing or heartbeat without being distracted', scale: INTERO_SCALE, min: 0, max: 5 },
+  { id: 'intero_q5', questionText: 'I am aware of how my body feels when I am stressed', scale: INTERO_SCALE, min: 0, max: 5 },
+  { id: 'intero_q6', questionText: 'I notice the connection between my physical sensations and my emotional state', scale: INTERO_SCALE, min: 0, max: 5 },
+];
+
+// Burnout brief: 5 items, based on MBI-GS (emotional exhaustion, cynicism, efficacy). 0-6 scale
+const BURNOUT_SCALE = ['Never', 'A few times a year', 'Once a month', 'A few times a month', 'Once a week', 'A few times a week', 'Every day'];
+
+export const BURNOUT_QUESTIONS: StandardizedQuestion[] = [
+  { id: 'burnout_q1', questionText: 'I feel emotionally drained by my work (or daily responsibilities)', scale: BURNOUT_SCALE, min: 0, max: 6 },
+  { id: 'burnout_q2', questionText: 'I feel used up at the end of the day', scale: BURNOUT_SCALE, min: 0, max: 6 },
+  { id: 'burnout_q3', questionText: 'I have become less interested in my work (or daily activities)', scale: BURNOUT_SCALE, min: 0, max: 6 },
+  { id: 'burnout_q4', questionText: 'I have become less enthusiastic about my work (or daily activities)', scale: BURNOUT_SCALE, min: 0, max: 6 },
+  { id: 'burnout_q5', questionText: 'I can effectively solve the problems that arise in my work (or daily life)', scale: BURNOUT_SCALE, min: 0, max: 6 },
+];
+
 export function getQuestionsForAssessment(assessmentId: string): StandardizedQuestion[] {
   switch (assessmentId) {
     case 'phq9': return PHQ9_QUESTIONS;
@@ -171,6 +313,16 @@ export function getQuestionsForAssessment(assessmentId: string): StandardizedQue
     case 'pcl5': return PCL5_QUESTIONS;
     case 'ace': return ACE_QUESTIONS;
     case 'eq5d': return EQ5D_QUESTIONS;
+    case 'aq10': return AQ10_QUESTIONS;
+    case 'isi': return ISI_QUESTIONS;
+    case 'phq2': return PHQ2_QUESTIONS;
+    case 'gad2': return GAD2_QUESTIONS;
+    case 'catq': return CATQ_QUESTIONS;
+    case 'raads14': return RAADS14_QUESTIONS;
+    case 'spsq10': return SPSQ10_QUESTIONS;
+    case 'overload': return OVERLOAD_QUESTIONS;
+    case 'intero': return INTERO_QUESTIONS;
+    case 'burnout': return BURNOUT_QUESTIONS;
     default: return [];
   }
 }

@@ -7,6 +7,7 @@ import Dashboard from './pages/Dashboard';
 import Purchase from './pages/Purchase';
 import Questionnaire from './pages/Questionnaire';
 import Report from './pages/Report';
+import Progress from './pages/Progress';
 import ReportPreview from './pages/ReportPreview';
 import TherapistDashboard from './pages/TherapistDashboard';
 import AdminDashboard from './pages/AdminDashboard';
@@ -61,6 +62,7 @@ export default function App() {
         <Route path="purchase" element={<Purchase />} />
         <Route path="questionnaire/:responseId" element={<Questionnaire />} />
         <Route path="report/:id" element={<Report />} />
+        <Route path="progress" element={<Progress />} />
         <Route
           path="report/preview"
           element={

@@ -1,0 +1,74 @@
+{
+  "nav": {
+    "dashboard": "Dashboard",
+    "purchase": "Purchase",
+    "profile": "Profile",
+    "logout": "Logout",
+    "logo": "Soulful Sensory Lab"
+  },
+  "dashboard": {
+    "welcome": "Welcome, {{name}}",
+    "yourReports": "Your Reports",
+    "yourCodes": "Your Access Codes",
+    "noReports": "No reports yet.",
+    "purchaseLink": "Purchase an access code",
+    "viewReport": "View Report",
+    "noCodes": "No codes.",
+    "available": "Available",
+    "used": "Used",
+    "viewProgress": "View Progress & History",
+    "paymentSuccess": "Payment successful! Your access code(s) have been sent to your email."
+  },
+  "progress": {
+    "title": "Progress & History",
+    "subtitle": "Track your sensory profile and mental health over time.",
+    "timeline": "Report Timeline",
+    "compare": "Compare",
+    "runComparison": "Run Comparison",
+    "comparisonResults": "Comparison Results",
+    "mentalHealthOverTime": "Mental Health Index Over Time",
+    "backToDashboard": "Back to Dashboard",
+    "needTwoReports": "You need at least 2 reports to view progress."
+  },
+  "report": {
+    "title": "Sensory Profile Report",
+    "viewPdf": "View PDF",
+    "downloadPdf": "Download PDF",
+    "toolkitPdf": "Toolkit PDF",
+    "exportFhir": "Export FHIR",
+    "opening": "Opening...",
+    "downloading": "Downloading...",
+    "exporting": "Exporting..."
+  },
+  "therapist": {
+    "dashboard": "Therapist Dashboard",
+    "patients": "Patients",
+    "analytics": "Analytics",
+    "requestBulkCodes": "Request Bulk Codes",
+    "requestCodes": "Request Codes",
+    "submitting": "Submitting...",
+    "yourPatients": "Your assigned patients. View questionnaire status and reports.",
+    "noPatients": "No patients in the system yet.",
+    "questionnaireComplete": "Questionnaire completed",
+    "notYetTaken": "Not yet taken",
+    "generateCode": "Generate Code",
+    "generating": "Generating...",
+    "viewReport": "View Report",
+    "viewProgress": "View Progress",
+    "reportsCount": "{{count}} report(s)",
+    "practiceAnalytics": "Practice Analytics",
+    "totalPatients": "Total Patients",
+    "totalReports": "Total Reports",
+    "reportsLast30Days": "Reports (Last 30 Days)",
+    "avgMentalHealthIndex": "Avg Mental Health Index",
+    "referralSuggested": "Referral Suggested (AQ-10/RAADS-14)",
+    "dominantQuadrants": "Dominant Quadrants",
+    "clinicalFlags": "Clinical Flags",
+    "loadingAnalytics": "Loading analytics..."
+  },
+  "common": {
+    "loading": "Loading...",
+    "error": "Error",
+    "accessDenied": "Access denied"
+  }
+}

@@ -1,10 +1,13 @@
 import { Outlet } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import LanguageSelector from './LanguageSelector';
 import styles from './Layout.module.css';
 
 export default function Layout() {
   const { user, logout } = useAuth();
+  const { t } = useTranslation();
 
   return (
     <div className={styles.layout}>
@@ -13,23 +16,24 @@ export default function Layout() {
         style={{ background: 'linear-gradient(90deg, #7dd3a0 0%, #a7f3d0 50%, #bbf7d0 100%)' }}
       >
         <Link to="/dashboard" className={styles.logo}>
-          Soulful Sensory Lab
+          {t('nav.logo')}
         </Link>
         <nav className={styles.nav}>
-          {user?.role === 'ADMIN' && <Link to="/admin">Dashboard</Link>}
-          {user?.role === 'THERAPIST' && <Link to="/therapist">Dashboard</Link>}
+          {user?.role === 'ADMIN' && <Link to="/admin">{t('nav.dashboard')}</Link>}
+          {user?.role === 'THERAPIST' && <Link to="/therapist">{t('nav.dashboard')}</Link>}
           {user?.role === 'PATIENT' && (
             <>
-              <Link to="/dashboard">Dashboard</Link>
-              <Link to="/purchase">Purchase</Link>
+              <Link to="/dashboard">{t('nav.dashboard')}</Link>
+              <Link to="/purchase">{t('nav.purchase')}</Link>
             </>
           )}
-          <Link to="/profile">Profile</Link>
+          <Link to="/profile">{t('nav.profile')}</Link>
+          <LanguageSelector />
           <span className={styles.user}>
             {user?.firstName} {user?.lastName}
           </span>
           <button onClick={logout} className={styles.logout}>
-            Logout
+            {t('nav.logout')}
           </button>
         </nav>
       </header>
