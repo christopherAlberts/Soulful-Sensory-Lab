@@ -104,3 +104,17 @@
 .demo p {
   margin: 0.25rem 0 0;
 }
+
+@media (max-width: 480px) {
+  .page {
+    padding: 0.75rem;
+  }
+
+  .card {
+    padding: 1.5rem;
+  }
+
+  .card h1 {
+    font-size: 1.35rem;
+  }
+}

@@ -78,6 +78,20 @@
   opacity: 0.7;
 }
 
+@media (max-width: 768px) {
+  .page h1 {
+    font-size: 1.35rem;
+  }
+
+  .card {
+    padding: 1rem;
+  }
+
+  .form button {
+    width: 100%;
+  }
+}
+
 .success {
   background: var(--success-bg);
   color: var(--success);

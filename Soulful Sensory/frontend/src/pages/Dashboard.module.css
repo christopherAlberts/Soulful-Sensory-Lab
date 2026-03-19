@@ -79,3 +79,31 @@
   font-size: 1rem;
   letter-spacing: 0.1em;
 }
+
+@media (max-width: 768px) {
+  .dashboard h1 {
+    font-size: 1.4rem;
+  }
+
+  .section {
+    padding: 1rem;
+  }
+
+  .reportCard,
+  .codeCard {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+    text-align: left;
+  }
+
+  .reportCard .btn,
+  .codeCard .btn {
+    align-self: flex-start;
+  }
+
+  .codeCard code {
+    word-break: break-all;
+    font-size: 0.9rem;
+  }
+}

@@ -17,7 +17,9 @@ export default function Purchase() {
     try {
       const r = await api<{ success: boolean; questionnaireResponseId: string; completed: boolean }>('/codes/redeem', {
         method: 'POST',
-        body: JSON.stringify({ code: code.trim().toUpperCase().replace(/\s/g, '') }),
+        body: JSON.stringify({
+          code: code.trim().toUpperCase().replace(/\s/g, ''),
+        }),
       });
       if (r.completed) {
         setMessage({ type: 'success', text: 'You already completed this questionnaire. View your report in the dashboard.' });

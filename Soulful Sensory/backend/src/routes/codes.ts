@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { PrismaClient } from '@prisma/client';
 import { authenticate, requireRole } from '../middleware/auth';
 import { Role } from '@prisma/client';
+import { parseAssessmentsJson, buildSectionOrder } from '../config/assessments';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -66,10 +67,24 @@ router.post('/redeem',
       });
     }
 
+    const assessments = accessCode.assessmentsJson
+      ? parseAssessmentsJson(accessCode.assessmentsJson)
+      : await prisma.systemSettings
+          .findUnique({ where: { key: 'default_assessments' } })
+          .then((s) => parseAssessmentsJson(s?.value ?? null));
+
+    const orderMode = await prisma.systemSettings
+      .findUnique({ where: { key: 'questionnaire_order' } })
+      .then((s) => (s?.value === 'random' ? 'random' : 'specific'));
+
+    const sectionOrder = buildSectionOrder(assessments, orderMode);
+
     const response = await prisma.questionnaireResponse.create({
       data: {
         userId: req.user!.userId,
         accessCodeId: accessCode.id,
+        assessmentsJson: JSON.stringify(assessments),
+        sectionOrderJson: JSON.stringify(sectionOrder),
       },
     });
 
@@ -90,7 +105,14 @@ router.get('/my', authenticate, async (req, res) => {
 });
 
 router.post('/generate', authenticate, requireRole(Role.ADMIN), async (req, res) => {
-  const { count = 1, expiresAt } = req.body;
+  const { count = 1, expiresAt, assessments } = req.body;
+  const assessmentsList = Array.isArray(assessments) && assessments.length > 0
+    ? assessments
+    : await prisma.systemSettings
+        .findUnique({ where: { key: 'default_assessments' } })
+        .then((s) => parseAssessmentsJson(s?.value ?? null));
+  const assessmentsJson = JSON.stringify(assessmentsList);
+
   const codes: string[] = [];
   const created = [];
 
@@ -104,6 +126,7 @@ router.post('/generate', authenticate, requireRole(Role.ADMIN), async (req, res)
       data: {
         code,
         expiresAt: expiresAt ? new Date(expiresAt) : null,
+        assessmentsJson,
       },
     });
     created.push(ac);

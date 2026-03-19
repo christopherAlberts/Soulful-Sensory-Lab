@@ -204,6 +204,28 @@
   padding: 0 0.25rem;
 }
 
+@media (max-width: 768px) {
+  .page {
+    padding: 0 0.5rem;
+  }
+
+  .card {
+    padding: 1.25rem;
+  }
+
+  .card h2 {
+    font-size: 1.1rem;
+  }
+
+  .actions {
+    flex-direction: column;
+  }
+
+  .actions button {
+    width: 100%;
+  }
+}
+
 @media (max-width: 600px) {
   .scale {
     gap: 0.5rem;

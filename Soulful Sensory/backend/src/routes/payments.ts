@@ -96,6 +96,10 @@ export async function webhookHandler(req: express.Request, res: express.Response
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) return res.status(200).send();
 
+    const defaultAssessments = await prisma.systemSettings
+      .findUnique({ where: { key: 'default_assessments' } })
+      .then((s) => s?.value ?? JSON.stringify(['sensory', 'sentiment']));
+
     const codes: string[] = [];
     for (let i = 0; i < quantity; i++) {
       let code = generateCode();
@@ -103,7 +107,7 @@ export async function webhookHandler(req: express.Request, res: express.Response
         code = generateCode();
       }
       await prisma.accessCode.create({
-        data: { code, userId: user.id },
+        data: { code, userId: user.id, assessmentsJson: defaultAssessments },
       });
       codes.push(code);
     }

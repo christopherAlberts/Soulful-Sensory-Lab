@@ -19,9 +19,20 @@ export interface CategoryScores {
   interpretation: string;
 }
 
+/** Dunn (1997) Sensory Profile quadrant model */
+export interface SensoryQuadrantScores {
+  lowRegistration: number;   // low seeking + low avoidance (high threshold, passive)
+  sensationSeeking: number; // high seeking + low avoidance (high threshold, active)
+  sensorySensitivity: number; // low seeking + high avoidance (low threshold, passive)
+  sensationAvoiding: number; // high avoidance (low threshold, active)
+  dominantQuadrant: 'lowRegistration' | 'sensationSeeking' | 'sensorySensitivity' | 'sensationAvoiding' | 'balanced';
+  interpretation: string;
+}
+
 export interface ScoringResult {
   categories: Record<SensoryCategory, CategoryScores>;
   raw: Record<string, { seeking: number; avoidance: number }>;
+  sensoryQuadrants?: SensoryQuadrantScores;
 }
 
 function adjustScore(response: number, reverseScoring: boolean): number {
@@ -99,5 +110,58 @@ export function calculateScores(questions: QuestionWithResponse[]): ScoringResul
     };
   }
 
-  return { categories: categoryScores, raw };
+  const sensoryQuadrants = computeSensoryQuadrants(categoryScores);
+
+  return { categories: categoryScores, raw, sensoryQuadrants };
+}
+
+/** Dunn (1997) quadrant model: maps seeking/avoidance patterns to four quadrants */
+function computeSensoryQuadrants(
+  categoryScores: Record<SensoryCategory, CategoryScores>
+): SensoryQuadrantScores {
+  const cats = Object.values(SensoryCategory);
+  let sumSeek = 0, sumAvoid = 0, n = 0;
+  for (const c of cats) {
+    const s = categoryScores[c];
+    if (!s) continue;
+    sumSeek += s.seekingNormalized;
+    sumAvoid += s.avoidanceNormalized;
+    n++;
+  }
+  const avgSeek = n > 0 ? sumSeek / n : 0;
+  const avgAvoid = n > 0 ? sumAvoid / n : 0;
+
+  // Quadrant scores (0-100): Dunn model mapping
+  // Low Registration: high threshold, passive = both low
+  const lowRegistration = Math.round(Math.min(100, ((100 - avgSeek) * (100 - avgAvoid)) / 100));
+  // Sensation Seeking: high threshold, active = high seek, low avoid
+  const sensationSeeking = Math.round(Math.min(100, (avgSeek * (100 - avgAvoid)) / 100));
+  // Sensory Sensitivity: low threshold, passive = low seek, high avoid
+  const sensorySensitivity = Math.round(Math.min(100, (avgAvoid * (100 - avgSeek)) / 100));
+  // Sensation Avoiding: low threshold, active = high avoid
+  const sensationAvoiding = Math.round(Math.min(100, avgAvoid));
+
+  const quadrants = [
+    { id: 'lowRegistration' as const, score: lowRegistration },
+    { id: 'sensationSeeking' as const, score: sensationSeeking },
+    { id: 'sensorySensitivity' as const, score: sensorySensitivity },
+    { id: 'sensationAvoiding' as const, score: sensationAvoiding },
+  ];
+  const sorted = [...quadrants].sort((a, b) => b.score - a.score);
+  const dominant = sorted[0].score >= 35 ? sorted[0].id : 'balanced';
+
+  let interpretation = 'Balanced sensory processing.';
+  if (dominant === 'lowRegistration') interpretation = 'Low registration pattern: may not notice sensory input readily.';
+  else if (dominant === 'sensationSeeking') interpretation = 'Sensation seeking pattern: actively seeks sensory input.';
+  else if (dominant === 'sensorySensitivity') interpretation = 'Sensory sensitivity pattern: notices input easily and may avoid.';
+  else if (dominant === 'sensationAvoiding') interpretation = 'Sensation avoiding pattern: actively avoids sensory input.';
+
+  return {
+    lowRegistration,
+    sensationSeeking,
+    sensorySensitivity,
+    sensationAvoiding,
+    dominantQuadrant: dominant,
+    interpretation,
+  };
 }

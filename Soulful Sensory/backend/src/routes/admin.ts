@@ -4,7 +4,6 @@ import crypto from 'crypto';
 import { body, validationResult } from 'express-validator';
 import { PrismaClient, Role } from '@prisma/client';
 import { authenticate, requireRole } from '../middleware/auth';
-
 const router = Router();
 const prisma = new PrismaClient();
 
@@ -108,13 +107,48 @@ router.get('/settings', async (_req, res) => {
   res.json(map);
 });
 
+router.put('/default-assessments', async (req, res) => {
+  const { assessments } = req.body;
+  if (!assessments || !Array.isArray(assessments) || assessments.length === 0) {
+    return res.status(400).json({ error: 'assessments must be a non-empty array' });
+  }
+  const { ASSESSMENT_IDS } = await import('../config/assessments');
+  const valid = assessments.filter((id: string) => ASSESSMENT_IDS.includes(id as any));
+  if (valid.length === 0) {
+    return res.status(400).json({ error: 'No valid assessment IDs' });
+  }
+  await prisma.systemSettings.upsert({
+    where: { key: 'default_assessments' },
+    create: { key: 'default_assessments', value: JSON.stringify(valid) },
+    update: { value: JSON.stringify(valid) },
+  });
+  res.json({ success: true });
+});
+
 router.put('/settings', async (req, res) => {
-  const { payments_enabled, default_price_cents, therapist_discount } = req.body;
+  const { payments_enabled, default_price_cents, therapist_discount, default_assessments, questionnaire_order } = req.body;
+
+  // Normalize default_assessments: accept array or JSON string
+  let daValue: string | null = null;
+  if (default_assessments != null) {
+    if (Array.isArray(default_assessments)) {
+      daValue = JSON.stringify(default_assessments);
+    } else if (typeof default_assessments === 'string') {
+      try {
+        const parsed = JSON.parse(default_assessments);
+        daValue = Array.isArray(parsed) ? JSON.stringify(parsed) : null;
+      } catch {
+        daValue = null;
+      }
+    }
+  }
 
   const updates = [
     payments_enabled != null && { key: 'payments_enabled', value: String(payments_enabled) },
     default_price_cents != null && { key: 'default_price_cents', value: String(default_price_cents) },
     therapist_discount != null && { key: 'therapist_discount', value: String(therapist_discount) },
+    daValue != null && { key: 'default_assessments', value: daValue },
+    questionnaire_order != null && ['specific', 'random'].includes(questionnaire_order) && { key: 'questionnaire_order', value: String(questionnaire_order) },
   ].filter(Boolean) as { key: string; value: string }[];
 
   for (const u of updates) {
@@ -196,6 +230,10 @@ router.post('/code-requests/:id/fulfill', async (req, res) => {
     return res.status(404).json({ error: 'Request not found or already fulfilled' });
   }
 
+  const assessmentsJson = request.assessmentsJson
+    ? request.assessmentsJson
+    : (await prisma.systemSettings.findUnique({ where: { key: 'default_assessments' } }))?.value
+    ?? JSON.stringify(['sensory', 'sentiment']);
   const codes: string[] = [];
   for (let i = 0; i < request.quantity; i++) {
     let code = generateCode();
@@ -203,7 +241,7 @@ router.post('/code-requests/:id/fulfill', async (req, res) => {
       code = generateCode();
     }
     codes.push(code);
-    await prisma.accessCode.create({ data: { code } });
+    await prisma.accessCode.create({ data: { code, assessmentsJson } });
   }
 
   await prisma.codeRequest.update({

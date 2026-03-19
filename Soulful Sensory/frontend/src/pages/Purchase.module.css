@@ -107,3 +107,13 @@
   border-radius: var(--radius);
   margin-top: 1rem;
 }
+
+@media (max-width: 768px) {
+  .page h1 {
+    font-size: 1.35rem;
+  }
+
+  .card {
+    padding: 1rem;
+  }
+}

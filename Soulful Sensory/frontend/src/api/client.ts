@@ -62,12 +62,21 @@ export async function api<T>(
   }
 }
 
-export function apiBlob(path: string): Promise<Blob> {
+export async function apiBlob(path: string): Promise<Blob> {
   const token = getToken();
-  return fetch(`${API}${path.startsWith('/') ? path : '/' + path}`, {
+  const res = await fetch(`${API}${path.startsWith('/') ? path : '/' + path}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
-  }).then((r) => {
-    if (!r.ok) throw new Error('Download failed');
-    return r.blob();
   });
+  if (!res.ok) {
+    let msg = 'Download failed';
+    try {
+      const text = await res.text();
+      if (text?.trim().startsWith('{')) {
+        const err = JSON.parse(text);
+        msg = err.error || err.message || msg;
+      }
+    } catch { /* ignore */ }
+    throw new Error(msg);
+  }
+  return res.blob();
 }

@@ -3,9 +3,59 @@ import { PrismaClient } from '@prisma/client';
 import { authenticate, requireRole } from '../middleware/auth';
 import { Role } from '@prisma/client';
 import { generatePDF } from '../services/pdfReport';
+import { generateReportRecommendations } from '../services/reportRecommendations';
+import { buildSampleReportData } from '../services/sampleReportData';
+import { ASSESSMENT_IDS } from '../config/assessments';
 
 const router = Router();
 const prisma = new PrismaClient();
+
+// Preview JSON - must be before /:id routes
+router.get('/preview', authenticate, requireRole(Role.ADMIN), async (req, res) => {
+  const assessmentsParam = req.query.assessments as string | undefined;
+  const assessments = assessmentsParam
+    ? assessmentsParam.split(',').map((s) => s.trim()).filter((id) => ASSESSMENT_IDS.includes(id as any))
+    : ['sensory', 'sentiment'];
+
+  const { scores, sentimentScores, additionalScores } = buildSampleReportData(assessments.length > 0 ? assessments : ['sensory', 'sentiment']);
+  const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores);
+
+  res.json({
+    patientName: 'Sample Patient (Preview)',
+    createdAt: new Date().toISOString(),
+    scores,
+    sentimentScores,
+    additionalScores,
+    recommendations,
+    therapistNotes: [],
+    followUpResponses: [],
+  });
+});
+
+// Preview PDF - must be before /:id routes
+router.get('/preview/pdf', authenticate, requireRole(Role.ADMIN), async (req, res) => {
+  const assessmentsParam = req.query.assessments as string | undefined;
+  const assessments = assessmentsParam
+    ? assessmentsParam.split(',').map((s) => s.trim()).filter((id) => ASSESSMENT_IDS.includes(id as any))
+    : ['sensory', 'sentiment'];
+
+  const { scores, sentimentScores, additionalScores } = buildSampleReportData(assessments.length > 0 ? assessments : ['sensory', 'sentiment']);
+  const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores);
+
+  const pdf = await generatePDF(
+    'Sample Patient (Preview)',
+    new Date().toLocaleDateString(),
+    scores,
+    undefined,
+    sentimentScores,
+    additionalScores,
+    recommendations
+  );
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', 'inline; filename="soulful-sensory-report-preview.pdf"');
+  res.send(pdf);
+});
 
 router.get('/', authenticate, async (req, res) => {
   const user = await prisma.user.findUnique({
@@ -75,11 +125,28 @@ router.get('/:id', authenticate, async (req, res) => {
       followUpText: r.followUpText,
     })) ?? [];
 
+  const sentimentScores = report.sentimentScoresJson
+    ? JSON.parse(report.sentimentScoresJson)
+    : null;
+
+  const additionalScores = report.additionalScoresJson
+    ? JSON.parse(report.additionalScoresJson)
+    : null;
+
+  const recommendations = generateReportRecommendations(
+    scores,
+    sentimentScores,
+    additionalScores
+  );
+
   res.json({
     id: report.id,
     createdAt: report.createdAt,
     patientName: `${report.patientProfile.user.firstName} ${report.patientProfile.user.lastName}`,
     scores,
+    sentimentScores,
+    additionalScores,
+    recommendations,
     therapistNotes: report.therapistNotes,
     followUpResponses,
   });
@@ -114,12 +181,28 @@ router.get('/:id/pdf', authenticate, async (req, res) => {
   const therapistNotes = report.therapistNotes
     .map((n) => n.content)
     .join('\n\n');
+  const sentimentScores = report.sentimentScoresJson
+    ? (JSON.parse(report.sentimentScoresJson) as import('../services/pdfReport').SentimentResult)
+    : null;
+
+  const additionalScores = report.additionalScoresJson
+    ? (JSON.parse(report.additionalScoresJson) as import('../services/pdfReport').AdditionalScores)
+    : null;
+
+  const recommendations = generateReportRecommendations(
+    scores,
+    sentimentScores,
+    additionalScores
+  );
 
   const pdf = await generatePDF(
     patientName,
     new Date(report.createdAt).toLocaleDateString(),
     scores,
-    therapistNotes || undefined
+    therapistNotes || undefined,
+    sentimentScores,
+    additionalScores,
+    recommendations
   );
 
   res.setHeader('Content-Type', 'application/pdf');

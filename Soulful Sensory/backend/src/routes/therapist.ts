@@ -1,10 +1,21 @@
 import { Router } from 'express';
+import crypto from 'crypto';
 import { PrismaClient } from '@prisma/client';
 import { authenticate, requireRole } from '../middleware/auth';
 import { Role } from '@prisma/client';
+import { parseAssessmentsJson, ASSESSMENT_IDS } from '../config/assessments';
 
 const router = Router();
 const prisma = new PrismaClient();
+
+function generateCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 8; i++) {
+    code += chars[crypto.randomInt(0, chars.length)];
+  }
+  return `${code.slice(0, 4)}-${code.slice(4)}`;
+}
 
 router.use(authenticate);
 router.use(requireRole(Role.THERAPIST));
@@ -98,7 +109,7 @@ router.get('/reports', async (req, res) => {
 });
 
 router.post('/code-request', async (req, res) => {
-  const { quantity = 10 } = req.body;
+  const { quantity = 10, assessments } = req.body;
 
   const tp = await prisma.therapistProfile.findUnique({
     where: { userId: req.user!.userId },
@@ -108,15 +119,70 @@ router.post('/code-request', async (req, res) => {
     return res.status(404).json({ error: 'Therapist profile not found' });
   }
 
+  const assessmentsList = Array.isArray(assessments) && assessments.length > 0
+    ? assessments.filter((id: string) => ASSESSMENT_IDS.includes(id as any))
+    : null;
+
   const request = await prisma.codeRequest.create({
     data: {
       therapistId: tp.id,
       quantity: Math.min(quantity, 100),
+      assessmentsJson: assessmentsList ? JSON.stringify(assessmentsList) : null,
       status: 'pending',
     },
   });
 
   res.status(201).json(request);
+});
+
+router.post('/generate-code-for-patient', async (req, res) => {
+  const { patientId, assessments } = req.body;
+
+  const tp = await prisma.therapistProfile.findUnique({
+    where: { userId: req.user!.userId },
+  });
+
+  if (!tp) {
+    return res.status(404).json({ error: 'Therapist profile not found' });
+  }
+
+  const patient = await prisma.patientProfile.findFirst({
+    where: { id: patientId, therapistId: tp.id },
+    include: { user: { select: { id: true, firstName: true, lastName: true } } },
+  });
+
+  if (!patient) {
+    return res.status(404).json({ error: 'Patient not found or not assigned to you' });
+  }
+
+  const assessmentsList = Array.isArray(assessments) && assessments.length > 0
+    ? assessments.filter((id: string) => ASSESSMENT_IDS.includes(id as any))
+    : await prisma.systemSettings
+        .findUnique({ where: { key: 'default_assessments' } })
+        .then((s) => parseAssessmentsJson(s?.value ?? null));
+
+  if (!assessmentsList || assessmentsList.length === 0) {
+    return res.status(400).json({ error: 'At least one assessment must be selected' });
+  }
+
+  let code = generateCode();
+  while (await prisma.accessCode.findUnique({ where: { code } })) {
+    code = generateCode();
+  }
+
+  const accessCode = await prisma.accessCode.create({
+    data: {
+      code,
+      userId: patient.user.id,
+      assessmentsJson: JSON.stringify(assessmentsList),
+    },
+  });
+
+  res.status(201).json({
+    code: accessCode.code,
+    patientName: `${patient.user.firstName} ${patient.user.lastName}`,
+    assessments: assessmentsList,
+  });
 });
 
 export { router as therapistRouter };

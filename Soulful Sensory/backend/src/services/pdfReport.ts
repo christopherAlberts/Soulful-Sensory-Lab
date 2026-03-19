@@ -1,6 +1,7 @@
 import PDFDocument from 'pdfkit';
 import { SensoryCategory } from '@prisma/client';
-import { ScoringResult } from './scoring';
+import { ScoringResult, SensoryQuadrantScores } from './scoring';
+import type { ReportRecommendations } from './reportRecommendations';
 
 const CATEGORY_LABELS: Record<SensoryCategory, string> = {
   VISUAL: 'Visual',
@@ -29,11 +30,38 @@ function deg2rad(deg: number): number {
   return (deg * Math.PI) / 180;
 }
 
+export interface SentimentResult {
+  depressionScore: number;
+  overallMood: number;
+  interpretation: string;
+  moodLabel: string;
+  summary: string;
+}
+
+export interface AdditionalScores {
+  phq9?: { total: number; interpretation: string; interpretationText: string; clinicalFlags?: string[] };
+  gad7?: { total: number; interpretation: string; interpretationText: string };
+  pss4?: { total: number; interpretation: string; interpretationText: string };
+  who5?: { rawTotal: number; index: number; interpretation: string; interpretationText: string };
+  k10?: { total: number; interpretation: string; interpretationText: string };
+  cdrisc10?: { total: number; interpretation: string; interpretationText: string };
+  rosenberg?: { total: number; interpretation: string; interpretationText: string };
+  pcl5?: { total: number; interpretation: string; interpretationText: string; probablePtsd?: boolean };
+  ace?: { total: number; interpretation: string; interpretationText: string };
+  eq5d?: { dimensions: Record<string, number>; indexScore: number; interpretation: string };
+  clinicalFlags?: { suicideRisk?: boolean; probablePtsd?: boolean; highAce?: boolean; combinedAnxietyDepression?: boolean };
+  compositeMentalHealth?: { index: number; components: string[]; interpretation: string };
+  sensoryMentalHealthCorrelation?: { insights: string[]; summary: string };
+}
+
 export function generatePDF(
   patientName: string,
   testDate: string,
   scores: ScoringResult,
-  therapistNotes?: string
+  therapistNotes?: string,
+  sentimentScores?: SentimentResult | null,
+  additionalScores?: AdditionalScores | null,
+  recommendations?: ReportRecommendations | null
 ): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ margin: 50, size: 'A4' });
@@ -50,7 +78,21 @@ export function generatePDF(
     doc.fontSize(12).fillColor(COLORS.text);
     doc.text(`Patient: ${patientName}`);
     doc.text(`Test Date: ${testDate}`);
-    doc.moveDown(1.5);
+    doc.moveDown(0.5);
+
+    // At a glance
+    if (scores.sensoryQuadrants || sentimentScores || (additionalScores && (additionalScores.compositeMentalHealth || additionalScores.phq9 || additionalScores.gad7))) {
+      doc.fontSize(11).fillColor(COLORS.secondary).text('At a Glance');
+      doc.fontSize(10).fillColor(COLORS.text);
+      const glance: string[] = [];
+      if (scores.sensoryQuadrants) glance.push(`Sensory: ${scores.sensoryQuadrants.dominantQuadrant.replace(/([A-Z])/g, ' $1').trim()}`);
+      if (sentimentScores) glance.push(`Mood: ${sentimentScores.moodLabel.charAt(0).toUpperCase() + sentimentScores.moodLabel.slice(1)}`);
+      if (additionalScores?.compositeMentalHealth) glance.push(`Mental health index: ${additionalScores.compositeMentalHealth.index}/100`);
+      if (additionalScores?.phq9) glance.push(`PHQ-9: ${additionalScores.phq9.total}/27`);
+      if (additionalScores?.gad7) glance.push(`GAD-7: ${additionalScores.gad7.total}/21`);
+      doc.text(glance.join('  |  '));
+      doc.moveDown(1);
+    }
 
     // Radar Chart
     doc.fontSize(14).fillColor(COLORS.primary).text('Radar Chart');
@@ -155,6 +197,18 @@ export function generatePDF(
     doc.fillColor(COLORS.text).text('Avoidance (bottom)', barStartX + 94, doc.y - 7);
     doc.moveDown(1);
 
+    if (scores.sensoryQuadrants) {
+      doc.moveDown(0.5);
+      doc.fontSize(14).fillColor(COLORS.primary).text('Sensory Quadrant Model (Dunn 1997)');
+      doc.moveDown(0.5);
+      doc.fontSize(10).fillColor(COLORS.text);
+      const q = scores.sensoryQuadrants as SensoryQuadrantScores;
+      doc.text(`Low Registration: ${q.lowRegistration} | Sensation Seeking: ${q.sensationSeeking} | Sensory Sensitivity: ${q.sensorySensitivity} | Sensation Avoiding: ${q.sensationAvoiding}`);
+      doc.text(`Dominant: ${q.dominantQuadrant.replace(/([A-Z])/g, ' $1').trim()}`);
+      doc.text(`Interpretation: ${q.interpretation}`);
+      doc.moveDown(0.5);
+    }
+
     doc.fontSize(14).fillColor(COLORS.primary).text('Summary Overview');
     doc.moveDown(0.5);
     doc.fontSize(10).fillColor(COLORS.text);
@@ -181,6 +235,120 @@ export function generatePDF(
       doc.text(`  Avoidance: ${s.avoidanceNormalized}% (${s.avoidanceClassification})`);
       doc.text(`  Interpretation: ${s.interpretation}`);
       doc.moveDown(0.5);
+    }
+
+    if (sentimentScores) {
+      doc.moveDown(1);
+      doc.fontSize(14).fillColor(COLORS.primary).text('Mood Assessment');
+      doc.moveDown(0.5);
+      doc.fontSize(10).fillColor(COLORS.text);
+      doc.text(`Overall mood: ${sentimentScores.moodLabel.charAt(0).toUpperCase() + sentimentScores.moodLabel.slice(1)}`);
+      doc.text(`Interpretation: ${sentimentScores.interpretation}`);
+      doc.text(sentimentScores.summary);
+      doc.moveDown(0.5);
+    }
+
+    if (additionalScores && Object.keys(additionalScores).length > 0) {
+      if (additionalScores.compositeMentalHealth) {
+        doc.moveDown(1);
+        doc.fontSize(14).fillColor(COLORS.primary).text('Composite Mental Health Index');
+        doc.moveDown(0.5);
+        doc.fontSize(10).fillColor(COLORS.text);
+        doc.text(`Index: ${additionalScores.compositeMentalHealth.index}/100 - ${additionalScores.compositeMentalHealth.interpretation}`);
+        doc.text(`Based on: ${additionalScores.compositeMentalHealth.components.join(', ')}`);
+        doc.moveDown(0.5);
+      }
+      const flags = additionalScores.clinicalFlags;
+      if (flags && (flags.suicideRisk || flags.probablePtsd || flags.highAce || flags.combinedAnxietyDepression)) {
+        doc.fontSize(14).fillColor('#b91c1c').text('Clinical Flags');
+        doc.moveDown(0.5);
+        doc.fontSize(10).fillColor(COLORS.text);
+        if (flags.suicideRisk) doc.text('• PHQ-9 item 9 endorsed — assess suicide risk');
+        if (flags.probablePtsd) doc.text('• PCL-5 suggests probable PTSD — consider diagnostic assessment');
+        if (flags.highAce) doc.text('• High ACE score — trauma-informed care may be beneficial');
+        if (flags.combinedAnxietyDepression) doc.text('• Combined anxiety and depression — comprehensive assessment recommended');
+        doc.moveDown(0.5);
+      }
+      if (additionalScores.sensoryMentalHealthCorrelation) {
+        doc.fontSize(14).fillColor(COLORS.primary).text('Sensory–Mental Health Correlation');
+        doc.moveDown(0.5);
+        doc.fontSize(10).fillColor(COLORS.text);
+        doc.text(additionalScores.sensoryMentalHealthCorrelation.summary);
+        doc.moveDown(0.5);
+      }
+      doc.moveDown(1);
+      doc.fontSize(14).fillColor(COLORS.primary).text('Additional Assessments');
+      doc.moveDown(0.5);
+      doc.fontSize(10).fillColor(COLORS.text);
+      if (additionalScores.phq9) {
+        doc.text(`PHQ-9 (Depression): ${additionalScores.phq9.total}/27 - ${additionalScores.phq9.interpretationText}`);
+        if (additionalScores.phq9.clinicalFlags?.length) {
+          additionalScores.phq9.clinicalFlags.forEach((f) => doc.text(`  • ${f}`));
+        }
+      }
+      if (additionalScores.gad7) doc.text(`GAD-7 (Anxiety): ${additionalScores.gad7.total}/21 - ${additionalScores.gad7.interpretationText}`);
+      if (additionalScores.pss4) doc.text(`PSS-4 (Stress): ${additionalScores.pss4.total}/16 - ${additionalScores.pss4.interpretationText}`);
+      if (additionalScores.who5) doc.text(`WHO-5 (Well-being): ${additionalScores.who5.index}/100 - ${additionalScores.who5.interpretationText}`);
+      if (additionalScores.k10) doc.text(`K10 (Distress): ${additionalScores.k10.total}/50 - ${additionalScores.k10.interpretationText}`);
+      if (additionalScores.cdrisc10) doc.text(`CD-RISC-10 (Resilience): ${additionalScores.cdrisc10.total}/40 - ${additionalScores.cdrisc10.interpretationText}`);
+      if (additionalScores.rosenberg) doc.text(`Rosenberg (Self-Esteem): ${additionalScores.rosenberg.total}/30 - ${additionalScores.rosenberg.interpretationText}`);
+      if (additionalScores.pcl5) doc.text(`PCL-5 (PTSD): ${additionalScores.pcl5.total}/80${additionalScores.pcl5.probablePtsd ? ' • Probable PTSD' : ''} - ${additionalScores.pcl5.interpretationText}`);
+      if (additionalScores.ace) doc.text(`ACE (Trauma): ${additionalScores.ace.total}/10 - ${additionalScores.ace.interpretationText}`);
+      if (additionalScores.eq5d) {
+        doc.text(`EQ-5D-5L (Quality of Life): ${additionalScores.eq5d.indexScore}/100 - ${additionalScores.eq5d.interpretation}`);
+        if (additionalScores.eq5d.dimensions && Object.keys(additionalScores.eq5d.dimensions).length > 0) {
+          const dims = Object.entries(additionalScores.eq5d.dimensions)
+            .map(([k, v]) => `${k.replace(/([A-Z])/g, ' $1').trim()}: ${v}`)
+            .join(', ');
+          doc.text(`  Dimensions (1–5): ${dims}`);
+        }
+      }
+      doc.moveDown(0.5);
+    }
+
+    if (recommendations) {
+      doc.moveDown(1);
+      doc.fontSize(14).fillColor(COLORS.primary).text('Executive Summary & Recommendations');
+      doc.moveDown(0.5);
+      doc.fontSize(10).fillColor(COLORS.text);
+      doc.text(recommendations.executiveSummary, { align: 'justify' });
+      doc.moveDown(0.5);
+      if (recommendations.prioritizedRecommendations?.length) {
+        doc.fontSize(11).fillColor(COLORS.secondary).text('Prioritized Recommendations');
+        doc.fontSize(10).fillColor(COLORS.text);
+        recommendations.prioritizedRecommendations.forEach((r) => doc.text(`• ${r}`));
+        doc.moveDown(0.5);
+      }
+      if (recommendations.keyStrengths?.length) {
+        doc.fontSize(11).fillColor(COLORS.secondary).text('Key Strengths');
+        doc.fontSize(10).fillColor(COLORS.text);
+        recommendations.keyStrengths.forEach((s) => doc.text(`• ${s}`));
+        doc.moveDown(0.5);
+      }
+      if (recommendations.concerns?.length) {
+        doc.fontSize(11).fillColor('#b91c1c').text('Clinical Concerns');
+        doc.fontSize(10).fillColor(COLORS.text);
+        recommendations.concerns.forEach((c) => doc.text(`• ${c}`));
+        doc.moveDown(0.5);
+      }
+      if (recommendations.treatmentSuggestions?.length) {
+        doc.fontSize(11).fillColor(COLORS.secondary).text('Treatment Suggestions');
+        doc.fontSize(10).fillColor(COLORS.text);
+        recommendations.treatmentSuggestions.forEach((t) => doc.text(`• ${t}`));
+        doc.moveDown(0.5);
+      }
+      if (recommendations.nextSteps?.length) {
+        doc.fontSize(11).fillColor(COLORS.secondary).text('Suggested Next Steps');
+        doc.fontSize(10).fillColor(COLORS.text);
+        recommendations.nextSteps.forEach((n) => doc.text(`• ${n}`));
+        doc.moveDown(0.5);
+      }
+      if (recommendations.sensoryInterventions?.length) {
+        doc.fontSize(11).fillColor(COLORS.secondary).text('Sensory Interventions');
+        doc.fontSize(10).fillColor(COLORS.text);
+        recommendations.sensoryInterventions.forEach((s) => doc.text(`• ${s}`));
+        doc.moveDown(0.5);
+      }
     }
 
     if (therapistNotes) {

@@ -1,7 +1,14 @@
 import { Router } from 'express';
-import { PrismaClient, SensoryCategory } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
 import { authenticate } from '../middleware/auth';
 import { calculateScores } from '../services/scoring';
+import { calculateSentiment } from '../services/sentiment';
+import { scoreStandardizedAssessments, computeSensoryMentalHealthCorrelation } from '../services/assessmentScoring';
+import { parseAssessmentsJson, includesAssessment, parseSectionOrderJson } from '../config/assessments';
+import { getQuestionsForAssessment } from '../config/standardizedAssessments';
+
+const STANDARDIZED_IDS = ['phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'pcl5', 'ace', 'eq5d'] as const;
+
 const router = Router();
 const prisma = new PrismaClient();
 
@@ -23,11 +30,15 @@ router.get('/:responseId', authenticate, async (req, res) => {
     return res.status(404).json({ error: 'Questionnaire not found' });
   }
 
+  const assessments = parseAssessmentsJson(response.assessmentsJson);
+  const includeSentiment = includesAssessment(assessments, 'sentiment');
+
   if (response.completedAt) {
     return res.json({
       completed: true,
       responses: response.questionResponses,
       completedAt: response.completedAt,
+      assessments,
     });
   }
 
@@ -58,20 +69,61 @@ router.get('/:responseId', authenticate, async (req, res) => {
     }
   }
 
+  const includeSensory = includesAssessment(assessments, 'sensory');
   const allQuestions: typeof questions = [];
-  for (const q of questions) {
-    if (!passesBranching(q)) continue;
-    allQuestions.push(q);
-    const subs = subQuestions.filter((s) => s.parentQuestionId === q.id);
-    for (const sub of subs) allQuestions.push(sub);
+  if (includeSensory) {
+    for (const q of questions) {
+      if (!passesBranching(q)) continue;
+      allQuestions.push(q);
+      const subs = subQuestions.filter((s) => s.parentQuestionId === q.id);
+      for (const sub of subs) allQuestions.push(sub);
+    }
   }
 
   const unanswered = allQuestions.filter((q) => !answeredMap[q.id]);
+
+  const moodQuestions = includeSentiment
+    ? (await prisma.moodQuestion.findMany({
+        where: { isActive: true },
+        orderBy: { orderIndex: 'asc' },
+      })).map((q) => {
+        const scale = JSON.parse(q.scaleLabels || '[]') as string[];
+        return {
+          id: q.id,
+          questionText: q.questionText,
+          scale,
+          min: 1,
+          max: scale.length,
+          scoringKey: q.scoringKey,
+        };
+      })
+    : null;
+
+  const standardizedQuestions: Record<string, { id: string; questionText: string; scale: string[]; min: number; max: number }[]> = {};
+  for (const aid of STANDARDIZED_IDS) {
+    if (includesAssessment(assessments, aid)) {
+      standardizedQuestions[aid] = getQuestionsForAssessment(aid);
+    }
+  }
+
+  let standardizedAnswers: Record<string, Record<string, number>> = {};
+  if (response.standardizedResponsesJson) {
+    try {
+      standardizedAnswers = JSON.parse(response.standardizedResponsesJson);
+    } catch { /* ignore */ }
+  }
+
+  const sectionOrder = parseSectionOrderJson(response.sectionOrderJson, assessments);
 
   res.json({
     completed: false,
     questions: unanswered,
     answered: response.questionResponses,
+    assessments,
+    sectionOrder,
+    sentimentQuestions: moodQuestions,
+    standardizedQuestions: Object.keys(standardizedQuestions).length > 0 ? standardizedQuestions : undefined,
+    standardizedAnswers: Object.keys(standardizedAnswers).length > 0 ? standardizedAnswers : undefined,
   });
 });
 
@@ -125,8 +177,95 @@ router.post('/:responseId/answer', authenticate, async (req, res) => {
   res.json({ success: true });
 });
 
+router.post('/:responseId/sentiment', authenticate, async (req, res) => {
+  const { responseId } = req.params;
+  const { moodDepression, moodInterest, moodOverall } = req.body;
+
+  if (
+    typeof moodDepression !== 'number' || moodDepression < 1 || moodDepression > 4 ||
+    typeof moodInterest !== 'number' || moodInterest < 1 || moodInterest > 4 ||
+    typeof moodOverall !== 'number' || moodOverall < 1 || moodOverall > 5
+  ) {
+    return res.status(400).json({ error: 'Invalid sentiment values. moodDepression/moodInterest: 1-4, moodOverall: 1-5' });
+  }
+
+  const qr = await prisma.questionnaireResponse.findFirst({
+    where: {
+      id: responseId,
+      userId: req.user!.userId,
+    },
+  });
+
+  if (!qr) {
+    return res.status(404).json({ error: 'Questionnaire not found' });
+  }
+
+  if (qr.completedAt) {
+    return res.status(400).json({ error: 'Questionnaire already completed' });
+  }
+
+  const assessments = parseAssessmentsJson(qr.assessmentsJson);
+  if (!includesAssessment(assessments, 'sentiment')) {
+    return res.status(400).json({ error: 'Sentiment section not included for this questionnaire' });
+  }
+
+  const sentimentResponses = { moodDepression, moodInterest, moodOverall };
+  await prisma.questionnaireResponse.update({
+    where: { id: responseId },
+    data: { sentimentResponsesJson: JSON.stringify(sentimentResponses) },
+  });
+
+  res.json({ success: true });
+});
+
+router.post('/:responseId/standardized', authenticate, async (req, res) => {
+  const { responseId } = req.params;
+  const { assessmentId, responses } = req.body;
+
+  if (!assessmentId || typeof assessmentId !== 'string' || !STANDARDIZED_IDS.includes(assessmentId as typeof STANDARDIZED_IDS[number])) {
+    return res.status(400).json({ error: 'Invalid assessmentId. Must be one of: phq9, gad7, pss4, who5' });
+  }
+  if (!responses || typeof responses !== 'object' || Array.isArray(responses)) {
+    return res.status(400).json({ error: 'responses must be an object mapping question ids to numbers' });
+  }
+
+  const qr = await prisma.questionnaireResponse.findFirst({
+    where: { id: responseId, userId: req.user!.userId },
+  });
+  if (!qr) return res.status(404).json({ error: 'Questionnaire not found' });
+  if (qr.completedAt) return res.status(400).json({ error: 'Questionnaire already completed' });
+
+  const assessments = parseAssessmentsJson(qr.assessmentsJson);
+  if (!includesAssessment(assessments, assessmentId as typeof STANDARDIZED_IDS[number])) {
+    return res.status(400).json({ error: `Assessment ${assessmentId} not included for this questionnaire` });
+  }
+
+  const questions = getQuestionsForAssessment(assessmentId as 'phq9' | 'gad7' | 'pss4' | 'who5');
+  for (const q of questions) {
+    const v = responses[q.id];
+    if (typeof v !== 'number' || v < q.min || v > q.max) {
+      return res.status(400).json({ error: `Invalid response for ${q.id}: must be ${q.min}-${q.max}` });
+    }
+  }
+
+  let existing: Record<string, Record<string, number>> = {};
+  if (qr.standardizedResponsesJson) {
+    try {
+      existing = JSON.parse(qr.standardizedResponsesJson);
+    } catch { /* ignore */ }
+  }
+  existing[assessmentId] = responses as Record<string, number>;
+  await prisma.questionnaireResponse.update({
+    where: { id: responseId },
+    data: { standardizedResponsesJson: JSON.stringify(existing) },
+  });
+
+  res.json({ success: true });
+});
+
 router.post('/:responseId/complete', authenticate, async (req, res) => {
   const { responseId } = req.params;
+  const { sentiment: sentimentFromBody, standardized: standardizedFromBody } = req.body;
 
   const qr = await prisma.questionnaireResponse.findFirst({
     where: {
@@ -174,11 +313,16 @@ router.post('/:responseId/complete', authenticate, async (req, res) => {
     }
   }
 
+  const assessments = parseAssessmentsJson(qr.assessmentsJson);
+  const includeSensoryInComplete = includesAssessment(assessments, 'sensory');
+
   const required: string[] = [];
-  for (const q of questions) {
-    if (!passesBranching(q)) continue;
-    required.push(q.id);
-    subQuestions.filter((s) => s.parentQuestionId === q.id).forEach((s) => required.push(s.id));
+  if (includeSensoryInComplete) {
+    for (const q of questions) {
+      if (!passesBranching(q)) continue;
+      required.push(q.id);
+      subQuestions.filter((s) => s.parentQuestionId === q.id).forEach((s) => required.push(s.id));
+    }
   }
 
   const answeredIds = new Set(qr.questionResponses.map((r) => r.questionId));
@@ -190,6 +334,26 @@ router.post('/:responseId/complete', authenticate, async (req, res) => {
       answered: qr.questionResponses.length,
       total: required.length,
     });
+  }
+  const requiredStandardized = STANDARDIZED_IDS.filter((id) => includesAssessment(assessments, id));
+  let standardizedResponses: Record<string, Record<string, number>> = standardizedFromBody || {};
+  if (qr.standardizedResponsesJson) {
+    try {
+      standardizedResponses = { ...JSON.parse(qr.standardizedResponsesJson), ...standardizedResponses };
+    } catch { /* ignore */ }
+  }
+  for (const aid of requiredStandardized) {
+    const stdQuestions = getQuestionsForAssessment(aid);
+    const answers = standardizedResponses[aid];
+    if (!answers) {
+      return res.status(400).json({ error: `Please complete the ${aid.toUpperCase()} assessment before finishing` });
+    }
+    for (const q of stdQuestions) {
+      const v = answers[q.id];
+      if (typeof v !== 'number' || v < q.min || v > q.max) {
+        return res.status(400).json({ error: `Please answer all ${aid.toUpperCase()} questions` });
+      }
+    }
   }
 
   const withResponses = qr.questionResponses.map((qr) => ({
@@ -222,12 +386,51 @@ router.post('/:responseId/complete', authenticate, async (req, res) => {
     return res.status(500).json({ error: 'Patient profile not found' });
   }
 
+  let sentimentScoresJson: string | null = null;
+  if (includesAssessment(assessments, 'sentiment')) {
+    let sentimentResponses: { moodDepression?: number; moodInterest?: number; moodOverall?: number } | null = null;
+    const rawSentiment = sentimentFromBody || (qr.sentimentResponsesJson ? (() => { try { return JSON.parse(qr.sentimentResponsesJson!); } catch { return null; } })() : null);
+    if (rawSentiment && typeof rawSentiment.moodDepression === 'number' && typeof rawSentiment.moodInterest === 'number' && typeof rawSentiment.moodOverall === 'number') {
+      sentimentResponses = rawSentiment;
+    } else if (rawSentiment && typeof rawSentiment === 'object' && !Array.isArray(rawSentiment)) {
+      const moodQuestions = await prisma.moodQuestion.findMany({
+        where: { isActive: true, scoringKey: { not: null } },
+      });
+      const byKey: Record<string, number> = {};
+      for (const q of moodQuestions) {
+        if (q.scoringKey && typeof rawSentiment[q.id] === 'number') {
+          byKey[q.scoringKey] = rawSentiment[q.id];
+        }
+      }
+      if (Object.keys(byKey).length > 0) {
+        sentimentResponses = {
+          moodDepression: byKey.moodDepression,
+          moodInterest: byKey.moodInterest,
+          moodOverall: byKey.moodOverall,
+        };
+      }
+    }
+    if (sentimentResponses) {
+      const sentimentResult = calculateSentiment(sentimentResponses);
+      if (sentimentResult) {
+        sentimentScoresJson = JSON.stringify(sentimentResult);
+      }
+    }
+  }
+
+  const additionalScores = scoreStandardizedAssessments(assessments, standardizedResponses);
+  const correlation = computeSensoryMentalHealthCorrelation(scores.sensoryQuadrants, additionalScores);
+  if (correlation) additionalScores.sensoryMentalHealthCorrelation = correlation;
+  const additionalScoresJson = Object.keys(additionalScores).length > 0 ? JSON.stringify(additionalScores) : null;
+
   const report = await prisma.report.create({
     data: {
       patientProfileId: patientProfile.id,
       questionnaireResponseId: responseId,
       accessCodeId: qr.accessCodeId,
       scoresJson: JSON.stringify(scores),
+      sentimentScoresJson,
+      additionalScoresJson,
     },
   });
 

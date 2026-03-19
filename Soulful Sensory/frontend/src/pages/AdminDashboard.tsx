@@ -1,7 +1,10 @@
 import { useEffect, useState, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import Toast from '../components/Toast';
 import Modal from '../components/Modal';
+import { ASSESSMENT_TYPES, ASSESSMENT_IDS, type AssessmentId } from '../config/assessments';
+import { STANDARDIZED_QUESTIONS } from '../config/standardizedAssessments';
 import styles from './AdminDashboard.module.css';
 
 const CATEGORIES = ['VISUAL', 'AUDITORY', 'TACTILE', 'PROPRIOCEPTIVE', 'VESTIBULAR', 'OLFACTORY', 'GUSTATORY'];
@@ -90,11 +93,18 @@ export default function AdminDashboard() {
     showIfValue: 4 as number | null,
   });
   const [questionModalOpen, setQuestionModalOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'settings' | 'therapists' | 'codes' | 'requests' | 'questions'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'settings' | 'therapists' | 'codes' | 'requests' | 'questionnaire'>('overview');
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [codeRequests, setCodeRequests] = useState<any[]>([]);
   const [questionCategoryFilter, setQuestionCategoryFilter] = useState<string>('');
   const [questionStatusFilter, setQuestionStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [defaultAssessments, setDefaultAssessments] = useState<AssessmentId[]>(['sensory', 'sentiment']);
+  const [questionnaireOrder, setQuestionnaireOrder] = useState<'specific' | 'random'>('specific');
+  const [questionnaireSubTab, setQuestionnaireSubTab] = useState<'sensory' | 'mood' | 'phq9' | 'gad7' | 'pss4' | 'who5' | 'k10' | 'cdrisc10' | 'rosenberg' | 'pcl5' | 'ace' | 'eq5d'>('sensory');
+  const [moodQuestions, setMoodQuestions] = useState<{ id: string; questionText: string; scale: string[]; scoringKey?: string | null; orderIndex: number; isActive: boolean }[]>([]);
+  const [moodQuestionModalOpen, setMoodQuestionModalOpen] = useState(false);
+  const [editingMoodQuestion, setEditingMoodQuestion] = useState<typeof moodQuestions[0] | null>(null);
+  const [newMoodQuestion, setNewMoodQuestion] = useState({ questionText: '', scaleLabels: '', scoringKey: '' as string });
 
   const loadTherapistsData = useCallback(() => {
     api<{ therapists: TherapistWithPatients[]; unassigned: UnassignedPatient[] }>('/admin/therapists-with-patients')
@@ -106,37 +116,119 @@ export default function AdminDashboard() {
     api<Question[]>('/questions/all').then(setQuestions).catch(console.error);
   };
 
+  const loadMoodQuestions = () => {
+    api<{ id: string; questionText: string; scale: string[]; scoringKey?: string | null; orderIndex: number; isActive: boolean }[]>('/mood-questions')
+      .then(setMoodQuestions)
+      .catch(() => setMoodQuestions([]));
+  };
+
   useEffect(() => {
     Promise.all([
       api<typeof stats>('/admin/dashboard'),
       api<Record<string, string>>('/admin/settings'),
       api<{ code: string; usedAt: string | null }[]>('/codes/admin'),
     ])
-      .then(([s, st, c]) => {
+      .then(async ([s, st, c]) => {
         setStats(s);
         setSettings(st);
+        let da: string[] = ['sensory', 'sentiment'];
+        try {
+          da = st.default_assessments ? JSON.parse(st.default_assessments) : da;
+        } catch { /* use default */ }
+        if (!Array.isArray(da) || da.length === 0) {
+          try {
+            const fallback = await api<{ assessments: string[] }>('/settings/default-assessments');
+            da = Array.isArray(fallback?.assessments) ? fallback.assessments : ['sensory', 'sentiment'];
+          } catch { /* use default */ }
+        }
+        setDefaultAssessments(da.filter((id: string) => ASSESSMENT_IDS.includes(id as AssessmentId)) as AssessmentId[]);
+        setQuestionnaireOrder((st.questionnaire_order === 'random' ? 'random' : 'specific'));
         setCodes((c as any).slice(0, 20) || []);
       })
       .catch(console.error)
       .finally(() => setLoading(false));
 
     loadTherapistsData();
-
-    loadQuestions();
   }, [loadTherapistsData]);
+
+  // Refetch settings when switching to Settings tab (ensures fresh data)
+  useEffect(() => {
+    if (activeTab !== 'settings') return;
+    (async () => {
+      try {
+        const st = await api<Record<string, string>>('/admin/settings');
+        setSettings(st);
+        try {
+          let da: string[] = st.default_assessments ? JSON.parse(st.default_assessments) : ['sensory', 'sentiment'];
+          if (!Array.isArray(da) || da.length === 0) {
+            try {
+              const fallback = await api<{ assessments: string[] }>('/settings/default-assessments');
+              da = Array.isArray(fallback?.assessments) ? fallback.assessments : ['sensory', 'sentiment'];
+            } catch {
+              da = ['sensory', 'sentiment'];
+            }
+          }
+          setDefaultAssessments(da.filter((id: string) => ASSESSMENT_IDS.includes(id as AssessmentId)) as AssessmentId[]);
+        } catch {
+          setDefaultAssessments(['sensory', 'sentiment']);
+        }
+        setQuestionnaireOrder((st.questionnaire_order === 'random' ? 'random' : 'specific'));
+      } catch (err) {
+        console.error('Failed to load settings', err);
+      }
+    })();
+  }, [activeTab]);
 
   useEffect(() => {
     if (activeTab === 'requests') {
       api<any[]>('/admin/code-requests').then(setCodeRequests).catch(() => setCodeRequests([]));
     }
+    if (activeTab === 'questionnaire') {
+      loadQuestions();
+      loadMoodQuestions();
+    }
   }, [activeTab]);
 
-  const updateSetting = async (key: string, value: string) => {
+  const updateSetting = async (key: string, value: string | string[]) => {
     await api('/admin/settings', {
       method: 'PUT',
       body: JSON.stringify({ [key]: value }),
     });
-    setSettings((prev) => ({ ...prev, [key]: value }));
+    setSettings((prev) => ({ ...prev, [key]: typeof value === 'string' ? value : JSON.stringify(value) }));
+  };
+
+  const toggleDefaultAssessment = (id: AssessmentId) => {
+    const next = defaultAssessments.includes(id)
+      ? defaultAssessments.filter((a) => a !== id)
+      : [...defaultAssessments, id];
+    if (next.length === 0) return; // require at least one assessment
+    setDefaultAssessments(next);
+  };
+
+  const selectAllAssessments = () => setDefaultAssessments([...ASSESSMENT_IDS]);
+
+  const saveDefaultAssessments = async () => {
+    const next = defaultAssessments;
+    if (next.length === 0) return;
+    try {
+      let saved = false;
+      for (const attempt of [
+        () => api('/admin/settings', { method: 'PUT', body: JSON.stringify({ default_assessments: next }) }),
+        () => api('/admin/default-assessments', { method: 'PUT', body: JSON.stringify({ assessments: next }) }),
+        () => api('/settings/default-assessments', { method: 'PUT', body: JSON.stringify({ assessments: next }) }),
+      ]) {
+        try {
+          await attempt();
+          saved = true;
+          break;
+        } catch { /* try next */ }
+      }
+      if (!saved) throw new Error('All save attempts failed');
+      setSettings((s) => ({ ...s, default_assessments: JSON.stringify(next) }));
+      setToast({ message: 'Assessment selection saved', type: 'success' });
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to save assessment selection', type: 'error' });
+    }
   };
 
   const createUser = async (e: React.FormEvent) => {
@@ -170,7 +262,7 @@ export default function AdminDashboard() {
     try {
       const r = await api<{ codes: { code: string }[] }>('/codes/generate', {
         method: 'POST',
-        body: JSON.stringify({ count: 5 }),
+        body: JSON.stringify({ count: 5, assessments: defaultAssessments }),
       });
       const allCodes = await api<{ code: string; usedAt: string | null }[]>('/codes/admin');
       setCodes((allCodes as any).slice(0, 20) || []);
@@ -241,6 +333,57 @@ export default function AdminDashboard() {
     }
   };
 
+  const saveMoodQuestion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const qText = editingMoodQuestion ? editingMoodQuestion.questionText : newMoodQuestion.questionText;
+    const scaleStr = editingMoodQuestion ? (editingMoodQuestion.scale?.join(', ') || '') : newMoodQuestion.scaleLabels;
+    const scaleLabels = scaleStr.split(/[,;]/).map((s) => s.trim()).filter(Boolean);
+    if (!qText.trim() || scaleLabels.length < 2) {
+      setToast({ message: 'Question text and at least 2 scale options required', type: 'error' });
+      return;
+    }
+    try {
+      if (editingMoodQuestion) {
+        await api(`/mood-questions/${editingMoodQuestion.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            questionText: qText.trim(),
+            scaleLabels,
+            scoringKey: (editingMoodQuestion?.scoringKey ?? newMoodQuestion.scoringKey) || null,
+          }),
+        });
+        setToast({ message: 'Mood question updated', type: 'success' });
+      } else {
+        await api('/mood-questions', {
+          method: 'POST',
+          body: JSON.stringify({
+            questionText: qText.trim(),
+            scaleLabels,
+            scoringKey: newMoodQuestion.scoringKey || null,
+          }),
+        });
+        setToast({ message: 'Mood question added', type: 'success' });
+      }
+      setMoodQuestionModalOpen(false);
+      setEditingMoodQuestion(null);
+      setNewMoodQuestion({ questionText: '', scaleLabels: '', scoringKey: '' });
+      loadMoodQuestions();
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to save', type: 'error' });
+    }
+  };
+
+  const deleteMoodQuestion = async (id: string) => {
+    if (!confirm('Delete this mood question?')) return;
+    try {
+      await api(`/mood-questions/${id}`, { method: 'DELETE' });
+      loadMoodQuestions();
+      setToast({ message: 'Mood question deleted', type: 'success' });
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to delete', type: 'error' });
+    }
+  };
+
   if (loading || !stats) {
     return <div className={styles.loading}>Loading...</div>;
   }
@@ -251,7 +394,22 @@ export default function AdminDashboard() {
     { id: 'therapists' as const, label: 'Therapists' },
     { id: 'codes' as const, label: 'Generate Codes' },
     { id: 'requests' as const, label: stats.pendingCodeRequests ? `Code Requests (${stats.pendingCodeRequests})` : 'Code Requests' },
-    { id: 'questions' as const, label: 'Questions' },
+    { id: 'questionnaire' as const, label: 'Questionnaire' },
+  ];
+
+  const questionnaireSubTabs = [
+    { id: 'sensory' as const, label: 'Sensory' },
+    { id: 'mood' as const, label: 'Mood' },
+    { id: 'phq9' as const, label: 'PHQ-9' },
+    { id: 'gad7' as const, label: 'GAD-7' },
+    { id: 'pss4' as const, label: 'PSS-4' },
+    { id: 'who5' as const, label: 'WHO-5' },
+    { id: 'k10' as const, label: 'K10' },
+    { id: 'cdrisc10' as const, label: 'CD-RISC-10' },
+    { id: 'rosenberg' as const, label: 'Rosenberg' },
+    { id: 'pcl5' as const, label: 'PCL-5' },
+    { id: 'ace' as const, label: 'ACE' },
+    { id: 'eq5d' as const, label: 'EQ-5D' },
   ];
 
   return (
@@ -265,6 +423,22 @@ export default function AdminDashboard() {
       )}
       <h1>Admin Dashboard</h1>
 
+      {/* Mobile: dropdown */}
+      <div className={styles.tabDropdown}>
+        <select
+          value={activeTab}
+          onChange={(e) => setActiveTab(e.target.value as typeof activeTab)}
+          aria-label="Select section"
+        >
+          {tabs.map((tab) => (
+            <option key={tab.id} value={tab.id}>
+              {tab.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Desktop: tab buttons */}
       <nav className={styles.tabs}>
         {tabs.map((tab) => (
           <button
@@ -277,6 +451,37 @@ export default function AdminDashboard() {
           </button>
         ))}
       </nav>
+
+      {/* Questionnaire subtabs */}
+      {activeTab === 'questionnaire' && (
+        <>
+          <div className={styles.subTabDropdown}>
+            <select
+              value={questionnaireSubTab}
+              onChange={(e) => setQuestionnaireSubTab(e.target.value as typeof questionnaireSubTab)}
+              aria-label="Select questionnaire type"
+            >
+              {questionnaireSubTabs.map((tab) => (
+                <option key={tab.id} value={tab.id}>
+                  {tab.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <nav className={styles.subTabs}>
+            {questionnaireSubTabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                className={`${styles.subTab} ${questionnaireSubTab === tab.id ? styles.subTabActive : ''}`}
+                onClick={() => setQuestionnaireSubTab(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
+        </>
+      )}
 
       {activeTab === 'overview' && (
         <div className={styles.tabPanel}>
@@ -324,6 +529,64 @@ export default function AdminDashboard() {
                   onChange={(e) => updateSetting('default_price_cents', e.target.value)}
                 />
               </label>
+              <div className={styles.assessmentSetting}>
+                <h3 className={styles.assessmentSettingTitle}>Default assessments for general questionnaire</h3>
+                <p className={styles.assessmentSettingHint}>Select which assessments patients receive when they purchase or redeem codes. At least one must be selected.</p>
+                <div className={styles.questionnaireOrderRow}>
+                  <span className={styles.settingLabel}>Question order</span>
+                  <select
+                    value={questionnaireOrder}
+                    onChange={(e) => {
+                      const v = e.target.value as 'specific' | 'random';
+                      setQuestionnaireOrder(v);
+                      updateSetting('questionnaire_order', v);
+                    }}
+                    className={styles.orderSelect}
+                  >
+                    <option value="specific">Specific order (Sensory → Mood → PHQ-9 → GAD-7 → PSS-4 → WHO-5)</option>
+                    <option value="random">Random order (assessment sections shuffled)</option>
+                  </select>
+                </div>
+                <div className={styles.assessmentActionsRow}>
+                  <button type="button" onClick={selectAllAssessments} className={styles.assessmentActionBtn}>
+                    Select All
+                  </button>
+                  <button type="button" onClick={saveDefaultAssessments} className={styles.saveAssessmentsBtn}>
+                    Save assessment selection
+                  </button>
+                </div>
+                <div className={styles.assessmentCheckboxesWithDescriptions}>
+                  {ASSESSMENT_IDS.map((id) => {
+                    const a = ASSESSMENT_TYPES[id];
+                    const desc = (a as { detailedDescription?: string; description: string }).detailedDescription
+                      ?? (a as { description: string }).description;
+                    return (
+                    <div key={id} className={styles.assessmentCheckboxItem}>
+                      <label className={styles.checkLabel}>
+                        <input
+                          type="checkbox"
+                          checked={defaultAssessments.includes(id)}
+                          onChange={() => toggleDefaultAssessment(id)}
+                        />
+                        <span className={styles.assessmentLabel}>{a.label}</span>
+                      </label>
+                      <p className={styles.assessmentDetailedDesc}>{desc}</p>
+                    </div>
+                    );
+                  })}
+                </div>
+                <div className={styles.previewReportRow}>
+                  <Link
+                    to={`/report/preview?assessments=${defaultAssessments.join(',')}`}
+                    className={styles.previewReportBtn}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Preview Report
+                  </Link>
+                  <span className={styles.previewReportHint}>See how a report will look with the selected assessments (opens in new tab)</span>
+                </div>
+              </div>
             </div>
           </section>
         </div>
@@ -462,6 +725,7 @@ export default function AdminDashboard() {
         <div className={styles.tabPanel}>
           <section className={styles.card}>
             <h2>Generate Codes</h2>
+            <p className={styles.hint}>Uses default assessments from Settings. Generated codes are for general use (not patient-specific).</p>
             <button onClick={generateCodes}>Generate 5 Codes</button>
             <div className={styles.codeList}>
               {codes.map((c: any, i) => (
@@ -475,11 +739,12 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {activeTab === 'questions' && (
+      {activeTab === 'questionnaire' && (
         <div className={styles.tabPanel}>
+          {questionnaireSubTab === 'sensory' && (
           <section className={styles.card}>
-            <h2>Questionnaire Questions</h2>
-            <p className={styles.hint}>Add, edit, or remove questions. Toggle active to hide from questionnaire.</p>
+            <h2 className={styles.sectionHeading}>Sensory Profile Questions</h2>
+            <p className={styles.hint}>Add, edit, or remove sensory questions. Toggle active to hide from questionnaire.</p>
 
             <div className={styles.questionFilters}>
               <label>
@@ -795,6 +1060,153 @@ export default function AdminDashboard() {
               })()}
             </div>
           </section>
+          )}
+
+          {questionnaireSubTab === 'mood' && (
+          <section className={styles.card}>
+            <h2 className={styles.sectionHeading}>Mood Assessment Questions</h2>
+            <p className={styles.hint}>Add, edit, or remove mood questions shown in the questionnaire. Use scoring key for questions that affect the mood interpretation (moodDepression, moodInterest, moodOverall).</p>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingMoodQuestion(null);
+                setNewMoodQuestion({ questionText: '', scaleLabels: '', scoringKey: '' });
+                setMoodQuestionModalOpen(true);
+              }}
+              className={styles.addQuestionBtn}
+            >
+              Add Mood Question
+            </button>
+
+            <Modal
+              isOpen={moodQuestionModalOpen}
+              onClose={() => {
+                setMoodQuestionModalOpen(false);
+                setEditingMoodQuestion(null);
+                setNewMoodQuestion({ questionText: '', scaleLabels: '', scoringKey: '' });
+              }}
+              title={editingMoodQuestion ? 'Edit Mood Question' : 'Add Mood Question'}
+            >
+              <form onSubmit={saveMoodQuestion} className={styles.questionModalForm}>
+                <div className={styles.formGroup}>
+                  <label>Question text</label>
+                  <input
+                    placeholder="e.g. Over the past 2 weeks, how often have you felt down?"
+                    value={editingMoodQuestion ? editingMoodQuestion.questionText : newMoodQuestion.questionText}
+                    onChange={(e) =>
+                      editingMoodQuestion
+                        ? setEditingMoodQuestion((q) => (q ? { ...q, questionText: e.target.value } : null))
+                        : setNewMoodQuestion((mq) => ({ ...mq, questionText: e.target.value }))
+                    }
+                    required
+                  />
+                </div>
+                <div className={styles.formGroup}>
+                  <label>Scale options (comma or semicolon separated)</label>
+                  <input
+                    placeholder="e.g. Not at all, Several days, More than half, Nearly every day"
+                    value={editingMoodQuestion ? editingMoodQuestion.scale?.join(', ') : newMoodQuestion.scaleLabels}
+                    onChange={(e) =>
+                      editingMoodQuestion
+                        ? setEditingMoodQuestion((q) => (q ? { ...q, scale: e.target.value.split(/[,;]/).map((s) => s.trim()).filter(Boolean) } : null))
+                        : setNewMoodQuestion((mq) => ({ ...mq, scaleLabels: e.target.value }))
+                    }
+                    required
+                  />
+                </div>
+                <div className={styles.formGroup}>
+                  <label>Scoring key <span className={styles.optional}>(optional – for mood interpretation)</span></label>
+                  <select
+                    value={editingMoodQuestion ? (editingMoodQuestion.scoringKey || '') : newMoodQuestion.scoringKey}
+                    onChange={(e) =>
+                      editingMoodQuestion
+                        ? setEditingMoodQuestion((q) => (q ? { ...q, scoringKey: e.target.value || null } : null))
+                        : setNewMoodQuestion((mq) => ({ ...mq, scoringKey: e.target.value }))
+                    }
+                  >
+                    <option value="">— None —</option>
+                    <option value="moodDepression">moodDepression</option>
+                    <option value="moodInterest">moodInterest</option>
+                    <option value="moodOverall">moodOverall</option>
+                  </select>
+                </div>
+                <div className={styles.formActions}>
+                  <button type="submit">{editingMoodQuestion ? 'Update' : 'Add'} Question</button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoodQuestionModalOpen(false);
+                      setEditingMoodQuestion(null);
+                    }}
+                    className={styles.cancelBtn}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </Modal>
+
+            <div className={styles.questionList}>
+              {moodQuestions.length === 0 ? (
+                <p className={styles.hint}>No mood questions yet. Add one to get started.</p>
+              ) : (
+                moodQuestions.map((q) => (
+                  <div key={q.id} className={styles.questionRow}>
+                    <div className={styles.questionContent}>
+                      <strong>{q.questionText}</strong>
+                      <span className={styles.questionMeta}>
+                        Scale: {q.scale?.join(' → ')} {q.scoringKey && `• Key: ${q.scoringKey}`}
+                      </span>
+                    </div>
+                    <div className={styles.questionActions}>
+                      <button
+                        onClick={() => {
+                          setEditingMoodQuestion(q);
+                          setNewMoodQuestion({
+                            questionText: q.questionText,
+                            scaleLabels: q.scale?.join(', ') || '',
+                            scoringKey: q.scoringKey || '',
+                          });
+                          setMoodQuestionModalOpen(true);
+                        }}
+                        className={styles.smallBtn}
+                      >
+                        Edit
+                      </button>
+                      <button onClick={() => deleteMoodQuestion(q.id)} className={styles.dangerBtn}>
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+          )}
+
+          {(() => {
+            const stdIds = ['phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'pcl5', 'ace', 'eq5d'] as const;
+            const subTab: typeof stdIds[number] | null = stdIds.includes(questionnaireSubTab as typeof stdIds[number]) ? (questionnaireSubTab as typeof stdIds[number]) : null;
+            if (!subTab) return null;
+            return (
+            <section className={styles.card} key="std">
+              <h2 className={styles.sectionHeading}>{ASSESSMENT_TYPES[subTab]?.label || subTab}</h2>
+              <p className={styles.hint}>
+                Standardized assessment — questions are fixed and cannot be edited. Enable/disable per patient code in Settings (default assessments) or when therapists generate codes.
+              </p>
+              <div className={styles.questionList}>
+                {(STANDARDIZED_QUESTIONS as Record<string, { id: string; questionText: string; scale: string[] }[]>)[subTab]?.map((q, i) => (
+                  <div key={q.id} className={styles.questionRow}>
+                    <div className={styles.questionContent}>
+                      <strong>{i + 1}. {q.questionText}</strong>
+                      <span className={styles.questionMeta}>Scale: {q.scale.join(' → ')}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+            );
+          })()}
         </div>
       )}
     </div>

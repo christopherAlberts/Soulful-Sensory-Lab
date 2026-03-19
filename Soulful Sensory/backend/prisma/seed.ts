@@ -106,12 +106,35 @@ async function main() {
     create: { key: 'therapist_discount', value: '20' },
   });
 
+  await prisma.systemSettings.upsert({
+    where: { key: 'default_assessments' },
+    update: {},
+    create: { key: 'default_assessments', value: JSON.stringify(['sensory', 'sentiment']) },
+  });
+
+  await prisma.systemSettings.upsert({
+    where: { key: 'questionnaire_order' },
+    update: {},
+    create: { key: 'questionnaire_order', value: 'specific' },
+  });
+
+  const moodQuestionCount = await prisma.moodQuestion.count();
+  if (moodQuestionCount === 0) {
+    await prisma.moodQuestion.createMany({
+      data: [
+        { questionText: 'Over the past 2 weeks, how often have you felt down, depressed, or hopeless?', scaleLabels: JSON.stringify(['Not at all', 'Several days', 'More than half the days', 'Nearly every day']), scoringKey: 'moodDepression', orderIndex: 0 },
+        { questionText: 'Over the past 2 weeks, how often have you felt little interest or pleasure in doing things?', scaleLabels: JSON.stringify(['Not at all', 'Several days', 'More than half the days', 'Nearly every day']), scoringKey: 'moodInterest', orderIndex: 1 },
+        { questionText: 'Right now, how would you rate your overall mood?', scaleLabels: JSON.stringify(['Very low', 'Low', 'Neutral', 'Good', 'Very good']), scoringKey: 'moodOverall', orderIndex: 2 },
+      ],
+    });
+  }
+
   // Create demo access code for patient
   const demoCode = 'DEMO-1234';
   const existingCode = await prisma.accessCode.findUnique({ where: { code: demoCode } });
   if (!existingCode) {
     await prisma.accessCode.create({
-      data: { code: demoCode, userId: patient.id },
+      data: { code: demoCode, userId: patient.id, assessmentsJson: JSON.stringify(['sensory', 'sentiment']) },
     });
     console.log('Demo code for patient: DEMO-1234');
   }

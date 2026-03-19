@@ -55,6 +55,16 @@
   font-size: 0.95rem;
 }
 
+.previewBanner {
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.25rem;
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border: 1px solid #f59e0b;
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+  color: #92400e;
+}
+
 .headerActions {
   display: flex;
   gap: 0.75rem;
@@ -99,12 +109,59 @@
   cursor: not-allowed;
 }
 
+.atGlanceCard {
+  background: linear-gradient(135deg, #f0fdfa 0%, #ccfbf1 100%);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+  border: 1px solid #5eead4;
+}
+
+.atGlanceCard h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  color: #0f766e;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.atGlanceGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.75rem 1.25rem;
+}
+
+.atGlanceItem {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.atGlanceLabel {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.atGlanceValue {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #0f766e;
+}
+
 .summaryCard {
   background: linear-gradient(135deg, var(--accent-soft) 0%, var(--bg-card) 100%);
   border-radius: var(--radius-lg);
   padding: 1.5rem;
   margin-bottom: 1.5rem;
   border: 1px solid var(--border);
+}
+
+.sectionIntro {
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  line-height: 1.5;
 }
 
 .summaryCard h2 {
@@ -127,6 +184,289 @@
   margin: 0;
   font-size: 0.9rem;
   color: var(--text-muted);
+}
+
+.sentimentCard {
+  background: linear-gradient(135deg, #fef3c7 0%, #fef9c3 50%, #fefce8 100%);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  border: 1px solid #fcd34d;
+}
+
+.sentimentCard h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  color: #92400e;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.sentimentLabel {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.sentimentInterpretation {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+}
+
+.assessmentBlock {
+  padding: 1rem 0;
+  border-bottom: 1px solid rgba(146, 64, 14, 0.2);
+}
+
+.assessmentBlock:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.assessmentBlock h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #92400e;
+}
+
+.clinicalFlagsInline {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+  font-size: 0.9rem;
+  color: #b45309;
+}
+
+.compositeCard {
+  background: linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  border: 1px solid #93c5fd;
+}
+
+.compositeCard h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  color: #1e40af;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.flagsCard {
+  background: linear-gradient(135deg, #fee2e2 0%, #fef2f2 100%);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  border: 1px solid #fca5a5;
+}
+
+.flagsCard h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  color: #b91c1c;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.flagsList {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: #991b1b;
+}
+
+.flagsList li {
+  margin-bottom: 0.35rem;
+}
+
+.recommendationsCard {
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 50%, #a7f3d0 100%);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  border: 1px solid #6ee7b7;
+}
+
+.recommendationsCard h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  color: #065f46;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.executiveSummary {
+  margin: 0 0 1.25rem;
+  font-size: 1.05rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.recommendationBlock {
+  margin-bottom: 1.25rem;
+}
+
+.recommendationBlock:last-child {
+  margin-bottom: 0;
+}
+
+.recommendationBlock h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #047857;
+}
+
+.recommendationList {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: var(--text);
+}
+
+.recommendationList li {
+  margin-bottom: 0.4rem;
+  line-height: 1.4;
+}
+
+.strengthsList {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: #047857;
+}
+
+.strengthsList li {
+  margin-bottom: 0.4rem;
+  line-height: 1.4;
+}
+
+.concernsList {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: #b45309;
+}
+
+.concernsList li {
+  margin-bottom: 0.4rem;
+  line-height: 1.4;
+}
+
+.quadrantGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.quadrantItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.75rem;
+  background: rgba(255, 255, 255, 0.6);
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(20, 184, 166, 0.2);
+}
+
+.quadrantLabel {
+  font-size: 0.8rem;
+  color: #666;
+  text-align: center;
+  margin-bottom: 0.25rem;
+}
+
+.quadrantValue {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+.quadrantHint {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  text-align: center;
+  margin-top: 0.2rem;
+}
+
+.detailedAssessmentsCard {
+  background: linear-gradient(135deg, #fef3c7 0%, #fef9c3 50%, #fefce8 100%);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  border: 1px solid #fcd34d;
+}
+
+.detailedAssessmentsCard h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  color: #92400e;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.detailedAssessmentBlock {
+  padding: 1.25rem 0;
+  border-bottom: 1px solid rgba(146, 64, 14, 0.2);
+}
+
+.detailedAssessmentBlock:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.detailedAssessmentBlock h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #92400e;
+}
+
+.assessmentScore {
+  margin: 0 0 0.35rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.assessmentInterpretation {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.assessmentCutoffs {
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+  color: #b45309;
+  font-style: italic;
+}
+
+.eq5dDimensions {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  background: rgba(255, 255, 255, 0.6);
+  border-radius: var(--radius);
+}
+
+.eq5dDimensions h4 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.eq5dDimensions ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.categoryDetail {
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.4;
 }
 
 .chartsGrid {
@@ -295,4 +635,42 @@
 .noteForm button:disabled {
   opacity: 0.7;
   cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .page {
+    padding: 0 0.5rem;
+  }
+
+  .header h1 {
+    font-size: 1.25rem;
+  }
+
+  .headerActions {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .headerActions .viewPdfBtn,
+  .headerActions .downloadBtn {
+    width: 100%;
+    text-align: center;
+  }
+
+  .summaryCard,
+  .section {
+    padding: 1rem;
+  }
+
+  .chartsGrid .chart {
+    min-height: 240px;
+  }
+
+  .breakdown {
+    grid-template-columns: 1fr;
+  }
+
+  .categoryCard {
+    padding: 1rem;
+  }
 }

@@ -13,6 +13,10 @@
   color: var(--primary);
 }
 
+.tabDropdown {
+  display: none;
+}
+
 .tabs {
   display: flex;
   gap: 0.25rem;
@@ -41,6 +45,39 @@
 .tabActive {
   color: var(--primary);
   border-bottom-color: var(--primary);
+}
+
+.subTabDropdown {
+  display: none;
+}
+
+.subTabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  padding-left: 0.5rem;
+  border-left: 3px solid var(--primary-light);
+}
+
+.subTab {
+  padding: 0.45rem 0.9rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: none;
+  border: none;
+  border-radius: var(--radius);
+  transition: color 0.2s, background 0.2s;
+}
+
+.subTab:hover {
+  color: var(--primary);
+  background: var(--accent-soft);
+}
+
+.subTabActive {
+  color: var(--primary);
+  background: var(--accent-soft);
 }
 
 .tabPanel {
@@ -112,6 +149,192 @@
   flex-direction: column;
   gap: 0.25rem;
   font-size: 0.9rem;
+}
+
+.settingLabel {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.assessmentSetting {
+  padding: 1.25rem;
+  background: var(--bg);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  margin-top: 0.5rem;
+}
+
+.assessmentSettingTitle {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--primary-dark);
+}
+
+.assessmentSettingHint {
+  margin: 0 0 1rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.questionnaireOrderRow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+}
+
+.questionnaireOrderRow .settingLabel {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.orderSelect {
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  font-size: 0.9rem;
+  max-width: 420px;
+}
+
+.assessmentActionsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.assessmentActionBtn {
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  background: var(--bg);
+  color: var(--primary);
+  border: 2px solid var(--primary);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.assessmentActionBtn:hover {
+  background: var(--accent-soft);
+}
+
+.saveAssessmentsBtn {
+  padding: 0.5rem 1.25rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  background: var(--primary);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.saveAssessmentsBtn:hover {
+  background: var(--primary-dark);
+}
+
+.assessmentCheckboxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.6rem 1.5rem;
+}
+
+.assessmentCheckboxesWithDescriptions {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.assessmentCheckboxItem {
+  padding: 1rem 1.25rem;
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+
+.assessmentCheckboxItem .checkLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  margin-bottom: 0.5rem;
+}
+
+.assessmentLabel {
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.assessmentDetailedDesc {
+  margin: 0 0 0 1.75rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.assessmentCheckboxItem .checkLabel input {
+  width: 1.1em;
+  height: 1.1em;
+  accent-color: var(--primary);
+  flex-shrink: 0;
+}
+
+.previewReportRow {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.previewReportBtn {
+  padding: 0.6rem 1.2rem;
+  background: var(--primary);
+  color: white;
+  border-radius: var(--radius);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.2s, transform 0.2s;
+}
+
+.previewReportBtn:hover {
+  background: var(--primary-dark, #0d9488);
+  transform: translateY(-1px);
+}
+
+.previewReportHint {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.assessmentSetting .checkLabel {
+  padding: 0.5rem 0.75rem;
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.assessmentSetting .checkLabel:hover {
+  background: var(--accent-soft);
+}
+
+.assessmentSetting .checkLabel:has(input:checked) {
+  border-color: var(--primary);
+  background: rgba(125, 211, 160, 0.12);
+}
+
+.assessmentSetting .checkLabel input {
+  width: 1.1em;
+  height: 1.1em;
+  accent-color: var(--primary);
 }
 
 .settings input, .settings select {
@@ -356,6 +579,19 @@
   border-bottom: 1px solid var(--border);
 }
 
+.questionnaireHeading {
+  margin: 0 0 0.25rem;
+  font-size: 1.35rem;
+  color: var(--primary);
+}
+
+.sectionHeading {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
 .questionRow {
   display: flex;
   justify-content: space-between;
@@ -529,4 +765,222 @@
 
 .requestRow strong {
   display: block;
+}
+
+/* ========== Mobile responsive styles ========== */
+@media (max-width: 768px) {
+  .page {
+    padding: 0;
+  }
+
+  .page h1 {
+    font-size: 1.35rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .tabDropdown {
+    display: block;
+    margin-bottom: 1rem;
+  }
+
+  .tabDropdown select {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    font-size: 1rem;
+    font-weight: 600;
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-card);
+    color: var(--text);
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1.25rem;
+    padding-right: 2.5rem;
+  }
+
+  .tabDropdown select:focus {
+    outline: none;
+    border-color: var(--primary);
+  }
+
+  .tabs {
+    display: none;
+  }
+
+  .subTabDropdown {
+    display: block;
+    margin-bottom: 1rem;
+  }
+
+  .subTabDropdown select {
+    width: 100%;
+    padding: 0.6rem 1rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-card);
+    color: var(--text);
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1.25rem;
+    padding-right: 2.5rem;
+  }
+
+  .subTabs {
+    display: none;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .statCard {
+    padding: 1rem;
+  }
+
+  .statNum {
+    font-size: 1.5rem;
+  }
+
+  .card {
+    padding: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .card h2 {
+    font-size: 1rem;
+  }
+
+  .settings input,
+  .settings select {
+    max-width: 100%;
+  }
+
+  .form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .form input,
+  .form select {
+    width: 100%;
+  }
+
+  .form button {
+    width: 100%;
+  }
+
+  .questionFilters {
+    flex-direction: column;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .questionFilters label {
+    width: 100%;
+  }
+
+  .questionFilters select {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .addQuestionBtn {
+    width: 100%;
+    align-self: stretch;
+  }
+
+  .questionRow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .questionContent strong {
+    font-size: 0.95rem;
+    word-break: break-word;
+  }
+
+  .questionActions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .questionModalForm .formRow {
+    flex-direction: column;
+  }
+
+  .questionModalForm .formRow .formGroup {
+    min-width: 0;
+  }
+
+  .formActions {
+    flex-direction: column;
+  }
+
+  .formActions button {
+    width: 100%;
+  }
+
+  .therapistsGrid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .therapistCard {
+    padding: 1rem;
+  }
+
+  .assignRow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  .assignActions {
+    width: 100%;
+  }
+
+  .therapistSelect {
+    width: 100%;
+    padding: 0.6rem;
+  }
+
+  .requestRow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .requestRow button {
+    align-self: stretch;
+  }
+
+  .codeRow {
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.75rem;
+  }
+
+  .codeRow code {
+    word-break: break-all;
+    font-size: 0.9rem;
+  }
+
+  .card > button {
+    width: 100%;
+  }
 }

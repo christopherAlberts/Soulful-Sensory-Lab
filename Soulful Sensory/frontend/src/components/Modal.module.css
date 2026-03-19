@@ -76,3 +76,27 @@
   padding: 1.5rem;
   overflow-y: auto;
 }
+
+@media (max-width: 480px) {
+  .overlay {
+    padding: 0.5rem;
+    align-items: flex-end;
+  }
+
+  .modal {
+    max-height: 85vh;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  .header {
+    padding: 1rem 1.25rem;
+  }
+
+  .title {
+    font-size: 1.1rem;
+  }
+
+  .body {
+    padding: 1.25rem;
+  }
+}
