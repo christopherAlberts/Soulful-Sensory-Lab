@@ -174,9 +174,14 @@
 }
 
 .assessmentSettingHint {
-  margin: 0 0 1rem;
+  margin: 0 0 0.5rem;
   font-size: 0.85rem;
-  color: var(--text-muted);
+}
+
+.questionCountSummary {
+  margin: 0 0 1rem;
+  font-size: 0.95rem;
+  color: var(--primary);
   line-height: 1.4;
 }
 
@@ -268,6 +273,13 @@
 .assessmentLabel {
   font-weight: 600;
   font-size: 1rem;
+}
+
+.assessmentQuestionCount {
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-left: 0.25rem;
 }
 
 .assessmentDetailedDesc {

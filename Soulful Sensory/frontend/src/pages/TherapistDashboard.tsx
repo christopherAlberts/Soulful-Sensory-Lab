@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import Toast from '../components/Toast';
 import { ASSESSMENT_TYPES, ASSESSMENT_IDS, type AssessmentId } from '../config/assessments';
+import { getQuestionCountForAssessment } from '../config/standardizedAssessments';
 import styles from './TherapistDashboard.module.css';
 
 interface Analytics {
@@ -38,12 +39,19 @@ export default function TherapistDashboard() {
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [tab, setTab] = useState<'patients' | 'analytics'>('patients');
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
+  const [questionCounts, setQuestionCounts] = useState<{ sensory: number; mood: number } | null>(null);
 
   useEffect(() => {
     api<Patient[]>('/therapist/patients')
       .then(setPatients)
       .catch(console.error)
       .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    api<{ sensory: number; mood: number }>('/questions/counts')
+      .then(setQuestionCounts)
+      .catch(() => setQuestionCounts(null));
   }, []);
 
   useEffect(() => {
@@ -192,6 +200,14 @@ export default function TherapistDashboard() {
       <section className={styles.card}>
         <h2>{t('therapist.requestBulkCodes')}</h2>
         <p>Request discounted codes from admin. Select which assessments to include (at least one required):</p>
+        <p className={styles.questionCountHint}>
+          <strong>
+            {bulkAssessments.reduce((sum, id) => sum + getQuestionCountForAssessment(id, {
+              sensoryCount: questionCounts?.sensory,
+              moodCount: questionCounts?.mood,
+            }), 0)}
+          </strong> questions in questionnaire
+        </p>
         <div className={styles.assessmentCheckboxes}>
           {ASSESSMENT_IDS.map((id) => (
             <label key={id} className={styles.checkLabel}>
@@ -204,6 +220,9 @@ export default function TherapistDashboard() {
                 }}
               />
               {ASSESSMENT_TYPES[id].label}
+              <span className={styles.assessmentQuestionCount}>
+                ({getQuestionCountForAssessment(id, { sensoryCount: questionCounts?.sensory, moodCount: questionCounts?.mood })} questions)
+              </span>
             </label>
           ))}
         </div>
@@ -265,6 +284,9 @@ export default function TherapistDashboard() {
                             onChange={() => togglePatientAssessment(p.id, id)}
                           />
                           {ASSESSMENT_TYPES[id].label}
+                          <span className={styles.assessmentQuestionCount}>
+                            ({getQuestionCountForAssessment(id, { sensoryCount: questionCounts?.sensory, moodCount: questionCounts?.mood })} questions)
+                          </span>
                         </label>
                       ))}
                     </div>

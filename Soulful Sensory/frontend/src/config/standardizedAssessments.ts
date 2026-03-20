@@ -243,6 +243,123 @@ export const BURNOUT_QUESTIONS: StandardizedQuestionDisplay[] = [
   { id: 'burnout_q5', questionText: 'I can effectively solve the problems that arise in my work (or daily life)', scale: BURNOUT_SCALE },
 ];
 
+const ASRS_SCALE = ['Never', 'Rarely', 'Sometimes', 'Often', 'Very often'];
+export const ASRS_QUESTIONS: StandardizedQuestionDisplay[] = [
+  { id: 'asrs_q1', questionText: 'How often do you have trouble wrapping up the final details of a project, once the challenging parts have been done?', scale: ASRS_SCALE },
+  { id: 'asrs_q2', questionText: 'How often do you have difficulty getting things in order when you have to do a task that requires organization?', scale: ASRS_SCALE },
+  { id: 'asrs_q3', questionText: 'How often do you have problems remembering appointments or obligations?', scale: ASRS_SCALE },
+  { id: 'asrs_q4', questionText: 'When you have a task that requires a lot of thought, how often do you avoid or delay getting started?', scale: ASRS_SCALE },
+  { id: 'asrs_q5', questionText: 'How often do you fidget or squirm with your hands or feet when you have to sit down for a long time?', scale: ASRS_SCALE },
+  { id: 'asrs_q6', questionText: 'How often do you feel overly active and compelled to do things, like you were driven by a motor?', scale: ASRS_SCALE },
+];
+const TAS20_SCALE = ['Strongly disagree', 'Disagree', 'Neither agree nor disagree', 'Agree', 'Strongly agree'];
+export const TAS20_QUESTIONS: StandardizedQuestionDisplay[] = [
+  { id: 'tas20_q1', questionText: 'I am often confused about what emotion I am feeling', scale: TAS20_SCALE },
+  { id: 'tas20_q2', questionText: 'It is difficult for me to find the right words for my feelings', scale: TAS20_SCALE },
+  { id: 'tas20_q3', questionText: "I have physical sensations that even doctors don't understand", scale: TAS20_SCALE },
+  { id: 'tas20_q4', questionText: 'I am able to describe my feelings easily', scale: TAS20_SCALE },
+  { id: 'tas20_q5', questionText: 'I prefer to analyze problems rather than just describe them', scale: TAS20_SCALE },
+  { id: 'tas20_q6', questionText: "When I am upset, I don't know if I am sad, frightened, or angry", scale: TAS20_SCALE },
+  { id: 'tas20_q7', questionText: 'I am often puzzled by sensations in my body', scale: TAS20_SCALE },
+  { id: 'tas20_q8', questionText: 'I prefer to just let things happen rather than to understand why they turned out that way', scale: TAS20_SCALE },
+  { id: 'tas20_q9', questionText: "I have feelings that I can't quite identify", scale: TAS20_SCALE },
+  { id: 'tas20_q10', questionText: 'Being in touch with emotions is essential', scale: TAS20_SCALE },
+  { id: 'tas20_q11', questionText: 'I find it hard to describe how I feel about people', scale: TAS20_SCALE },
+  { id: 'tas20_q12', questionText: 'People tell me to describe my feelings more', scale: TAS20_SCALE },
+  { id: 'tas20_q13', questionText: "I don't know what's going on inside me", scale: TAS20_SCALE },
+  { id: 'tas20_q14', questionText: "I often don't know why I am angry", scale: TAS20_SCALE },
+  { id: 'tas20_q15', questionText: 'I prefer to talk to people about their daily activities rather than their feelings', scale: TAS20_SCALE },
+  { id: 'tas20_q16', questionText: 'I prefer to watch "light" entertainment shows rather than psychological dramas', scale: TAS20_SCALE },
+  { id: 'tas20_q17', questionText: 'It is difficult for me to reveal my innermost feelings, even to close friends', scale: TAS20_SCALE },
+  { id: 'tas20_q18', questionText: 'I can feel close to someone, even in moments of silence', scale: TAS20_SCALE },
+  { id: 'tas20_q19', questionText: 'I find examination of my feelings useful in solving personal problems', scale: TAS20_SCALE },
+  { id: 'tas20_q20', questionText: 'Looking for hidden meanings in movies or plays distracts from their enjoyment', scale: TAS20_SCALE },
+];
+const DERS16_SCALE = ['Almost never', 'Sometimes', 'About half the time', 'Most of the time', 'Almost always'];
+export const DERS16_QUESTIONS: StandardizedQuestionDisplay[] = [
+  { id: 'ders16_q1', questionText: "I have difficulty making sense out of my feelings", scale: DERS16_SCALE },
+  { id: 'ders16_q2', questionText: "When I'm upset, I become embarrassed for feeling that way", scale: DERS16_SCALE },
+  { id: 'ders16_q3', questionText: "I have difficulty thinking about anything other than what I'm thinking about", scale: DERS16_SCALE },
+  { id: 'ders16_q4', questionText: "When I'm upset, I have difficulty getting work done", scale: DERS16_SCALE },
+  { id: 'ders16_q5', questionText: "When I'm upset, I become out of control", scale: DERS16_SCALE },
+  { id: 'ders16_q6', questionText: "When I'm upset, I believe that I will remain that way for a long time", scale: DERS16_SCALE },
+  { id: 'ders16_q7', questionText: "When I'm upset, I have difficulty focusing on other things", scale: DERS16_SCALE },
+  { id: 'ders16_q8', questionText: "When I'm upset, I feel ashamed at myself for feeling that way", scale: DERS16_SCALE },
+  { id: 'ders16_q9', questionText: "When I'm upset, I have difficulty controlling my behaviors", scale: DERS16_SCALE },
+  { id: 'ders16_q10', questionText: "When I'm upset, I feel like I can remain in control of my behaviors", scale: DERS16_SCALE },
+  { id: 'ders16_q11', questionText: "When I'm upset, I believe that I will end up feeling very depressed", scale: DERS16_SCALE },
+  { id: 'ders16_q12', questionText: "When I'm upset, I have difficulty thinking about anything else", scale: DERS16_SCALE },
+  { id: 'ders16_q13', questionText: "When I'm upset, I feel out of control", scale: DERS16_SCALE },
+  { id: 'ders16_q14', questionText: "When I'm upset, I believe that there is nothing I can do to make myself feel better", scale: DERS16_SCALE },
+  { id: 'ders16_q15', questionText: "When I'm upset, I have difficulty concentrating", scale: DERS16_SCALE },
+  { id: 'ders16_q16', questionText: "When I'm upset, I feel guilty for feeling that way", scale: DERS16_SCALE },
+];
+const MINISPIN_SCALE = ['Not at all', 'A little bit', 'Somewhat', 'Very much', 'Extremely'];
+export const MINISPIN_QUESTIONS: StandardizedQuestionDisplay[] = [
+  { id: 'minispin_q1', questionText: 'Fear of embarrassment causes me to avoid doing things or speaking to people', scale: MINISPIN_SCALE },
+  { id: 'minispin_q2', questionText: 'I avoid activities in which I am the center of attention', scale: MINISPIN_SCALE },
+  { id: 'minispin_q3', questionText: 'Being embarrassed or looking stupid are among my worst fears', scale: MINISPIN_SCALE },
+];
+const ASQ_SCALE = ['No', 'Yes'];
+export const ASQ_QUESTIONS: StandardizedQuestionDisplay[] = [
+  { id: 'asq_q1', questionText: 'In the past few weeks, have you wished you were dead?', scale: ASQ_SCALE },
+  { id: 'asq_q2', questionText: 'In the past few weeks, have you felt that you or your family would be better off if you were dead?', scale: ASQ_SCALE },
+  { id: 'asq_q3', questionText: 'In the past week, have you been having thoughts about killing yourself?', scale: ASQ_SCALE },
+  { id: 'asq_q4', questionText: 'Have you ever tried to kill yourself?', scale: ASQ_SCALE },
+];
+const SHEEHAN_SCALE = ['0 - Not at all', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10 - Extremely'];
+export const SHEEHAN_QUESTIONS: StandardizedQuestionDisplay[] = [
+  { id: 'sheehan_q1', questionText: 'Work/School: How much have your symptoms disrupted your work or school work?', scale: SHEEHAN_SCALE },
+  { id: 'sheehan_q2', questionText: 'Social Life: How much have your symptoms disrupted your social life or leisure activities?', scale: SHEEHAN_SCALE },
+  { id: 'sheehan_q3', questionText: 'Family Life: How much have your symptoms disrupted your family life or home responsibilities?', scale: SHEEHAN_SCALE },
+];
+const DEST_SCALE = ['0%', '10%', '20%', '30%', '40%', '50%', '60%', '70%', '80%', '90%', '100%'];
+export const DEST_QUESTIONS: StandardizedQuestionDisplay[] = [
+  { id: 'dest_q1', questionText: "Some people have the experience of driving a car and suddenly realizing that they don't remember what has happened during all or part of the trip", scale: DEST_SCALE },
+  { id: 'dest_q2', questionText: "Some people have the experience of finding themselves in a place and having no idea how they got there", scale: DEST_SCALE },
+  { id: 'dest_q3', questionText: "Some people have the experience of finding themselves dressed in clothes that they don't remember putting on", scale: DEST_SCALE },
+  { id: 'dest_q4', questionText: "Some people have the experience of finding new things among their belongings that they don't remember buying", scale: DEST_SCALE },
+  { id: 'dest_q5', questionText: 'Some people have the experience of being in a familiar place but finding it strange and unfamiliar', scale: DEST_SCALE },
+  { id: 'dest_q6', questionText: 'Some people have the experience of looking at a mirror and not recognizing themselves', scale: DEST_SCALE },
+  { id: 'dest_q7', questionText: 'Some people have the experience of feeling that other people, objects, and the world around them are not real', scale: DEST_SCALE },
+  { id: 'dest_q8', questionText: 'Some people have the experience of feeling that their body does not seem to belong to them', scale: DEST_SCALE },
+];
+const EPWORTH_SCALE = ['Would never doze', 'Slight chance', 'Moderate chance', 'High chance'];
+export const EPWORTH_QUESTIONS: StandardizedQuestionDisplay[] = [
+  { id: 'epworth_q1', questionText: 'Sitting and reading', scale: EPWORTH_SCALE },
+  { id: 'epworth_q2', questionText: 'Watching TV', scale: EPWORTH_SCALE },
+  { id: 'epworth_q3', questionText: 'Sitting inactive in a public place (e.g., theater or meeting)', scale: EPWORTH_SCALE },
+  { id: 'epworth_q4', questionText: 'As a passenger in a car for an hour without a break', scale: EPWORTH_SCALE },
+  { id: 'epworth_q5', questionText: 'Lying down to rest in the afternoon when circumstances permit', scale: EPWORTH_SCALE },
+  { id: 'epworth_q6', questionText: 'Sitting and talking to someone', scale: EPWORTH_SCALE },
+  { id: 'epworth_q7', questionText: 'Sitting quietly after a lunch without alcohol', scale: EPWORTH_SCALE },
+  { id: 'epworth_q8', questionText: 'In a car, while stopped for a few minutes in traffic', scale: EPWORTH_SCALE },
+];
+const BPS_SCALE = ['Strongly disagree', 'Disagree', 'Somewhat disagree', 'Neither agree nor disagree', 'Somewhat agree', 'Agree', 'Strongly agree'];
+export const BPS_QUESTIONS: StandardizedQuestionDisplay[] = [
+  { id: 'bps_q1', questionText: 'I have high standards for my work', scale: BPS_SCALE },
+  { id: 'bps_q2', questionText: 'I am never satisfied with my accomplishments', scale: BPS_SCALE },
+  { id: 'bps_q3', questionText: 'I expect the best from myself', scale: BPS_SCALE },
+  { id: 'bps_q4', questionText: "I often feel frustrated when I don't meet my high standards", scale: BPS_SCALE },
+  { id: 'bps_q5', questionText: 'I must work to my full potential at all times', scale: BPS_SCALE },
+  { id: 'bps_q6', questionText: 'I strive to be the best at everything I do', scale: BPS_SCALE },
+  { id: 'bps_q7', questionText: 'I feel that people are too demanding of me', scale: BPS_SCALE },
+  { id: 'bps_q8', questionText: 'I am not satisfied with my work unless it meets my highest standards', scale: BPS_SCALE },
+];
+const RRS10_SCALE = ['Almost never', 'Sometimes', 'Often', 'Almost always'];
+export const RRS10_QUESTIONS: StandardizedQuestionDisplay[] = [
+  { id: 'rrs10_q1', questionText: 'I think "Why do I always react this way?"', scale: RRS10_SCALE },
+  { id: 'rrs10_q2', questionText: 'I think about my feelings of fatigue and achiness', scale: RRS10_SCALE },
+  { id: 'rrs10_q3', questionText: "I think \"I won't be able to get my work done if I don't snap out of this\"", scale: RRS10_SCALE },
+  { id: 'rrs10_q4', questionText: 'I think "Why can\'t I handle things better?"', scale: RRS10_SCALE },
+  { id: 'rrs10_q5', questionText: 'I think "Why do I have problems other people don\'t have?"', scale: RRS10_SCALE },
+  { id: 'rrs10_q6', questionText: 'I think "What am I doing to deserve this?"', scale: RRS10_SCALE },
+  { id: 'rrs10_q7', questionText: 'I analyze my personality to try to understand why I feel depressed', scale: RRS10_SCALE },
+  { id: 'rrs10_q8', questionText: 'I go away by myself and think about why I feel this way', scale: RRS10_SCALE },
+  { id: 'rrs10_q9', questionText: 'I write down what I am thinking and analyze it', scale: RRS10_SCALE },
+  { id: 'rrs10_q10', questionText: 'I think about how hard it is to concentrate', scale: RRS10_SCALE },
+];
+
 export const STANDARDIZED_QUESTIONS = {
   phq9: PHQ9_QUESTIONS,
   gad7: GAD7_QUESTIONS,
@@ -264,4 +381,25 @@ export const STANDARDIZED_QUESTIONS = {
   overload: OVERLOAD_QUESTIONS,
   intero: INTERO_QUESTIONS,
   burnout: BURNOUT_QUESTIONS,
+  asrs: ASRS_QUESTIONS,
+  tas20: TAS20_QUESTIONS,
+  ders16: DERS16_QUESTIONS,
+  minispin: MINISPIN_QUESTIONS,
+  asq: ASQ_QUESTIONS,
+  sheehan: SHEEHAN_QUESTIONS,
+  dest: DEST_QUESTIONS,
+  epworth: EPWORTH_QUESTIONS,
+  bps: BPS_QUESTIONS,
+  rrs10: RRS10_QUESTIONS,
 } as const;
+
+/** Returns the number of questions for an assessment. For sensory/sentiment, pass counts from API. */
+export function getQuestionCountForAssessment(
+  id: string,
+  options?: { sensoryCount?: number; moodCount?: number }
+): number {
+  if (id === 'sensory') return options?.sensoryCount ?? 0;
+  if (id === 'sentiment') return options?.moodCount ?? 0;
+  const q = STANDARDIZED_QUESTIONS[id as keyof typeof STANDARDIZED_QUESTIONS];
+  return q?.length ?? 0;
+}

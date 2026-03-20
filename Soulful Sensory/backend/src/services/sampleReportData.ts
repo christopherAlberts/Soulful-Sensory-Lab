@@ -177,3 +177,19 @@ export function buildSampleReportData(assessments: string[]): {
     additionalScores: Object.keys(additionalScores).length > 0 ? additionalScores : null,
   };
 }
+
+/** Synthetic item-level responses for preview integrations (Awell cross-check). Totals match sample PHQ-9/GAD-7 scores. */
+export function buildSampleStandardizedResponses(assessments: string[]): Record<string, Record<string, number>> | null {
+  const out: Record<string, Record<string, number>> = {};
+  if (assessments.includes('phq9')) {
+    const row: Record<string, number> = {};
+    for (let i = 1; i <= 9; i++) row[`phq9_q${i}`] = i <= 8 ? 1 : 0;
+    out.phq9 = row;
+  }
+  if (assessments.includes('gad7')) {
+    const row: Record<string, number> = {};
+    for (let i = 1; i <= 7; i++) row[`gad7_q${i}`] = i <= 6 ? 1 : 0;
+    out.gad7 = row;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}

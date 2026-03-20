@@ -14,6 +14,14 @@ router.get('/', authenticate, async (_req, res) => {
   res.json(questions);
 });
 
+router.get('/counts', authenticate, async (_req, res) => {
+  const [sensoryCount, moodCount] = await Promise.all([
+    prisma.question.count({ where: { isActive: true } }),
+    prisma.moodQuestion.count({ where: { isActive: true } }),
+  ]);
+  res.json({ sensory: sensoryCount, mood: moodCount });
+});
+
 router.get('/all', authenticate, requireRole(Role.ADMIN), async (_req, res) => {
   const questions = await prisma.question.findMany({
     orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }],

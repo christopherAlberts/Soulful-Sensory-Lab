@@ -51,6 +51,19 @@
   accent-color: var(--primary);
 }
 
+.questionCountHint {
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+  color: var(--primary);
+}
+
+.assessmentQuestionCount {
+  font-weight: 400;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-left: 0.25rem;
+}
+
 .assessmentCheckboxes {
   display: flex;
   flex-wrap: wrap;

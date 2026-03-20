@@ -14,9 +14,11 @@ import { moodQuestionsRouter } from './routes/moodQuestions';
 import { errorHandler } from './middleware/errorHandler';
 import { authenticate, requireRole } from './middleware/auth';
 import { generatePDF } from './services/pdfReport';
-import { buildSampleReportData } from './services/sampleReportData';
+import { buildSampleReportData, buildSampleStandardizedResponses } from './services/sampleReportData';
+import { gatherReportIntegrationInsights } from './services/integrations/gatherReportIntegrations';
 import { generateReportRecommendations } from './services/reportRecommendations';
 import { ASSESSMENT_IDS } from './config/assessments';
+import { buildSampleResponseEvidence } from './services/reportEvidence';
 import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
@@ -64,8 +66,19 @@ app.get('/api/report-preview', authenticate, requireRole(Role.ADMIN), async (req
     ? assessmentsParam.split(',').map((s) => s.trim()).filter((id) => ASSESSMENT_IDS.includes(id as any))
     : ['sensory', 'sentiment'];
 
-  const { scores, sentimentScores, additionalScores } = buildSampleReportData(assessments.length > 0 ? assessments : ['sensory', 'sentiment']);
+  const list = assessments.length > 0 ? assessments : ['sensory', 'sentiment'];
+  const { scores, sentimentScores, additionalScores } = buildSampleReportData(list);
   const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores);
+  const responseEvidence = buildSampleResponseEvidence(list);
+  const sampleStd = buildSampleStandardizedResponses(list);
+  const integrationInsights = await gatherReportIntegrationInsights({
+    scores,
+    sentimentScores,
+    additionalScores,
+    recommendations,
+    standardizedResponses: sampleStd,
+    assessmentsIncluded: list,
+  });
 
   res.json({
     patientName: 'Sample Patient (Preview)',
@@ -76,6 +89,10 @@ app.get('/api/report-preview', authenticate, requireRole(Role.ADMIN), async (req
     recommendations,
     therapistNotes: [],
     followUpResponses: [],
+    assessmentsIncluded: list,
+    questionnaireCompletedAt: null,
+    responseEvidence,
+    integrationInsights,
   });
 });
 
@@ -86,8 +103,18 @@ app.get('/api/report-preview-pdf', authenticate, requireRole(Role.ADMIN), async 
     ? assessmentsParam.split(',').map((s) => s.trim()).filter((id) => ASSESSMENT_IDS.includes(id as any))
     : ['sensory', 'sentiment'];
 
-  const { scores, sentimentScores, additionalScores } = buildSampleReportData(assessments.length > 0 ? assessments : ['sensory', 'sentiment']);
+  const list = assessments.length > 0 ? assessments : ['sensory', 'sentiment'];
+  const { scores, sentimentScores, additionalScores } = buildSampleReportData(list);
   const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores);
+  const sampleStd = buildSampleStandardizedResponses(list);
+  const integrationInsights = await gatherReportIntegrationInsights({
+    scores,
+    sentimentScores,
+    additionalScores,
+    recommendations,
+    standardizedResponses: sampleStd,
+    assessmentsIncluded: list,
+  });
 
   const pdf = await generatePDF(
     'Sample Patient (Preview)',
@@ -96,7 +123,12 @@ app.get('/api/report-preview-pdf', authenticate, requireRole(Role.ADMIN), async 
     undefined,
     sentimentScores,
     additionalScores,
-    recommendations
+    recommendations,
+    {
+      assessmentsIncluded: list,
+      questionnaireCompletedAt: null,
+      integrationInsights,
+    }
   );
 
   res.setHeader('Content-Type', 'application/pdf');

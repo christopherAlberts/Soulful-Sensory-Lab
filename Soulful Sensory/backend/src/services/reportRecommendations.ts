@@ -16,6 +16,16 @@ export interface ReportRecommendations {
   prioritizedRecommendations: string[];
   clinicalPriority?: number;  // 0-100, higher = more urgent
   clinicalPriorityLabel?: string;
+  /** Per sensory system: scores, pattern label, and tailored clinical commentary */
+  sensoryDomainAnalysis: string[];
+  /** Instrument-level mental health summaries with scores */
+  mentalHealthNarrative: string[];
+  /** How sensory, mood, and standardized findings interact */
+  clinicalSynthesis: string[];
+  /** School/work/home/social implications */
+  functionalImplications: string[];
+  /** Reassessment windows and what to track */
+  monitoringAndFollowUp: string[];
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -28,6 +38,38 @@ const CATEGORY_LABELS: Record<string, string> = {
   GUSTATORY: 'Gustatory',
 };
 
+function sensoryPatternDetail(
+  interpretation: string,
+  seekingN: number,
+  avoidN: number
+): string {
+  const bits: string[] = [];
+  if (interpretation === 'Sensory Seeking') {
+    bits.push(
+      'Proactively schedule movement, deep pressure, and preferred sensory input—especially before demanding cognitive or social tasks.'
+    );
+    if (seekingN >= 80) {
+      bits.push('Very high seeking suggests the system may need regular input to stay regulated, not only during meltdown or fatigue.');
+    }
+  } else if (interpretation === 'Sensory Avoiding') {
+    bits.push('Prioritize choice, predictability, and gradual exposure; avoid “flooding” with intense input.');
+    if (avoidN >= 75) {
+      bits.push('Strong avoidance often co-occurs with anxiety or past negative sensory experiences; pair sensory plans with coping skills.');
+    }
+  } else if (interpretation === 'Mixed Profile') {
+    bits.push(
+      'Mixed seeking and avoidance may shift by context (home vs school vs work). Track settings where each pole dominates.'
+    );
+  } else if (interpretation === 'Under-responsive') {
+    bits.push(
+      'Lower reactivity can resemble disengagement; check for missed internal cues (pain, hunger, fatigue) and use clear, salient prompts.'
+    );
+  } else if (interpretation === 'Balanced') {
+    bits.push('This domain is relatively balanced compared with extremes elsewhere; still note situational stressors.');
+  }
+  return bits.join(' ');
+}
+
 export function generateReportRecommendations(
   scores: ScoringResult,
   sentimentScores: SentimentResult | null,
@@ -39,10 +81,15 @@ export function generateReportRecommendations(
   const nextSteps: string[] = [];
   const sensoryInterventions: string[] = [];
   const prioritized: string[] = [];
+  const sensoryDomainAnalysis: string[] = [];
+  const mentalHealthNarrative: string[] = [];
+  const clinicalSynthesis: string[] = [];
+  const functionalImplications: string[] = [];
+  const monitoringAndFollowUp: string[] = [];
 
   const quadrants = scores.sensoryQuadrants;
   const as = (additionalScores || {}) as Record<string, unknown>;
-  const flags = as.clinicalFlags as { suicideRisk?: boolean; probablePtsd?: boolean; highAce?: boolean; combinedAnxietyDepression?: boolean } | undefined;
+  const flags = as.clinicalFlags as { suicideRisk?: boolean; probablePtsd?: boolean; highAce?: boolean; combinedAnxietyDepression?: boolean; asqPositive?: boolean } | undefined;
 
   // --- Executive summary components ---
   const summaryParts: string[] = [];
@@ -94,9 +141,34 @@ export function generateReportRecommendations(
     }
   }
 
+  const catMap = scores.categories as Record<
+    string,
+    {
+      seekingNormalized: number;
+      avoidanceNormalized: number;
+      seekingClassification: string;
+      avoidanceClassification: string;
+      interpretation: string;
+    }
+  >;
+  const elevatedSensory = Object.entries(catMap || {}).filter(
+    ([, s]) => s.seekingNormalized >= 70 || s.avoidanceNormalized >= 70
+  );
+  if (elevatedSensory.length >= 2) {
+    summaryParts.push(
+      `${elevatedSensory.length} sensory areas show marked seeking or avoidance (≥70% on at least one dimension); see detailed domain analysis below.`
+    );
+  } else if (elevatedSensory.length === 1) {
+    const [c, s] = elevatedSensory[0];
+    summaryParts.push(
+      `${CATEGORY_LABELS[c] || c} is most pronounced (seeking ${s.seekingNormalized}%, avoidance ${s.avoidanceNormalized}%).`
+    );
+  }
+
   // --- Clinical flags (highest priority) ---
   if (flags?.suicideRisk) {
-    concerns.push('PHQ-9 item 9 (suicidal ideation) endorsed — immediate suicide risk assessment required.');
+    const source = flags?.asqPositive ? 'ASQ' : 'PHQ-9 item 9';
+    concerns.push(`${source} positive — immediate suicide risk assessment required.`);
     treatments.push('Immediate safety assessment; consider crisis intervention or emergency referral.');
     nextSteps.push('Conduct Columbia-Suicide Severity Rating Scale (C-SSRS) or equivalent; ensure safety plan in place.');
     prioritized.push('URGENT: Assess and address suicide risk before proceeding with other interventions.');
@@ -302,12 +374,301 @@ export function generateReportRecommendations(
     sensoryInterventions.push('High camouflaging (CAT-Q) — masking may increase sensory fatigue; support authentic self-expression.');
   }
 
+  // --- ASRS (ADHD) ---
+  const asrs = as.asrs as { suggestReferral?: boolean; total?: number } | undefined;
+  if (asrs?.suggestReferral) {
+    concerns.push('ASRS suggests possible ADHD — consider referral for ADHD assessment.');
+    treatments.push('ADHD assessment; if diagnosed, consider behavioral strategies, environmental modifications, medication evaluation.');
+    nextSteps.push('Assess for childhood onset; rule out other causes of inattention.');
+    if (quadrants) {
+      sensoryInterventions.push('ASRS positive with sensory profile — ADHD and sensory processing often overlap; consider combined approach.');
+    }
+  }
+
+  // --- TAS-20 (Alexithymia) ---
+  const tas20 = as.tas20 as { total?: number } | undefined;
+  if (tas20 && (tas20.total ?? 0) >= 61) {
+    concerns.push(`Elevated alexithymia (TAS-20: ${tas20.total}/100).`);
+    treatments.push('Emotion identification work; interoception training; consider affect-focused therapy.');
+    sensoryInterventions.push('High alexithymia may affect interoception — use concrete, body-based approaches to emotions.');
+  }
+
+  // --- DERS-16 (Emotional Regulation) ---
+  const ders16 = as.ders16 as { total?: number } | undefined;
+  if (ders16 && (ders16.total ?? 0) >= 48) {
+    concerns.push(`Elevated emotion regulation difficulties (DERS-16: ${ders16.total}/80).`);
+    treatments.push('DBT skills; emotion regulation training; distress tolerance.');
+    nextSteps.push('Assess for emotion-driven behaviors; consider DBT or similar.');
+  }
+
+  // --- Mini-SPIN (Social Anxiety) ---
+  const minispin = as.minispin as { suggestReferral?: boolean } | undefined;
+  if (minispin?.suggestReferral) {
+    concerns.push('Mini-SPIN suggests possible social anxiety disorder.');
+    treatments.push('CBT for social anxiety; exposure hierarchy for feared situations.');
+    nextSteps.push('Differentiate from generalized anxiety; consider exposure-based treatment.');
+  }
+
+  // --- Sheehan (Functional Impairment) ---
+  const sheehan = as.sheehan as { significantImpairment?: boolean; work?: number; social?: number; family?: number } | undefined;
+  if (sheehan?.significantImpairment) {
+    concerns.push('Significant functional impairment reported (Sheehan).');
+    nextSteps.push('Prioritize interventions that target most impaired domain; set functional goals.');
+  }
+
+  // --- DES-T (Dissociation) ---
+  const dest = as.dest as { suggestReferral?: boolean } | undefined;
+  if (dest?.suggestReferral) {
+    concerns.push('DES-T suggests possible pathological dissociation.');
+    treatments.push('Trauma-informed care; phase-based trauma treatment; avoid premature trauma processing.');
+    sensoryInterventions.push('Dissociation may involve sensory alterations — grounding and sensory regulation first.');
+  }
+
+  // --- Epworth (Daytime Sleepiness) ---
+  const epworth = as.epworth as { total?: number } | undefined;
+  if (epworth && (epworth.total ?? 0) >= 11) {
+    concerns.push(`Excessive daytime sleepiness (Epworth: ${epworth.total}/24).`);
+    nextSteps.push('Consider sleep assessment; rule out sleep apnea, narcolepsy; differentiate from insomnia.');
+  }
+
+  // --- BPS (Perfectionism) ---
+  const bps = as.bps as { total?: number } | undefined;
+  if (bps && (bps.total ?? 0) >= 40) {
+    treatments.push('Address perfectionism: cognitive restructuring, behavioral experiments, self-compassion.');
+  }
+
+  // --- RRS-10 (Rumination) ---
+  const rrs10 = as.rrs10 as { total?: number } | undefined;
+  if (rrs10 && (rrs10.total ?? 0) >= 25) {
+    concerns.push(`Elevated rumination (RRS-10: ${rrs10.total}/40).`);
+    treatments.push('Rumination-focused CBT; behavioral activation; mindfulness to interrupt rumination.');
+  }
+
   // --- Sensory–mental health correlation insights ---
-  const correlation = as.sensoryMentalHealthCorrelation as { insights?: string[] } | undefined;
+  const correlation = as.sensoryMentalHealthCorrelation as { insights?: string[]; summary?: string } | undefined;
   if (correlation?.insights?.length) {
     for (const insight of correlation.insights) {
       sensoryInterventions.push(insight);
     }
+  }
+
+  // --- Rich per-domain sensory analysis ---
+  for (const [cat, s] of Object.entries(catMap || {})) {
+    const label = CATEGORY_LABELS[cat] || cat;
+    const detail = sensoryPatternDetail(s.interpretation, s.seekingNormalized, s.avoidanceNormalized);
+    sensoryDomainAnalysis.push(
+      `${label}: Seeking ${s.seekingNormalized}% (${s.seekingClassification.toLowerCase()}), avoidance ${s.avoidanceNormalized}% (${s.avoidanceClassification.toLowerCase()}). ` +
+        `Pattern: “${s.interpretation}”. ${detail}`
+    );
+  }
+
+  if (quadrants) {
+    clinicalSynthesis.push(
+      `Dunn quadrant emphasis scores (0–100, relative weighting): low registration ${quadrants.lowRegistration}, sensation seeking ${quadrants.sensationSeeking}, ` +
+        `sensory sensitivity ${quadrants.sensorySensitivity}, sensation avoiding ${quadrants.sensationAvoiding}. ` +
+        `Dominant pattern: ${quadrants.dominantQuadrant}. The second-highest quadrant still informs day-to-day needs—review all four, not only the top value.`
+    );
+  }
+
+  // --- Mental health: instrument narratives with scores ---
+  const phq9d = as.phq9 as { total: number; interpretationText?: string } | undefined;
+  if (phq9d) {
+    mentalHealthNarrative.push(`PHQ-9 (depression): ${phq9d.total}/27 — ${phq9d.interpretationText || 'See score interpretation in detailed results.'}`);
+  }
+  const gad7d = as.gad7 as { total: number; interpretationText?: string } | undefined;
+  if (gad7d) {
+    mentalHealthNarrative.push(`GAD-7 (anxiety): ${gad7d.total}/21 — ${gad7d.interpretationText || 'See score interpretation.'}`);
+  }
+  const pss4d = as.pss4 as { total: number; interpretationText?: string } | undefined;
+  if (pss4d) {
+    mentalHealthNarrative.push(`PSS-4 (stress): ${pss4d.total}/16 — ${pss4d.interpretationText || ''}`);
+  }
+  const who5d = as.who5 as { index: number; interpretationText?: string } | undefined;
+  if (who5d) {
+    mentalHealthNarrative.push(`WHO-5 (well-being index): ${who5d.index}/100 — ${who5d.interpretationText || ''}`);
+  }
+  const k10d = as.k10 as { total: number; interpretationText?: string } | undefined;
+  if (k10d) {
+    mentalHealthNarrative.push(`K10 (psychological distress): ${k10d.total}/50 — ${k10d.interpretationText || ''}`);
+  }
+  const cdrd = as.cdrisc10 as { total: number; interpretationText?: string } | undefined;
+  if (cdrd) {
+    mentalHealthNarrative.push(`CD-RISC-10 (resilience): ${cdrd.total}/40 — ${cdrd.interpretationText || ''}`);
+  }
+  const rosd = as.rosenberg as { total: number; interpretationText?: string } | undefined;
+  if (rosd) {
+    mentalHealthNarrative.push(`Rosenberg self-esteem: ${rosd.total}/30 — ${rosd.interpretationText || ''}`);
+  }
+  const pcld = as.pcl5 as { total: number; interpretationText?: string; probablePtsd?: boolean } | undefined;
+  if (pcld) {
+    mentalHealthNarrative.push(
+      `PCL-5 (PTSD symptoms): ${pcld.total}/80${pcld.probablePtsd ? ' — probable PTSD cutoff met' : ''} — ${pcld.interpretationText || ''}`
+    );
+  }
+  const aced = as.ace as { total: number; interpretationText?: string } | undefined;
+  if (aced) {
+    mentalHealthNarrative.push(`ACE (adverse childhood experiences): ${aced.total}/10 — ${aced.interpretationText || ''}`);
+  }
+  const eqd = as.eq5d as { indexScore: number; interpretation?: string } | undefined;
+  if (eqd) {
+    mentalHealthNarrative.push(`EQ-5D-5L quality-of-life index: ${eqd.indexScore}/100 — ${eqd.interpretation || ''}`);
+  }
+  const isid = as.isi as { total: number; interpretationText?: string } | undefined;
+  if (isid) {
+    mentalHealthNarrative.push(`ISI (insomnia): ${isid.total}/28 — ${isid.interpretationText || ''}`);
+  }
+  const phq2d = as.phq2 as { total: number; interpretationText?: string } | undefined;
+  if (phq2d) {
+    mentalHealthNarrative.push(`PHQ-2 (brief depression screen): ${phq2d.total}/6 — ${phq2d.interpretationText || ''}`);
+  }
+  const gad2d = as.gad2 as { total: number; interpretationText?: string } | undefined;
+  if (gad2d) {
+    mentalHealthNarrative.push(`GAD-2 (brief anxiety screen): ${gad2d.total}/6 — ${gad2d.interpretationText || ''}`);
+  }
+  const catqd = as.catq as { total: number; interpretationText?: string } | undefined;
+  if (catqd) {
+    mentalHealthNarrative.push(`CAT-Q (camouflaging): total ${catqd.total} — ${catqd.interpretationText || ''}`);
+  }
+  const raad = as.raads14 as { total: number; interpretationText?: string } | undefined;
+  if (raad) {
+    mentalHealthNarrative.push(`RAADS-14: ${raad.total}/42 — ${raad.interpretationText || ''}`);
+  }
+  const spsd = as.spsq10 as { total: number; interpretationText?: string } | undefined;
+  if (spsd) {
+    mentalHealthNarrative.push(`SPSQ-10 (sensory sensitivity questionnaire): ${spsd.total}/60 — ${spsd.interpretationText || ''}`);
+  }
+  const ovld = as.overload as { total: number; interpretationText?: string } | undefined;
+  if (ovld) {
+    mentalHealthNarrative.push(`Sensory overload scale: ${ovld.total}/20 — ${ovld.interpretationText || ''}`);
+  }
+  const intd = as.intero as { total: number; interpretationText?: string } | undefined;
+  if (intd) {
+    mentalHealthNarrative.push(`Interoception brief scale: ${intd.total}/30 — ${intd.interpretationText || ''}`);
+  }
+  const burd = as.burnout as { total: number; interpretationText?: string } | undefined;
+  if (burd) {
+    mentalHealthNarrative.push(`Burnout brief: ${burd.total}/30 — ${burd.interpretationText || ''}`);
+  }
+  const asrsd = as.asrs as { interpretationText?: string } | undefined;
+  if (asrsd?.interpretationText) {
+    mentalHealthNarrative.push(`ASRS (ADHD screen): ${asrsd.interpretationText}`);
+  }
+  const compd = as.compositeMentalHealth as { index: number; components: string[]; interpretation?: string } | undefined;
+  if (compd) {
+    mentalHealthNarrative.push(
+      `Composite mental health index: ${compd.index}/100 (higher = better snapshot across ${compd.components.join(', ')}). ${compd.interpretation || ''}`
+    );
+  }
+
+  // --- Cross-domain clinical synthesis ---
+  const g7 = (as.gad7 as { total?: number } | undefined)?.total;
+  const p9 = (as.phq9 as { total?: number } | undefined)?.total;
+  const w5 = (as.who5 as { index?: number } | undefined)?.index;
+  const ov = (as.overload as { total?: number } | undefined)?.total;
+  const vis = catMap?.VISUAL;
+  const aud = catMap?.AUDITORY;
+  const tac = catMap?.TACTILE;
+
+  if (aud && aud.avoidanceNormalized >= 60 && g7 != null && g7 >= 8) {
+    clinicalSynthesis.push(
+      'Auditory avoidance is elevated alongside meaningful anxiety scores. Sound sensitivity and worry often interact: reducing unpredictable noise, using graded sound exposure, and standard anxiety skills (breathing, cognitive restructuring) can be combined.'
+    );
+  }
+  if (vis && vis.avoidanceNormalized >= 65 && p9 != null && p9 >= 8) {
+    clinicalSynthesis.push(
+      'Visual avoidance with higher depression scores may reflect overwhelm in bright, busy, or cluttered environments. Dim lighting, visual simplicity, and behavioral activation in tolerable settings can complement sensory adjustments.'
+    );
+  }
+  if (quadrants?.dominantQuadrant === 'sensationAvoiding' && p9 != null && p9 >= 10) {
+    clinicalSynthesis.push(
+      'A sensation-avoiding sensory profile with moderate-or-higher depression suggests prioritizing safety, predictability, and low-demand environments before pushing exposure-heavy protocols.'
+    );
+  }
+  if (quadrants?.dominantQuadrant === 'sensationSeeking' && sentimentScores) {
+    let om = sentimentScores.overallMood;
+    if (om > 0 && om <= 1) om *= 100;
+    if ((om < 45 && om > 2) || om <= 2) {
+      clinicalSynthesis.push(
+        'High sensory seeking paired with low mood may indicate “crash” after overstimulation or under-stimulation—track timing of seeking behaviors relative to mood dips.'
+      );
+    }
+  }
+  if (w5 != null && w5 < 40 && ov != null && ov >= 8) {
+    clinicalSynthesis.push(
+      'Low WHO-5 well-being together with elevated sensory overload suggests targeting environmental load (sensory “diet”) alongside mood and activity scheduling.'
+    );
+  }
+  if (spsd && spsd.total >= 36 && quadrants?.dominantQuadrant === 'sensorySensitivity') {
+    clinicalSynthesis.push(
+      'SPSQ-10 and Dunn sensory sensitivity quadrant align: the person likely registers subtle input strongly—interventions should emphasize control, pacing, and recovery after high-input settings.'
+    );
+  }
+  if (intd && intd.total < 15 && p9 != null && p9 >= 5) {
+    clinicalSynthesis.push(
+      'Lower interoceptive scores with depressive symptoms may make it harder to notice hunger, fatigue, or tension until severe. Concrete body check-ins and scheduling basics (meals, sleep) support both tracks.'
+    );
+  }
+  if (cdrd && cdrd.total >= 28 && concerns.length > 2) {
+    clinicalSynthesis.push(
+      'Despite several concerns, resilience scores are relatively strong—a protective factor. Leverage existing coping and support while addressing highest-priority risks first.'
+    );
+  }
+  if (correlation?.summary) {
+    clinicalSynthesis.push(`Integrated sensory–mental health note: ${correlation.summary}`);
+  }
+  if (tac && tac.seekingNormalized >= 70 && (as.aq10 as { suggestReferral?: boolean } | undefined)?.suggestReferral) {
+    clinicalSynthesis.push(
+      'High tactile seeking with autism-screening referral flags is common; occupational therapy and autism-informed sensory planning may complement diagnostic clarification.'
+    );
+  }
+
+  // --- Functional implications ---
+  if (quadrants?.dominantQuadrant === 'lowRegistration') {
+    functionalImplications.push(
+      'School/work: May miss verbal instructions or environmental cues—prefer written summaries, check-ins, and seating that increases alertness (proximity, movement options).'
+    );
+  }
+  if (quadrants?.dominantQuadrant === 'sensationAvoiding' || (aud && aud.avoidanceNormalized >= 65)) {
+    functionalImplications.push(
+      'Open-plan offices, cafeterias, and transit can be disproportionately draining. Where possible, negotiate quiet breaks, remote or hybrid options, or noise control.'
+    );
+  }
+  if (quadrants?.dominantQuadrant === 'sensationSeeking') {
+    functionalImplications.push(
+      'Long periods of stillness (lectures, desk work) may reduce regulation—build in movement, standing breaks, or fidget tools consistent with setting rules.'
+    );
+  }
+  if (p9 != null && p9 >= 10) {
+    functionalImplications.push(
+      'Depression at this level often affects concentration, initiation, and stamina. Smaller task chunks, flexible deadlines where appropriate, and reducing simultaneous sensory + cognitive load can help.'
+    );
+  }
+  if (g7 != null && g7 >= 10) {
+    functionalImplications.push(
+      'Anxiety may drive avoidance of places with sensory triggers; pair gradual exposure plans with workplace or school accommodations rather than relying on avoidance alone.'
+    );
+  }
+  if (isid && isid.total >= 15) {
+    functionalImplications.push(
+      'Clinical insomnia worsens sensory tolerance and mood the next day—treating sleep is a high-leverage target for daytime functioning.'
+    );
+  }
+
+  // --- Monitoring & follow-up ---
+  if (flags?.suicideRisk) {
+    monitoringAndFollowUp.push('Safety: Reassess within 24–72 hours or per your protocol; document disposition and supports.');
+  } else if (p9 != null && p9 >= 15 || g7 != null && g7 >= 15) {
+    monitoringAndFollowUp.push('Re-check PHQ-9/GAD-9 (or full versions) in 2–4 weeks after starting any intervention, or sooner if worsening.');
+  } else if (p9 != null && p9 >= 5 || g7 != null && g7 >= 5) {
+    monitoringAndFollowUp.push('Mild symptoms: monitor every 4–6 weeks; brief check-ins beat annual-only review for early change detection.');
+  }
+  if (elevatedSensory.length > 0) {
+    monitoringAndFollowUp.push(
+      'Sensory profile: Re-administer or spot-check after major life changes (new job, injury, medication change) or every 3–6 months if actively adjusting accommodations.'
+    );
+  }
+  if (!flags?.suicideRisk && (p9 == null || p9 < 5) && (g7 == null || g7 < 5) && elevatedSensory.length === 0) {
+    monitoringAndFollowUp.push('Overall pattern is relatively stable on this snapshot; still schedule a routine follow-up to confirm trends over time.');
   }
 
   // --- Build prioritized list (clinical first, then treatment, then sensory) ---
@@ -331,7 +692,7 @@ export function generateReportRecommendations(
 
   // --- Clinical priority score (0-100, higher = more urgent) ---
   let priorityScore = 0;
-  if (flags?.suicideRisk) priorityScore += 40;
+  if (flags?.suicideRisk) priorityScore += 40;  // PHQ-9 item 9 or ASQ
   else if (flags?.probablePtsd) priorityScore += 25;
   else if (flags?.highAce) priorityScore += 15;
   if (flags?.combinedAnxietyDepression) priorityScore += 20;
@@ -362,5 +723,10 @@ export function generateReportRecommendations(
     prioritizedRecommendations: unique(prioritized),
     clinicalPriority: priorityScore,
     clinicalPriorityLabel: priorityLabel,
+    sensoryDomainAnalysis: unique(sensoryDomainAnalysis),
+    mentalHealthNarrative: mentalHealthNarrative.filter((s) => s.trim().length > 0),
+    clinicalSynthesis: unique(clinicalSynthesis),
+    functionalImplications: unique(functionalImplications),
+    monitoringAndFollowUp: unique(monitoringAndFollowUp),
   };
 }

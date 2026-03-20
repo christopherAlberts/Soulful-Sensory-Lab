@@ -5,11 +5,34 @@ import { Role } from '@prisma/client';
 import { generatePDF, generateToolkitPDF } from '../services/pdfReport';
 import { generateReportRecommendations } from '../services/reportRecommendations';
 import { reportToFhirBundle } from '../services/fhirExport';
-import { buildSampleReportData } from '../services/sampleReportData';
-import { ASSESSMENT_IDS } from '../config/assessments';
+import { buildSampleReportData, buildSampleStandardizedResponses } from '../services/sampleReportData';
+import { gatherReportIntegrationInsights } from '../services/integrations/gatherReportIntegrations';
+import { ASSESSMENT_IDS, parseAssessmentsJson } from '../config/assessments';
+import { buildReportResponseEvidence, buildSampleResponseEvidence } from '../services/reportEvidence';
 
 const router = Router();
 const prisma = new PrismaClient();
+
+function parseStandardizedResponsesJson(raw: string | null): Record<string, Record<string, number>> | null {
+  if (!raw) return null;
+  try {
+    const o = JSON.parse(raw) as Record<string, unknown>;
+    if (!o || typeof o !== 'object') return null;
+    const out: Record<string, Record<string, number>> = {};
+    for (const [k, v] of Object.entries(o)) {
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        const inner: Record<string, number> = {};
+        for (const [ik, iv] of Object.entries(v as Record<string, unknown>)) {
+          if (typeof iv === 'number') inner[ik] = iv;
+        }
+        if (Object.keys(inner).length) out[k] = inner;
+      }
+    }
+    return Object.keys(out).length ? out : null;
+  } catch {
+    return null;
+  }
+}
 
 // Preview JSON - must be before /:id routes
 router.get('/preview', authenticate, requireRole(Role.ADMIN), async (req, res) => {
@@ -18,8 +41,19 @@ router.get('/preview', authenticate, requireRole(Role.ADMIN), async (req, res) =
     ? assessmentsParam.split(',').map((s) => s.trim()).filter((id) => ASSESSMENT_IDS.includes(id as any))
     : ['sensory', 'sentiment'];
 
-  const { scores, sentimentScores, additionalScores } = buildSampleReportData(assessments.length > 0 ? assessments : ['sensory', 'sentiment']);
+  const list = assessments.length > 0 ? assessments : ['sensory', 'sentiment'];
+  const { scores, sentimentScores, additionalScores } = buildSampleReportData(list);
   const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores);
+  const responseEvidence = buildSampleResponseEvidence(list);
+  const sampleStd = buildSampleStandardizedResponses(list);
+  const integrationInsights = await gatherReportIntegrationInsights({
+    scores,
+    sentimentScores,
+    additionalScores,
+    recommendations,
+    standardizedResponses: sampleStd,
+    assessmentsIncluded: list,
+  });
 
   res.json({
     patientName: 'Sample Patient (Preview)',
@@ -30,6 +64,10 @@ router.get('/preview', authenticate, requireRole(Role.ADMIN), async (req, res) =
     recommendations,
     therapistNotes: [],
     followUpResponses: [],
+    assessmentsIncluded: list,
+    questionnaireCompletedAt: null,
+    responseEvidence,
+    integrationInsights,
   });
 });
 
@@ -40,8 +78,18 @@ router.get('/preview/pdf', authenticate, requireRole(Role.ADMIN), async (req, re
     ? assessmentsParam.split(',').map((s) => s.trim()).filter((id) => ASSESSMENT_IDS.includes(id as any))
     : ['sensory', 'sentiment'];
 
-  const { scores, sentimentScores, additionalScores } = buildSampleReportData(assessments.length > 0 ? assessments : ['sensory', 'sentiment']);
+  const list = assessments.length > 0 ? assessments : ['sensory', 'sentiment'];
+  const { scores, sentimentScores, additionalScores } = buildSampleReportData(list);
   const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores);
+  const sampleStd = buildSampleStandardizedResponses(list);
+  const integrationInsights = await gatherReportIntegrationInsights({
+    scores,
+    sentimentScores,
+    additionalScores,
+    recommendations,
+    standardizedResponses: sampleStd,
+    assessmentsIncluded: list,
+  });
 
   const pdf = await generatePDF(
     'Sample Patient (Preview)',
@@ -50,7 +98,12 @@ router.get('/preview/pdf', authenticate, requireRole(Role.ADMIN), async (req, re
     undefined,
     sentimentScores,
     additionalScores,
-    recommendations
+    recommendations,
+    {
+      assessmentsIncluded: list,
+      questionnaireCompletedAt: null,
+      integrationInsights,
+    }
   );
 
   res.setHeader('Content-Type', 'application/pdf');
@@ -276,6 +329,31 @@ router.get('/:id', authenticate, async (req, res) => {
     additionalScores
   );
 
+  const assessmentsIncluded = questionnaireResponse
+    ? parseAssessmentsJson(questionnaireResponse.assessmentsJson)
+    : [];
+
+  const standardizedResponses = questionnaireResponse
+    ? parseStandardizedResponsesJson(questionnaireResponse.standardizedResponsesJson)
+    : null;
+
+  const integrationInsights = await gatherReportIntegrationInsights({
+    scores,
+    sentimentScores,
+    additionalScores,
+    recommendations,
+    standardizedResponses,
+    assessmentsIncluded,
+  });
+
+  const responseEvidence = questionnaireResponse
+    ? await buildReportResponseEvidence(prisma, {
+        questionResponses: questionnaireResponse.questionResponses,
+        sentimentResponsesJson: questionnaireResponse.sentimentResponsesJson,
+        standardizedResponsesJson: questionnaireResponse.standardizedResponsesJson,
+      })
+    : buildSampleResponseEvidence([]);
+
   res.json({
     id: report.id,
     createdAt: report.createdAt,
@@ -286,6 +364,10 @@ router.get('/:id', authenticate, async (req, res) => {
     recommendations,
     therapistNotes: report.therapistNotes,
     followUpResponses,
+    assessmentsIncluded,
+    questionnaireCompletedAt: questionnaireResponse?.completedAt?.toISOString() ?? null,
+    responseEvidence,
+    integrationInsights,
   });
 });
 
@@ -295,6 +377,7 @@ router.get('/:id/pdf', authenticate, async (req, res) => {
     include: {
       patientProfile: { include: { user: true } },
       therapistNotes: true,
+      questionnaireResponse: true,
     },
   });
 
@@ -332,6 +415,26 @@ router.get('/:id/pdf', authenticate, async (req, res) => {
     additionalScores
   );
 
+  const assessmentsIncludedPdf = parseAssessmentsJson(report.questionnaireResponse?.assessmentsJson);
+  const standardizedResponsesPdf = report.questionnaireResponse?.standardizedResponsesJson
+    ? parseStandardizedResponsesJson(report.questionnaireResponse.standardizedResponsesJson)
+    : null;
+
+  const integrationInsights = await gatherReportIntegrationInsights({
+    scores,
+    sentimentScores,
+    additionalScores,
+    recommendations,
+    standardizedResponses: standardizedResponsesPdf,
+    assessmentsIncluded: assessmentsIncludedPdf,
+  });
+
+  const pdfMeta = {
+    assessmentsIncluded: assessmentsIncludedPdf,
+    questionnaireCompletedAt: report.questionnaireResponse?.completedAt?.toISOString() ?? null,
+    integrationInsights,
+  };
+
   const pdf = await generatePDF(
     patientName,
     new Date(report.createdAt).toLocaleDateString(),
@@ -339,7 +442,8 @@ router.get('/:id/pdf', authenticate, async (req, res) => {
     therapistNotes || undefined,
     sentimentScores,
     additionalScores,
-    recommendations
+    recommendations,
+    pdfMeta
   );
 
   res.setHeader('Content-Type', 'application/pdf');

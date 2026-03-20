@@ -158,6 +158,76 @@ export const ASSESSMENT_TYPES = {
     required: false,
     estimatedMinutes: 2,
   },
+  asrs: {
+    id: 'asrs',
+    label: 'ASRS ADHD Screening',
+    description: 'WHO Adult ADHD Self-Report Scale (6-item Part A)',
+    required: false,
+    estimatedMinutes: 2,
+  },
+  tas20: {
+    id: 'tas20',
+    label: 'TAS-20 Alexithymia',
+    description: 'Toronto Alexithymia Scale (20 items)',
+    required: false,
+    estimatedMinutes: 4,
+  },
+  ders16: {
+    id: 'ders16',
+    label: 'DERS-16 Emotional Regulation',
+    description: 'Difficulties in Emotion Regulation Scale (16 items)',
+    required: false,
+    estimatedMinutes: 3,
+  },
+  minispin: {
+    id: 'minispin',
+    label: 'Mini-SPIN Social Anxiety',
+    description: '3-item social phobia screening',
+    required: false,
+    estimatedMinutes: 1,
+  },
+  asq: {
+    id: 'asq',
+    label: 'ASQ Suicide Screening',
+    description: 'Ask Suicide-Screening Questions (4 items)',
+    required: false,
+    estimatedMinutes: 1,
+  },
+  sheehan: {
+    id: 'sheehan',
+    label: 'Sheehan Disability',
+    description: 'Functional impairment (work, social, family)',
+    required: false,
+    estimatedMinutes: 1,
+  },
+  dest: {
+    id: 'dest',
+    label: 'DES-T Dissociation',
+    description: 'Dissociative Experiences Scale Taxon (8 items)',
+    required: false,
+    estimatedMinutes: 3,
+  },
+  epworth: {
+    id: 'epworth',
+    label: 'Epworth Sleepiness',
+    description: 'Daytime sleepiness (8 items)',
+    required: false,
+    estimatedMinutes: 2,
+  },
+  bps: {
+    id: 'bps',
+    label: 'Brief Perfectionism',
+    description: '8-item perfectionism scale',
+    required: false,
+    estimatedMinutes: 2,
+  },
+  rrs10: {
+    id: 'rrs10',
+    label: 'RRS-10 Rumination',
+    description: 'Ruminative Response Scale (10 items)',
+    required: false,
+    estimatedMinutes: 3,
+  },
 } as const;
 
 export type AssessmentId = keyof typeof ASSESSMENT_TYPES;
@@ -188,6 +258,7 @@ const SECTION_ORDER: AssessmentId[] = [
   'sensory', 'sentiment', 'phq9', 'gad7', 'pss4', 'who5',
   'k10', 'cdrisc10', 'rosenberg', 'pcl5', 'ace', 'eq5d', 'aq10',
   'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'intero', 'burnout',
+  'asrs', 'tas20', 'ders16', 'minispin', 'asq', 'sheehan', 'dest', 'epworth', 'bps', 'rrs10',
 ];
 
 /** Build section order for questionnaire. Filter by enabled assessments. If random, shuffle. */

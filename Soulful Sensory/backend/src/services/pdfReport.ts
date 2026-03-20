@@ -1,7 +1,22 @@
 import PDFDocument from 'pdfkit';
 import { SensoryCategory } from '@prisma/client';
+import { ASSESSMENT_TYPES } from '../config/assessments';
 import { ScoringResult, SensoryQuadrantScores } from './scoring';
 import type { ReportRecommendations } from './reportRecommendations';
+import type { ReportIntegrationInsights } from './integrations/types';
+
+export interface PDFReportMeta {
+  assessmentsIncluded?: string[];
+  questionnaireCompletedAt?: string | null;
+  integrationInsights?: ReportIntegrationInsights | null;
+}
+
+function formatAssessmentBattery(ids: string[] | undefined): string {
+  if (!ids?.length) return '';
+  return ids
+    .map((id) => (ASSESSMENT_TYPES as Record<string, { label: string }>)[id]?.label || id)
+    .join(', ');
+}
 
 const CATEGORY_LABELS: Record<SensoryCategory, string> = {
   VISUAL: 'Visual',
@@ -16,8 +31,8 @@ const CATEGORY_LABELS: Record<SensoryCategory, string> = {
 const COLORS = {
   primary: '#14b8a6',
   secondary: '#2dd4bf',
-  seeking: '#14b8a6',
-  avoidance: '#2dd4bf',
+  seeking: '#0d9488',
+  avoidance: '#b91c1c',
   text: '#333',
   light: '#f8faf9',
 };
@@ -71,7 +86,8 @@ export function generatePDF(
   therapistNotes?: string,
   sentimentScores?: SentimentResult | null,
   additionalScores?: AdditionalScores | null,
-  recommendations?: ReportRecommendations | null
+  recommendations?: ReportRecommendations | null,
+  meta?: PDFReportMeta | null
 ): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ margin: 50, size: 'A4' });
@@ -88,7 +104,43 @@ export function generatePDF(
     doc.fontSize(12).fillColor(COLORS.text);
     doc.text(`Patient: ${patientName}`);
     doc.text(`Test Date: ${testDate}`);
+    if (meta?.questionnaireCompletedAt) {
+      doc.text(`Questionnaire completed: ${new Date(meta.questionnaireCompletedAt).toLocaleString()}`);
+    }
     doc.moveDown(0.5);
+
+    doc.fontSize(8).fillColor('#666').text(
+      'Note: Figures in this PDF are simplified. For full interactive charts and the complete web layout, use the online report.',
+      { align: 'center' }
+    );
+    doc.moveDown(0.5);
+    doc.fontSize(12).fillColor(COLORS.text);
+
+    // Prominent clinical flags banner (when present)
+    const flags = additionalScores?.clinicalFlags;
+    if (flags && (flags.suicideRisk || flags.probablePtsd || flags.highAce || flags.combinedAnxietyDepression)) {
+      doc.rect(50, doc.y, 495, 0).stroke();
+      doc.moveDown(0.5);
+      doc.fontSize(12).fillColor('#b91c1c').text('⚠ CLINICAL FLAGS — REVIEW REQUIRED', { align: 'center' });
+      doc.fontSize(10).fillColor(COLORS.text);
+      if (flags.suicideRisk) doc.text(`• ${(flags as { asqPositive?: boolean }).asqPositive ? 'ASQ' : 'PHQ-9 item 9'} positive — immediate suicide risk assessment required`, { align: 'center' });
+      if (flags.probablePtsd) doc.text('• PCL-5 suggests probable PTSD — diagnostic assessment recommended', { align: 'center' });
+      if (flags.highAce) doc.text('• High ACE score — trauma-informed care recommended', { align: 'center' });
+      if (flags.combinedAnxietyDepression) doc.text('• Combined anxiety and depression — comprehensive assessment recommended', { align: 'center' });
+      doc.moveDown(1);
+    }
+
+    // Clinical Priority & Executive Summary first
+    if (recommendations?.clinicalPriority != null) {
+      doc.fontSize(11).fillColor(COLORS.secondary).text(`Clinical Priority: ${recommendations.clinicalPriorityLabel} (${recommendations.clinicalPriority}/100)`);
+      doc.moveDown(0.5);
+    }
+    if (recommendations?.executiveSummary) {
+      doc.fontSize(11).fillColor(COLORS.secondary).text('Executive Summary');
+      doc.fontSize(10).fillColor(COLORS.text);
+      doc.text(recommendations.executiveSummary, { align: 'justify' });
+      doc.moveDown(1);
+    }
 
     // At a glance
     if (scores.sensoryQuadrants || sentimentScores || (additionalScores && (additionalScores.compositeMentalHealth || additionalScores.phq9 || additionalScores.gad7))) {
@@ -175,6 +227,11 @@ export function generatePDF(
 
     doc.y = radarCy + radarSize + 30;
     doc.moveDown(0.5);
+
+    // Page break before bar chart if we're low on space
+    if (doc.y > 450) {
+      doc.addPage();
+    }
 
     // Seeking vs Avoidance Bar Chart
     doc.fontSize(14).fillColor(COLORS.primary).text('Seeking vs Avoidance by Category');
@@ -268,22 +325,29 @@ export function generatePDF(
         doc.text(`Based on: ${additionalScores.compositeMentalHealth.components.join(', ')}`);
         doc.moveDown(0.5);
       }
-      const flags = additionalScores.clinicalFlags;
-      if (flags && (flags.suicideRisk || flags.probablePtsd || flags.highAce || flags.combinedAnxietyDepression)) {
-        doc.fontSize(14).fillColor('#b91c1c').text('Clinical Flags');
+      const flagsSection = additionalScores.clinicalFlags;
+      if (flagsSection && (flagsSection.suicideRisk || flagsSection.probablePtsd || flagsSection.highAce || flagsSection.combinedAnxietyDepression)) {
+        if (doc.y > 550) doc.addPage();
+        doc.fontSize(14).fillColor('#b91c1c').text('Clinical Flags (Details)');
         doc.moveDown(0.5);
         doc.fontSize(10).fillColor(COLORS.text);
-        if (flags.suicideRisk) doc.text('• PHQ-9 item 9 endorsed — assess suicide risk');
-        if (flags.probablePtsd) doc.text('• PCL-5 suggests probable PTSD — consider diagnostic assessment');
-        if (flags.highAce) doc.text('• High ACE score — trauma-informed care may be beneficial');
-        if (flags.combinedAnxietyDepression) doc.text('• Combined anxiety and depression — comprehensive assessment recommended');
+        if (flagsSection.suicideRisk) doc.text('• PHQ-9 item 9 endorsed — assess suicide risk');
+        if (flagsSection.probablePtsd) doc.text('• PCL-5 suggests probable PTSD — consider diagnostic assessment');
+        if (flagsSection.highAce) doc.text('• High ACE score — trauma-informed care may be beneficial');
+        if (flagsSection.combinedAnxietyDepression) doc.text('• Combined anxiety and depression — comprehensive assessment recommended');
         doc.moveDown(0.5);
       }
+      if (doc.y > 550) doc.addPage();
       if (additionalScores.sensoryMentalHealthCorrelation) {
         doc.fontSize(14).fillColor(COLORS.primary).text('Sensory–Mental Health Correlation');
         doc.moveDown(0.5);
         doc.fontSize(10).fillColor(COLORS.text);
         doc.text(additionalScores.sensoryMentalHealthCorrelation.summary);
+        const corrInsights = additionalScores.sensoryMentalHealthCorrelation.insights;
+        if (corrInsights?.length) {
+          doc.moveDown(0.3);
+          corrInsights.forEach((line) => doc.text(`• ${line}`));
+        }
         doc.moveDown(0.5);
       }
       doc.moveDown(1);
@@ -359,6 +423,97 @@ export function generatePDF(
         recommendations.sensoryInterventions.forEach((s) => doc.text(`• ${s}`));
         doc.moveDown(0.5);
       }
+      if (recommendations.sensoryDomainAnalysis?.length) {
+        doc.fontSize(11).fillColor(COLORS.secondary).text('Sensory domains — detailed commentary');
+        doc.fontSize(10).fillColor(COLORS.text);
+        recommendations.sensoryDomainAnalysis.forEach((s) => doc.text(`• ${s}`, { align: 'justify' }));
+        doc.moveDown(0.5);
+      }
+      if (recommendations.mentalHealthNarrative?.length) {
+        doc.fontSize(11).fillColor(COLORS.secondary).text('Mental health measures — score narratives');
+        doc.fontSize(10).fillColor(COLORS.text);
+        recommendations.mentalHealthNarrative.forEach((s) => doc.text(`• ${s}`, { align: 'justify' }));
+        doc.moveDown(0.5);
+      }
+      if (recommendations.clinicalSynthesis?.length) {
+        doc.fontSize(11).fillColor(COLORS.secondary).text('How findings fit together');
+        doc.fontSize(10).fillColor(COLORS.text);
+        recommendations.clinicalSynthesis.forEach((s) => doc.text(`• ${s}`, { align: 'justify' }));
+        doc.moveDown(0.5);
+      }
+      if (recommendations.functionalImplications?.length) {
+        doc.fontSize(11).fillColor(COLORS.secondary).text('School, work, and daily life');
+        doc.fontSize(10).fillColor(COLORS.text);
+        recommendations.functionalImplications.forEach((s) => doc.text(`• ${s}`, { align: 'justify' }));
+        doc.moveDown(0.5);
+      }
+      if (recommendations.monitoringAndFollowUp?.length) {
+        doc.fontSize(11).fillColor(COLORS.secondary).text('Monitoring and follow-up');
+        doc.fontSize(10).fillColor(COLORS.text);
+        recommendations.monitoringAndFollowUp.forEach((s) => doc.text(`• ${s}`, { align: 'justify' }));
+        doc.moveDown(0.5);
+      }
+    }
+
+    const ins = meta?.integrationInsights;
+    if (
+      ins &&
+      (ins.awellCrossCheck ||
+        (ins.harmony?.summaryLines && ins.harmony.summaryLines.length > 0) ||
+        ins.harmony?.error ||
+        (ins.llm?.patientEducation && ins.llm.patientEducation.length > 0) ||
+        ins.llm?.error ||
+        ins.vendorRelay)
+    ) {
+      doc.moveDown(0.75);
+      doc.fontSize(12).fillColor(COLORS.primary).text('Integration enrichment');
+      doc.fontSize(8).fillColor('#666').text(`Snapshot: ${ins.generatedAt}`);
+      doc.moveDown(0.4);
+      doc.fontSize(10).fillColor(COLORS.text);
+      if (ins.awellCrossCheck?.phq9) {
+        const x = ins.awellCrossCheck.phq9;
+        doc.text(
+          `Awell PHQ-9 cross-check: stored total ${x.ours}, library total ${x.awell ?? 'n/a'}, match ${x.match === true ? 'yes' : x.match === false ? 'no' : 'n/a'}.`
+        );
+        if (x.note) doc.text(x.note);
+        doc.moveDown(0.3);
+      }
+      if (ins.awellCrossCheck?.gad7) {
+        const x = ins.awellCrossCheck.gad7;
+        doc.text(
+          `Awell GAD-7 cross-check: stored total ${x.ours}, library total ${x.awell ?? 'n/a'}, match ${x.match === true ? 'yes' : x.match === false ? 'no' : 'n/a'}.`
+        );
+        if (x.note) doc.text(x.note);
+        doc.moveDown(0.3);
+      }
+      if (ins.harmony) {
+        doc.fontSize(11).fillColor(COLORS.secondary).text('Harmony (instrument similarity)');
+        doc.fontSize(10).fillColor(COLORS.text);
+        ins.harmony.summaryLines.forEach((l) => doc.text(`• ${l}`, { align: 'justify' }));
+        if (ins.harmony.error) doc.fillColor('#b91c1c').text(`Error: ${ins.harmony.error}`);
+        doc.fillColor(COLORS.text);
+        doc.moveDown(0.3);
+      }
+      if (ins.llm) {
+        doc.fontSize(11).fillColor(COLORS.secondary).text('LLM educational add-on (not clinical advice)');
+        doc.fontSize(10).fillColor(COLORS.text);
+        ins.llm.patientEducation.forEach((l) => doc.text(`• ${l}`, { align: 'justify' }));
+        if (ins.llm.disclaimer) doc.fontSize(9).fillColor('#666').text(ins.llm.disclaimer, { align: 'justify' });
+        if (ins.llm.error) doc.fillColor('#b91c1c').text(`Error: ${ins.llm.error}`);
+        doc.fillColor(COLORS.text);
+        doc.moveDown(0.3);
+      }
+      if (ins.vendorRelay) {
+        doc.fontSize(11).fillColor(COLORS.secondary).text('Vendor webhook relay');
+        doc.fontSize(10).fillColor(COLORS.text).text(
+          `Targets: ${ins.vendorRelay.targets.join(', ')}. All HTTP OK: ${ins.vendorRelay.allAccepted ? 'yes' : 'no'}.`
+        );
+        if (ins.vendorRelay.errors?.length) {
+          ins.vendorRelay.errors.forEach((e) => doc.fillColor('#b91c1c').text(e));
+          doc.fillColor(COLORS.text);
+        }
+        doc.moveDown(0.3);
+      }
     }
 
     if (therapistNotes) {
@@ -368,7 +523,18 @@ export function generatePDF(
       doc.fontSize(10).fillColor(COLORS.text).text(therapistNotes);
     }
 
-    doc.moveDown(2);
+    doc.moveDown(1.5);
+    doc.fontSize(8).fillColor('#666');
+    const battery = formatAssessmentBattery(meta?.assessmentsIncluded);
+    if (battery) {
+      doc.text(`Assessment battery: ${battery}`, { align: 'left' });
+      doc.moveDown(0.3);
+    }
+    doc.text(
+      'Cutoffs and interpretations follow published instrument guidance. This report is not a diagnosis and does not replace clinical judgment.',
+      { align: 'left' }
+    );
+    doc.moveDown(0.5);
     doc.fontSize(9).fillColor('#999').text(
       'Generated by Soulful Sensory Lab - Sensory Profiling Platform',
       { align: 'center' }
@@ -395,20 +561,43 @@ export function generateToolkitPDF(
     doc.fontSize(12).fillColor(COLORS.text).text(`Prepared for: ${patientName}`, { align: 'center' });
     doc.moveDown(2);
 
-    const items = [
-      ...(recommendations.sensoryInterventions || []),
-      ...(recommendations.prioritizedRecommendations || []).slice(0, 3),
-      ...(recommendations.nextSteps || []).slice(0, 2),
-    ];
-    const unique = [...new Set(items)];
+    // Daily strategies (sensory interventions)
+    const sensoryItems = recommendations.sensoryInterventions || [];
+    if (sensoryItems.length > 0) {
+      doc.fontSize(14).fillColor(COLORS.secondary).text('Daily Sensory Strategies');
+      doc.moveDown(0.5);
+      doc.fontSize(10).fillColor(COLORS.text);
+      sensoryItems.forEach((item, i) => {
+        doc.text(`${i + 1}. ${item}`);
+        doc.moveDown(0.3);
+      });
+      doc.moveDown(1);
+    }
 
-    doc.fontSize(14).fillColor(COLORS.secondary).text('Strategies & Interventions');
-    doc.moveDown(0.5);
-    doc.fontSize(10).fillColor(COLORS.text);
-    unique.forEach((item, i) => {
-      doc.text(`${i + 1}. ${item}`);
-      doc.moveDown(0.3);
-    });
+    // When overwhelmed (prioritized / urgent)
+    const priorityItems = recommendations.prioritizedRecommendations || [];
+    if (priorityItems.length > 0) {
+      doc.fontSize(14).fillColor(COLORS.secondary).text('When Overwhelmed — Start Here');
+      doc.moveDown(0.5);
+      doc.fontSize(10).fillColor(COLORS.text);
+      priorityItems.slice(0, 5).forEach((item, i) => {
+        doc.text(`${i + 1}. ${item}`);
+        doc.moveDown(0.3);
+      });
+      doc.moveDown(1);
+    }
+
+    // Next steps (follow-up)
+    const nextItems = recommendations.nextSteps || [];
+    if (nextItems.length > 0) {
+      doc.fontSize(14).fillColor(COLORS.secondary).text('Suggested Next Steps');
+      doc.moveDown(0.5);
+      doc.fontSize(10).fillColor(COLORS.text);
+      nextItems.slice(0, 3).forEach((item, i) => {
+        doc.text(`${i + 1}. ${item}`);
+        doc.moveDown(0.3);
+      });
+    }
 
     doc.moveDown(2);
     doc.fontSize(9).fillColor('#999').text(

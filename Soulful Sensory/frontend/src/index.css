@@ -21,6 +21,10 @@
   --error-bg: #fee2e2;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 * {
   box-sizing: border-box;
 }

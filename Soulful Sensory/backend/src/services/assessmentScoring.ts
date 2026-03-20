@@ -131,11 +131,81 @@ export interface BurnoutResult {
   interpretationText: string;
 }
 
+export interface AsrsResult {
+  total: number;       // 0-24 raw sum
+  partACount: number;  // 0-6, count of items with Often/Very often
+  suggestReferral: boolean;  // partACount >= 4
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface Tas20Result {
+  total: number;       // 20-100
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface Ders16Result {
+  total: number;       // 16-80
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface MinispinResult {
+  total: number;       // 0-12
+  suggestReferral: boolean;  // >= 6
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface AsqResult {
+  total: number;       // 0-4 (count of yes)
+  positiveScreen: boolean;  // any yes
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface SheehanResult {
+  total: number;       // 0-30
+  work: number;
+  social: number;
+  family: number;
+  significantImpairment: boolean;  // any >= 5
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface DestResult {
+  total: number;       // 0-100 average
+  suggestReferral: boolean;  // >= 30
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface EpworthResult {
+  total: number;       // 0-24
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface BpsResult {
+  total: number;       // 8-56
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface Rrs10Result {
+  total: number;       // 10-40
+  interpretation: string;
+  interpretationText: string;
+}
+
 export interface ClinicalFlags {
-  suicideRisk?: boolean;      // PHQ-9 item 9
+  suicideRisk?: boolean;      // PHQ-9 item 9 or ASQ positive
   probablePtsd?: boolean;     // PCL-5 >= 31
   highAce?: boolean;          // ACE >= 4
   combinedAnxietyDepression?: boolean;  // PHQ-9 and GAD-7 both elevated
+  asqPositive?: boolean;      // ASQ any yes
 }
 
 export interface CompositeMentalHealth {
@@ -179,6 +249,16 @@ export type AdditionalScores = {
   overload?: OverloadResult;
   intero?: InteroResult;
   burnout?: BurnoutResult;
+  asrs?: AsrsResult;
+  tas20?: Tas20Result;
+  ders16?: Ders16Result;
+  minispin?: MinispinResult;
+  asq?: AsqResult;
+  sheehan?: SheehanResult;
+  dest?: DestResult;
+  epworth?: EpworthResult;
+  bps?: BpsResult;
+  rrs10?: Rrs10Result;
   clinicalFlags?: ClinicalFlags;
   compositeMentalHealth?: CompositeMentalHealth;
   sensoryMentalHealthCorrelation?: SensoryMentalHealthCorrelation;
@@ -560,9 +640,184 @@ export function scoreBurnout(responses: Record<string, number>): BurnoutResult |
   return { total, interpretation: elevated ? 'elevated' : 'moderate', interpretationText: elevated ? 'Elevated burnout indicators. Consider stress management and boundaries.' : 'Moderate burnout indicators.' };
 }
 
+export function scoreAsrs(responses: Record<string, number>): AsrsResult | null {
+  const ids = ['asrs_q1', 'asrs_q2', 'asrs_q3', 'asrs_q4', 'asrs_q5', 'asrs_q6'];
+  let total = 0;
+  let partACount = 0;
+  for (const id of ids) {
+    const v = responses[id];
+    if (typeof v !== 'number' || v < 0 || v > 4) return null;
+    total += v;
+    if (v >= 3) partACount++; // Often or Very often
+  }
+  const suggestReferral = partACount >= 4;
+  return {
+    total,
+    partACount,
+    suggestReferral,
+    interpretation: suggestReferral ? 'above_threshold' : 'below_threshold',
+    interpretationText: suggestReferral ? 'ASRS Part A ≥4 items in Often/Very often — consider ADHD assessment.' : 'Below ADHD screening threshold.',
+  };
+}
+
+export function scoreTas20(responses: Record<string, number>): Tas20Result | null {
+  const reverseItems = ['tas20_q4', 'tas20_q5', 'tas20_q10', 'tas20_q18', 'tas20_q19'];
+  let total = 0;
+  for (let i = 1; i <= 20; i++) {
+    const id = `tas20_q${i}`;
+    const v = responses[id];
+    if (typeof v !== 'number' || v < 1 || v > 5) return null;
+    total += reverseItems.includes(id) ? (6 - v) : v;
+  }
+  const highAlexithymia = total >= 61;
+  return {
+    total,
+    interpretation: highAlexithymia ? 'high' : 'moderate',
+    interpretationText: highAlexithymia ? 'Elevated alexithymia (≥61). Difficulty identifying/describing emotions. May affect interoception work.' : 'Typical range.',
+  };
+}
+
+export function scoreDers16(responses: Record<string, number>): Ders16Result | null {
+  const reverseItem = 'ders16_q10';
+  const ids = ['ders16_q1', 'ders16_q2', 'ders16_q3', 'ders16_q4', 'ders16_q5', 'ders16_q6', 'ders16_q7', 'ders16_q8', 'ders16_q9', 'ders16_q10', 'ders16_q11', 'ders16_q12', 'ders16_q13', 'ders16_q14', 'ders16_q15', 'ders16_q16'];
+  let total = 0;
+  for (const id of ids) {
+    const v = responses[id];
+    if (typeof v !== 'number' || v < 1 || v > 5) return null;
+    total += id === reverseItem ? (6 - v) : v;
+  }
+  const elevated = total >= 48;
+  return {
+    total,
+    interpretation: elevated ? 'elevated' : 'moderate',
+    interpretationText: elevated ? 'Elevated difficulties in emotion regulation. Consider DBT or emotion regulation skills.' : 'Moderate emotion regulation.',
+  };
+}
+
+export function scoreMinispin(responses: Record<string, number>): MinispinResult | null {
+  const ids = ['minispin_q1', 'minispin_q2', 'minispin_q3'];
+  let total = 0;
+  for (const id of ids) {
+    const v = responses[id];
+    if (typeof v !== 'number' || v < 0 || v > 4) return null;
+    total += v;
+  }
+  const suggestReferral = total >= 6;
+  return {
+    total,
+    suggestReferral,
+    interpretation: suggestReferral ? 'above_threshold' : 'below_threshold',
+    interpretationText: suggestReferral ? 'Mini-SPIN ≥6 suggests possible social anxiety disorder.' : 'Below threshold.',
+  };
+}
+
+export function scoreAsq(responses: Record<string, number>): AsqResult | null {
+  const ids = ['asq_q1', 'asq_q2', 'asq_q3', 'asq_q4'];
+  let total = 0;
+  for (const id of ids) {
+    const v = responses[id];
+    if (typeof v !== 'number' || v < 0 || v > 1) return null;
+    total += v;
+  }
+  const positiveScreen = total > 0;
+  return {
+    total,
+    positiveScreen,
+    interpretation: positiveScreen ? 'positive' : 'negative',
+    interpretationText: positiveScreen ? 'ASQ positive — immediate suicide risk assessment required.' : 'Negative screen.',
+  };
+}
+
+export function scoreSheehan(responses: Record<string, number>): SheehanResult | null {
+  const work = responses['sheehan_q1'];
+  const social = responses['sheehan_q2'];
+  const family = responses['sheehan_q3'];
+  if (typeof work !== 'number' || work < 0 || work > 10 || typeof social !== 'number' || social < 0 || social > 10 || typeof family !== 'number' || family < 0 || family > 10) return null;
+  const total = work + social + family;
+  const significantImpairment = work >= 5 || social >= 5 || family >= 5;
+  return {
+    total,
+    work,
+    social,
+    family,
+    significantImpairment,
+    interpretation: significantImpairment ? 'significant' : 'minimal',
+    interpretationText: significantImpairment ? 'Significant functional impairment in one or more domains (≥5).' : 'Minimal functional impairment.',
+  };
+}
+
+export function scoreDest(responses: Record<string, number>): DestResult | null {
+  const ids = ['dest_q1', 'dest_q2', 'dest_q3', 'dest_q4', 'dest_q5', 'dest_q6', 'dest_q7', 'dest_q8'];
+  let sum = 0;
+  for (const id of ids) {
+    const v = responses[id];
+    if (typeof v !== 'number' || v < 0 || v > 10) return null;
+    sum += v * 10; // 0-10 stored -> 0-100%
+  }
+  const total = Math.round(sum / ids.length);
+  const suggestReferral = total >= 30;
+  return {
+    total,
+    suggestReferral,
+    interpretation: suggestReferral ? 'elevated' : 'typical',
+    interpretationText: suggestReferral ? 'DES-T ≥30 suggests possible pathological dissociation. Trauma-informed assessment recommended.' : 'Typical range.',
+  };
+}
+
+export function scoreEpworth(responses: Record<string, number>): EpworthResult | null {
+  const ids = ['epworth_q1', 'epworth_q2', 'epworth_q3', 'epworth_q4', 'epworth_q5', 'epworth_q6', 'epworth_q7', 'epworth_q8'];
+  let total = 0;
+  for (const id of ids) {
+    const v = responses[id];
+    if (typeof v !== 'number' || v < 0 || v > 3) return null;
+    total += v;
+  }
+  let interpretation = 'Normal daytime sleepiness.';
+  if (total >= 18) interpretation = 'Severe daytime sleepiness.';
+  else if (total >= 15) interpretation = 'Moderate daytime sleepiness.';
+  else if (total >= 11) interpretation = 'Mild daytime sleepiness.';
+  return { total, interpretation: total >= 11 ? 'elevated' : 'normal', interpretationText: interpretation };
+}
+
+export function scoreBps(responses: Record<string, number>): BpsResult | null {
+  const ids = ['bps_q1', 'bps_q2', 'bps_q3', 'bps_q4', 'bps_q5', 'bps_q6', 'bps_q7', 'bps_q8'];
+  let total = 0;
+  for (const id of ids) {
+    const v = responses[id];
+    if (typeof v !== 'number' || v < 1 || v > 7) return null;
+    total += v;
+  }
+  const elevated = total >= 40;
+  return {
+    total,
+    interpretation: elevated ? 'elevated' : 'moderate',
+    interpretationText: elevated ? 'Elevated perfectionism. May contribute to anxiety, burnout.' : 'Moderate perfectionism.',
+  };
+}
+
+export function scoreRrs10(responses: Record<string, number>): Rrs10Result | null {
+  const ids = ['rrs10_q1', 'rrs10_q2', 'rrs10_q3', 'rrs10_q4', 'rrs10_q5', 'rrs10_q6', 'rrs10_q7', 'rrs10_q8', 'rrs10_q9', 'rrs10_q10'];
+  let total = 0;
+  for (const id of ids) {
+    const v = responses[id];
+    if (typeof v !== 'number' || v < 1 || v > 4) return null;
+    total += v;
+  }
+  const elevated = total >= 25;
+  return {
+    total,
+    interpretation: elevated ? 'elevated' : 'moderate',
+    interpretationText: elevated ? 'Elevated rumination. May contribute to depression/anxiety. Consider cognitive interventions.' : 'Moderate rumination.',
+  };
+}
+
 export function computeClinicalFlags(scores: AdditionalScores): ClinicalFlags {
   const flags: ClinicalFlags = {};
   if (scores.phq9?.clinicalFlags?.some((f) => f.includes('suicidal'))) flags.suicideRisk = true;
+  if (scores.asq?.positiveScreen) {
+    flags.suicideRisk = true;
+    flags.asqPositive = true;
+  }
   if (scores.pcl5?.probablePtsd) flags.probablePtsd = true;
   if (scores.ace && scores.ace.total >= 4) flags.highAce = true;
   if (scores.phq9 && scores.gad7 && scores.phq9.total >= 10 && scores.gad7.total >= 10) {
@@ -668,6 +923,12 @@ export function computeSensoryMentalHealthCorrelation(
   }
   if (as.overload && as.overload.total >= 12 && as.isi && as.isi.total >= 8) {
     insights.push('Sensory overload with sleep disturbance suggests addressing sensory environment before bed.');
+  }
+  if (as.asrs?.suggestReferral && (d === 'sensationSeeking' || d === 'lowRegistration')) {
+    insights.push('ASRS positive with sensation seeking/low registration — ADHD and sensory overlap common; consider combined assessment.');
+  }
+  if (as.ders16 && (as.ders16 as { total: number }).total >= 48 && (d === 'sensorySensitivity' || d === 'sensationAvoiding')) {
+    insights.push('Elevated emotion regulation difficulties with sensory sensitivity — DBT skills and sensory regulation may complement each other.');
   }
 
   if (insights.length === 0) return null;
@@ -793,6 +1054,46 @@ export function scoreStandardizedAssessments(
   if (assessments.includes('burnout') && standardizedResponses.burnout) {
     const r = scoreBurnout(standardizedResponses.burnout);
     if (r) result.burnout = r;
+  }
+  if (assessments.includes('asrs') && standardizedResponses.asrs) {
+    const r = scoreAsrs(standardizedResponses.asrs);
+    if (r) result.asrs = r;
+  }
+  if (assessments.includes('tas20') && standardizedResponses.tas20) {
+    const r = scoreTas20(standardizedResponses.tas20);
+    if (r) result.tas20 = r;
+  }
+  if (assessments.includes('ders16') && standardizedResponses.ders16) {
+    const r = scoreDers16(standardizedResponses.ders16);
+    if (r) result.ders16 = r;
+  }
+  if (assessments.includes('minispin') && standardizedResponses.minispin) {
+    const r = scoreMinispin(standardizedResponses.minispin);
+    if (r) result.minispin = r;
+  }
+  if (assessments.includes('asq') && standardizedResponses.asq) {
+    const r = scoreAsq(standardizedResponses.asq);
+    if (r) result.asq = r;
+  }
+  if (assessments.includes('sheehan') && standardizedResponses.sheehan) {
+    const r = scoreSheehan(standardizedResponses.sheehan);
+    if (r) result.sheehan = r;
+  }
+  if (assessments.includes('dest') && standardizedResponses.dest) {
+    const r = scoreDest(standardizedResponses.dest);
+    if (r) result.dest = r;
+  }
+  if (assessments.includes('epworth') && standardizedResponses.epworth) {
+    const r = scoreEpworth(standardizedResponses.epworth);
+    if (r) result.epworth = r;
+  }
+  if (assessments.includes('bps') && standardizedResponses.bps) {
+    const r = scoreBps(standardizedResponses.bps);
+    if (r) result.bps = r;
+  }
+  if (assessments.includes('rrs10') && standardizedResponses.rrs10) {
+    const r = scoreRrs10(standardizedResponses.rrs10);
+    if (r) result.rrs10 = r;
   }
   const flags = computeClinicalFlags(result);
   if (Object.keys(flags).length > 0) result.clinicalFlags = flags;

@@ -4,7 +4,7 @@ import { api } from '../api/client';
 import Toast from '../components/Toast';
 import Modal from '../components/Modal';
 import { ASSESSMENT_TYPES, ASSESSMENT_IDS, type AssessmentId } from '../config/assessments';
-import { STANDARDIZED_QUESTIONS } from '../config/standardizedAssessments';
+import { STANDARDIZED_QUESTIONS, getQuestionCountForAssessment } from '../config/standardizedAssessments';
 import styles from './AdminDashboard.module.css';
 
 const CATEGORIES = ['VISUAL', 'AUDITORY', 'TACTILE', 'PROPRIOCEPTIVE', 'VESTIBULAR', 'OLFACTORY', 'GUSTATORY'];
@@ -100,7 +100,7 @@ export default function AdminDashboard() {
   const [questionStatusFilter, setQuestionStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [defaultAssessments, setDefaultAssessments] = useState<AssessmentId[]>(['sensory', 'sentiment']);
   const [questionnaireOrder, setQuestionnaireOrder] = useState<'specific' | 'random'>('specific');
-  const [questionnaireSubTab, setQuestionnaireSubTab] = useState<'sensory' | 'mood' | 'phq9' | 'gad7' | 'pss4' | 'who5' | 'k10' | 'cdrisc10' | 'rosenberg' | 'pcl5' | 'ace' | 'eq5d'>('sensory');
+  const [questionnaireSubTab, setQuestionnaireSubTab] = useState<AssessmentId>('sensory');
   const [moodQuestions, setMoodQuestions] = useState<{ id: string; questionText: string; scale: string[]; scoringKey?: string | null; orderIndex: number; isActive: boolean }[]>([]);
   const [moodQuestionModalOpen, setMoodQuestionModalOpen] = useState(false);
   const [editingMoodQuestion, setEditingMoodQuestion] = useState<typeof moodQuestions[0] | null>(null);
@@ -397,19 +397,11 @@ export default function AdminDashboard() {
     { id: 'questionnaire' as const, label: 'Questionnaire' },
   ];
 
+  const standardizedIds = ['phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'pcl5', 'ace', 'eq5d', 'aq10', 'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'intero', 'burnout', 'asrs', 'tas20', 'ders16', 'minispin', 'asq', 'sheehan', 'dest', 'epworth', 'bps', 'rrs10'] as const;
   const questionnaireSubTabs = [
     { id: 'sensory' as const, label: 'Sensory' },
-    { id: 'mood' as const, label: 'Mood' },
-    { id: 'phq9' as const, label: 'PHQ-9' },
-    { id: 'gad7' as const, label: 'GAD-7' },
-    { id: 'pss4' as const, label: 'PSS-4' },
-    { id: 'who5' as const, label: 'WHO-5' },
-    { id: 'k10' as const, label: 'K10' },
-    { id: 'cdrisc10' as const, label: 'CD-RISC-10' },
-    { id: 'rosenberg' as const, label: 'Rosenberg' },
-    { id: 'pcl5' as const, label: 'PCL-5' },
-    { id: 'ace' as const, label: 'ACE' },
-    { id: 'eq5d' as const, label: 'EQ-5D' },
+    { id: 'sentiment' as const, label: 'Mood' },
+    ...standardizedIds.map((id) => ({ id, label: ASSESSMENT_TYPES[id]?.label || id })),
   ];
 
   return (
@@ -532,6 +524,11 @@ export default function AdminDashboard() {
               <div className={styles.assessmentSetting}>
                 <h3 className={styles.assessmentSettingTitle}>Default assessments for general questionnaire</h3>
                 <p className={styles.assessmentSettingHint}>Select which assessments patients receive when they purchase or redeem codes. At least one must be selected.</p>
+                <p className={styles.questionCountSummary}>
+                  <strong>
+                    {defaultAssessments.reduce((sum, id) => sum + getQuestionCountForAssessment(id, { sensoryCount: questions.length, moodCount: moodQuestions.length }), 0)}
+                  </strong> questions in questionnaire
+                </p>
                 <div className={styles.questionnaireOrderRow}>
                   <span className={styles.settingLabel}>Question order</span>
                   <select
@@ -568,7 +565,12 @@ export default function AdminDashboard() {
                           checked={defaultAssessments.includes(id)}
                           onChange={() => toggleDefaultAssessment(id)}
                         />
-                        <span className={styles.assessmentLabel}>{a.label}</span>
+                        <span className={styles.assessmentLabel}>
+                          {a.label}
+                          <span className={styles.assessmentQuestionCount}>
+                            ({getQuestionCountForAssessment(id, { sensoryCount: questions.length, moodCount: moodQuestions.length })} questions)
+                          </span>
+                        </span>
                       </label>
                       <p className={styles.assessmentDetailedDesc}>{desc}</p>
                     </div>
@@ -1062,7 +1064,7 @@ export default function AdminDashboard() {
           </section>
           )}
 
-          {questionnaireSubTab === 'mood' && (
+          {questionnaireSubTab === 'sentiment' && (
           <section className={styles.card}>
             <h2 className={styles.sectionHeading}>Mood Assessment Questions</h2>
             <p className={styles.hint}>Add, edit, or remove mood questions shown in the questionnaire. Use scoring key for questions that affect the mood interpretation (moodDepression, moodInterest, moodOverall).</p>
@@ -1185,8 +1187,7 @@ export default function AdminDashboard() {
           )}
 
           {(() => {
-            const stdIds = ['phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'pcl5', 'ace', 'eq5d'] as const;
-            const subTab: typeof stdIds[number] | null = stdIds.includes(questionnaireSubTab as typeof stdIds[number]) ? (questionnaireSubTab as typeof stdIds[number]) : null;
+            const subTab = standardizedIds.includes(questionnaireSubTab as typeof standardizedIds[number]) ? (questionnaireSubTab as typeof standardizedIds[number]) : null;
             if (!subTab) return null;
             return (
             <section className={styles.card} key="std">

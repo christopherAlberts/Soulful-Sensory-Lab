@@ -61,8 +61,6 @@ export default function App() {
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="purchase" element={<Purchase />} />
         <Route path="questionnaire/:responseId" element={<Questionnaire />} />
-        <Route path="report/:id" element={<Report />} />
-        <Route path="progress" element={<Progress />} />
         <Route
           path="report/preview"
           element={
@@ -71,6 +69,8 @@ export default function App() {
             </ProtectedRoute>
           }
         />
+        <Route path="report/:id" element={<Report />} />
+        <Route path="progress" element={<Progress />} />
         <Route path="profile" element={<Profile />} />
         <Route
           path="therapist"

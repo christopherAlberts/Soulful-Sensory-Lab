@@ -104,6 +104,16 @@ export function reportToFhirBundle(
     ['overload', 'overload-total', 'Sensory Overload Total'],
     ['intero', 'intero-total', 'Interoception Total'],
     ['burnout', 'burnout-total', 'Burnout Brief Total'],
+    ['asrs', 'asrs-total', 'ASRS ADHD Total'],
+    ['tas20', 'tas20-total', 'TAS-20 Alexithymia Total'],
+    ['ders16', 'ders16-total', 'DERS-16 Emotional Regulation Total'],
+    ['minispin', 'minispin-total', 'Mini-SPIN Social Anxiety Total'],
+    ['asq', 'asq-total', 'ASQ Suicide Screening Total'],
+    ['sheehan', 'sheehan-total', 'Sheehan Disability Total'],
+    ['dest', 'dest-total', 'DES-T Dissociation Total'],
+    ['epworth', 'epworth-total', 'Epworth Sleepiness Total'],
+    ['bps', 'bps-total', 'Brief Perfectionism Total'],
+    ['rrs10', 'rrs10-total', 'RRS-10 Rumination Total'],
   ];
 
   for (const [key, code, display] of scalarAssessments) {
