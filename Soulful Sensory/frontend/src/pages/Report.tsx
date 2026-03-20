@@ -340,7 +340,13 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
     if (isPreview && previewAssessments) {
       setPdfLoading('view');
       try {
-        const blob = await apiBlob(`/reports/preview/pdf?assessments=${encodeURIComponent(previewAssessments)}`);
+        const q = `?assessments=${encodeURIComponent(previewAssessments)}`;
+        let blob: Blob;
+        try {
+          blob = await apiBlob(`/report-preview-pdf${q}`);
+        } catch {
+          blob = await apiBlob(`/reports/preview/pdf${q}`);
+        }
         const url = URL.createObjectURL(blob);
         window.open(url, '_blank', 'noopener,noreferrer');
         setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -369,7 +375,13 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
     if (isPreview && previewAssessments) {
       setPdfLoading('download');
       try {
-        const blob = await apiBlob(`/reports/preview/pdf?assessments=${encodeURIComponent(previewAssessments)}`);
+        const q = `?assessments=${encodeURIComponent(previewAssessments)}`;
+        let blob: Blob;
+        try {
+          blob = await apiBlob(`/report-preview-pdf${q}`);
+        } catch {
+          blob = await apiBlob(`/reports/preview/pdf${q}`);
+        }
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;

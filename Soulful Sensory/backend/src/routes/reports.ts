@@ -55,6 +55,7 @@ router.get('/preview', authenticate, requireRole(Role.ADMIN), async (req, res) =
     assessmentsIncluded: list,
   });
 
+  res.setHeader('Cache-Control', 'private, no-store');
   res.json({
     patientName: 'Sample Patient (Preview)',
     createdAt: new Date().toISOString(),
@@ -106,6 +107,7 @@ router.get('/preview/pdf', authenticate, requireRole(Role.ADMIN), async (req, re
     }
   );
 
+  res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', 'inline; filename="soulful-sensory-report-preview.pdf"');
   res.send(pdf);

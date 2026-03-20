@@ -26,9 +26,13 @@ export default function ReportPreview() {
   useEffect(() => {
     setLoading(true);
     setError(null);
-    api<PreviewReport>(
-      `/reports/preview?assessments=${encodeURIComponent(assessmentsQuery)}`
-    )
+    const q = `?assessments=${encodeURIComponent(assessmentsQuery)}`;
+    // Prefer WAF-safe path (see backend index.ts); fall back to reports router if needed.
+    const load = () =>
+      api<PreviewReport>(`/report-preview${q}`, { cache: 'no-store' }).catch(() =>
+        api<PreviewReport>(`/reports/preview${q}`, { cache: 'no-store' })
+      );
+    load()
       .then((data) => {
         setPreviewReport({
           patientName: data.patientName ?? 'Sample Patient (Preview)',

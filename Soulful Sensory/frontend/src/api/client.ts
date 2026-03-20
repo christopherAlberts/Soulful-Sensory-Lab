@@ -65,6 +65,7 @@ export async function api<T>(
 export async function apiBlob(path: string): Promise<Blob> {
   const token = getToken();
   const res = await fetch(`${API}${path.startsWith('/') ? path : '/' + path}`, {
+    cache: 'no-store',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!res.ok) {
