@@ -13,7 +13,19 @@ startup.log
 *.swo
 *~
 
+# Dependencies & build artifacts (monorepo)
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+build/
+**/.next/
+*.tsbuildinfo
 
+# Secrets
+.env
+.env.*
+!.env.example
 
 
 

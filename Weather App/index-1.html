@@ -1,0 +1,1747 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Sedgefield Weather Dashboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- React + ReactDOM from CDN -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <!-- Babel so we can write JSX in the browser -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+      :root {
+        --bg: #050816;
+        --bg-elevated: #0b1220;
+        --accent: #38bdf8;
+        --accent-soft: rgba(56, 189, 248, 0.15);
+        --accent-strong: rgba(56, 189, 248, 0.9);
+        --text: #e5e7eb;
+        --text-soft: #9ca3af;
+        --danger: #f97373;
+        --border-subtle: rgba(148, 163, 184, 0.3);
+        --card-radius: 18px;
+        --transition-fast: 150ms ease-out;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+        background: radial-gradient(circle at top, #1e293b 0, #020617 40%, #000 100%);
+        color: var(--text);
+        min-height: 100vh;
+      }
+
+      .page {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 24px 16px 40px;
+      }
+
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 10px 20px;
+        margin-bottom: 18px;
+      }
+
+      .title-block {
+        flex: 1;
+        min-width: 230px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 1.8rem;
+        letter-spacing: 0.02em;
+      }
+
+      .subtitle {
+        margin-top: 4px;
+        font-size: 0.9rem;
+        color: var(--text-soft);
+      }
+
+      .location-search {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 260px;
+        max-width: 360px;
+      }
+
+      .location-search-row {
+        display: flex;
+        gap: 6px;
+      }
+
+      .location-search input {
+        flex: 1;
+        border-radius: 999px;
+        border: 1px solid rgba(75, 85, 99, 0.9);
+        background: rgba(15, 23, 42, 0.9);
+        padding: 6px 10px;
+        color: var(--text);
+        font-size: 0.85rem;
+      }
+
+      .location-search button {
+        border-radius: 999px;
+        border: none;
+        padding: 6px 12px;
+        font-size: 0.8rem;
+        cursor: pointer;
+        background: linear-gradient(120deg, var(--accent-strong), #4ade80);
+        color: #020617;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+
+      .location-helper {
+        font-size: 0.75rem;
+        color: var(--text-soft);
+      }
+
+      .location-results {
+        margin-top: 4px;
+        border-radius: 14px;
+        border: 1px solid rgba(75, 85, 99, 0.8);
+        background: radial-gradient(circle at top left, #020617 0, #020617 70%);
+        padding: 6px 6px 4px;
+        font-size: 0.78rem;
+        max-height: 150px;
+        overflow: auto;
+      }
+
+      .location-result-item {
+        padding: 4px 6px;
+        border-radius: 8px;
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .location-result-item:hover {
+        background: rgba(15, 23, 42, 0.9);
+      }
+
+      .location-result-main {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .location-result-name {
+        font-weight: 500;
+      }
+
+      .location-result-detail {
+        font-size: 0.73rem;
+        color: var(--text-soft);
+      }
+
+      .location-result-coords {
+        font-size: 0.7rem;
+        color: var(--text-soft);
+        white-space: nowrap;
+      }
+
+      .saved-locations {
+        margin-top: 6px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .saved-location-pill {
+        border-radius: 999px;
+        border: 1px solid rgba(148, 163, 184, 0.55);
+        background: rgba(15, 23, 42, 0.92);
+        padding: 3px 8px;
+        font-size: 0.75rem;
+        color: #e5e7eb;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+      }
+
+      .saved-location-pill-name {
+        max-width: 120px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .saved-location-pill-remove {
+        font-size: 0.8rem;
+        opacity: 0.7;
+      }
+
+      .saved-location-pill-remove:hover {
+        opacity: 1;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: rgba(15, 118, 110, 0.18);
+        border: 1px solid rgba(45, 212, 191, 0.4);
+        font-size: 0.78rem;
+        color: #a5f3fc;
+        white-space: nowrap;
+      }
+
+      .pill-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: #22c55e;
+        box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.22);
+      }
+
+      .layout-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1.6fr);
+        gap: 18px;
+        margin-bottom: 18px;
+      }
+
+      @media (max-width: 900px) {
+        .layout-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      .card {
+        background: radial-gradient(circle at top left, #0f172a 0, #020617 55%);
+        border-radius: var(--card-radius);
+        border: 1px solid var(--border-subtle);
+        padding: 16px 16px 14px;
+        box-shadow: 0 18px 40px rgba(15, 23, 42, 0.85);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .card::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          circle at top,
+          rgba(56, 189, 248, 0.14) 0,
+          transparent 55%
+        );
+        opacity: 0.7;
+        pointer-events: none;
+      }
+
+      .card-inner {
+        position: relative;
+        z-index: 1;
+      }
+
+      .card-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+
+      .card-title {
+        font-size: 0.95rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #cbd5f5;
+      }
+
+      .card-subtitle {
+        font-size: 0.8rem;
+        color: var(--text-soft);
+      }
+
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 9px;
+        border-radius: 999px;
+        border: 1px solid rgba(148, 163, 184, 0.55);
+        font-size: 0.72rem;
+        color: #e5e7eb;
+        background: linear-gradient(
+          120deg,
+          rgba(15, 23, 42, 0.85),
+          rgba(15, 23, 42, 0.4)
+        );
+      }
+
+      .tag-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--accent);
+      }
+
+      .current-main {
+        display: flex;
+        align-items: flex-end;
+        gap: 12px;
+        margin-top: 4px;
+      }
+
+      .current-temp {
+        font-size: 2.6rem;
+        font-weight: 600;
+      }
+
+      .current-temp span {
+        font-size: 1.1rem;
+        color: var(--text-soft);
+      }
+
+      .current-summary {
+        font-size: 0.9rem;
+        color: var(--text-soft);
+        margin-bottom: 4px;
+      }
+
+      .current-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 8px;
+        font-size: 0.8rem;
+        color: var(--text-soft);
+      }
+
+      .meta-item {
+        padding: 4px 9px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(75, 85, 99, 0.6);
+      }
+
+      .meta-label {
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        font-size: 0.68rem;
+        color: #9ca3af;
+      }
+
+      .meta-value {
+        font-weight: 500;
+        margin-left: 6px;
+        color: #e5e7eb;
+      }
+
+      .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        margin-top: 10px;
+      }
+
+      .hint {
+        font-size: 0.8rem;
+        color: var(--text-soft);
+      }
+
+      .time {
+        font-size: 0.78rem;
+        color: var(--text-soft);
+        text-align: right;
+      }
+
+      .time strong {
+        color: #e5e7eb;
+      }
+
+      .pill-secondary {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        border: 1px solid rgba(148, 163, 184, 0.55);
+        font-size: 0.74rem;
+        color: #e5e7eb;
+        background: radial-gradient(circle at top left, #111827 0, #020617 70%);
+      }
+
+      .section-title-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 6px;
+      }
+
+      .section-title {
+        font-size: 0.92rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: #cbd5f5;
+      }
+
+      .section-caption {
+        font-size: 0.8rem;
+        color: var(--text-soft);
+      }
+
+      .forecast-days {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 4px;
+      }
+
+      @media (max-width: 900px) {
+        .forecast-days {
+          grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+        }
+      }
+
+      .forecast-day {
+        background: rgba(15, 23, 42, 0.92);
+        border-radius: 12px;
+        padding: 8px 7px;
+        border: 1px solid rgba(75, 85, 99, 0.65);
+        font-size: 0.78rem;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .forecast-day-label {
+        font-weight: 600;
+      }
+
+      .forecast-temp {
+        font-size: 0.82rem;
+      }
+
+      .forecast-rain {
+        font-size: 0.76rem;
+        color: #a5f3fc;
+      }
+
+      .forecast-icon {
+        font-size: 1.1rem;
+      }
+
+      .forecast-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .rain-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        background: rgba(37, 99, 235, 0.24);
+        border: 1px solid rgba(96, 165, 250, 0.7);
+        color: #bfdbfe;
+      }
+
+      .rain-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: #38bdf8;
+      }
+
+      .rain-chart {
+        margin-top: 8px;
+        display: flex;
+        align-items: flex-end;
+        gap: 4px;
+        height: 90px;
+      }
+
+      .rain-bar {
+        flex: 1;
+        border-radius: 999px;
+        background: linear-gradient(to top, #0ea5e9, #22c55e);
+        min-width: 3px;
+      }
+
+      .rain-bar.empty {
+        background: linear-gradient(to top, #4b5563, #1f2937);
+      }
+
+      .rain-scale {
+        margin-top: 4px;
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.7rem;
+        color: var(--text-soft);
+      }
+
+      .history-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.3fr);
+        gap: 14px;
+        margin-top: 6px;
+      }
+
+      @media (max-width: 900px) {
+        .history-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      .history-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 8px;
+        font-size: 0.8rem;
+      }
+
+      .history-controls input {
+        background: rgba(15, 23, 42, 0.9);
+        border-radius: 999px;
+        border: 1px solid rgba(75, 85, 99, 0.8);
+        padding: 5px 8px;
+        color: var(--text);
+        font-size: 0.8rem;
+      }
+
+      .history-controls button {
+        border-radius: 999px;
+        border: none;
+        padding: 6px 10px;
+        font-size: 0.78rem;
+        cursor: pointer;
+        background: linear-gradient(120deg, var(--accent-strong), #4ade80);
+        color: #020617;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+      }
+
+      .history-controls button:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 10px 25px rgba(34, 197, 94, 0.35);
+      }
+
+      .history-stats {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        font-size: 0.8rem;
+      }
+
+      .stat-card {
+        background: rgba(15, 23, 42, 0.9);
+        border-radius: 12px;
+        padding: 7px 8px;
+        border: 1px solid rgba(55, 65, 81, 0.9);
+      }
+
+      .stat-label {
+        font-size: 0.72rem;
+        color: var(--text-soft);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+
+      .stat-value {
+        margin-top: 2px;
+        font-weight: 600;
+      }
+
+      .stat-sub {
+        font-size: 0.7rem;
+        color: var(--text-soft);
+      }
+
+      .history-list {
+        margin-top: 4px;
+        max-height: 170px;
+        overflow: auto;
+        padding-right: 4px;
+        font-size: 0.78rem;
+      }
+
+      .history-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 4px 0;
+        border-bottom: 1px dashed rgba(55, 65, 81, 0.7);
+      }
+
+      .history-row:last-child {
+        border-bottom: none;
+      }
+
+      .error {
+        color: var(--danger);
+        font-size: 0.8rem;
+        margin-top: 6px;
+      }
+
+      .loading {
+        font-size: 0.82rem;
+        color: var(--text-soft);
+        margin-top: 6px;
+      }
+
+      footer {
+        margin-top: 20px;
+        font-size: 0.75rem;
+        color: var(--text-soft);
+        text-align: center;
+      }
+
+      a {
+        color: #93c5fd;
+      }
+
+      .tide-note {
+        font-size: 0.75rem;
+        color: var(--text-soft);
+        margin-top: 4px;
+      }
+
+      .tide-chart {
+        margin-top: 8px;
+        display: flex;
+        align-items: flex-end;
+        gap: 2px;
+        height: 80px;
+      }
+
+      .tide-bar {
+        flex: 1;
+        min-width: 2px;
+        border-radius: 999px;
+        background: linear-gradient(to top, #22c55e, #38bdf8);
+      }
+
+      .tide-bar-flat {
+        background: linear-gradient(to top, #4b5563, #1f2937);
+      }
+
+      .tide-scale {
+        margin-top: 4px;
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.7rem;
+        color: var(--text-soft);
+      }
+
+      .tide-time-row {
+        margin-top: 4px;
+        display: flex;
+        gap: 2px;
+        font-size: 0.65rem;
+        color: var(--text-soft);
+      }
+
+      .tide-time-cell {
+        flex: 1;
+        text-align: center;
+        min-width: 2px;
+      }
+
+      @media (max-width: 600px) {
+        .page {
+          padding: 16px 10px 28px;
+        }
+
+        header {
+          flex-direction: column;
+          align-items: stretch;
+        }
+
+        .title-block {
+          min-width: 0;
+        }
+
+        .location-search {
+          max-width: 100%;
+        }
+
+        .layout-grid {
+          gap: 12px;
+        }
+
+        .forecast-days {
+          grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+        }
+
+        .current-main {
+          align-items: flex-start;
+        }
+
+        .current-temp {
+          font-size: 2.2rem;
+        }
+
+        .card {
+          padding: 14px 12px 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useState, useEffect, useMemo } = React;
+
+      const DEFAULT_LOCATION = {
+        name: "Sedgefield, South Africa",
+        lat: -34.01,
+        lon: 22.8,
+        timezone: "Africa/Johannesburg",
+      };
+
+      function formatLocalTime(isoString) {
+        if (!isoString) return "";
+        const d = new Date(isoString);
+        return d.toLocaleTimeString("en-ZA", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      }
+
+      function formatLocalDate(isoString) {
+        if (!isoString) return "";
+        const d = new Date(isoString);
+        return d.toLocaleDateString("en-ZA", {
+          weekday: "short",
+          day: "2-digit",
+          month: "short",
+        });
+      }
+
+      function classifyWeather(rainMm, cloudCover) {
+        if (rainMm > 10) return { label: "Heavy rain", icon: "🌧️" };
+        if (rainMm > 1) return { label: "Light rain", icon: "🌦️" };
+        if (cloudCover > 75) return { label: "Overcast", icon: "☁️" };
+        if (cloudCover > 30) return { label: "Partly cloudy", icon: "⛅" };
+        return { label: "Clear", icon: "☀️" };
+      }
+
+      function windDirectionArrow(deg) {
+        if (deg == null) return "";
+        const dirs = ["↑ N", "↗ NE", "→ E", "↘ SE", "↓ S", "↙ SW", "← W", "↖ NW"];
+        const idx = Math.round(deg / 45) % 8;
+        return dirs[idx];
+      }
+
+      function useForecast(location) {
+        const [data, setData] = useState(null);
+        const [loading, setLoading] = useState(true);
+        const [error, setError] = useState(null);
+
+        useEffect(() => {
+          if (!location) return;
+          const url =
+            "https://api.open-meteo.com/v1/forecast" +
+            "?latitude=" +
+            location.lat +
+            "&longitude=" +
+            location.lon +
+            "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,wind_speed_10m,wind_direction_10m" +
+            "&hourly=temperature_2m,precipitation,rain,cloud_cover,wind_speed_10m" +
+            "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,rain_sum,sunrise,sunset,wind_speed_10m_max" +
+            "&timezone=" +
+            encodeURIComponent(location.timezone || "auto");
+
+          setLoading(true);
+          setError(null);
+
+          fetch(url)
+            .then((res) => {
+              if (!res.ok) throw new Error("Failed to fetch forecast");
+              return res.json();
+            })
+            .then((json) => {
+              setData(json);
+              setLoading(false);
+            })
+            .catch((err) => {
+              console.error(err);
+              setError(err.message || "Error fetching forecast");
+              setLoading(false);
+            });
+        }, [location?.lat, location?.lon, location?.timezone]);
+
+        return { data, loading, error };
+      }
+
+      function useHistory(location, defaultDays = 30) {
+        const today = new Date();
+        const startDefault = new Date(today);
+        startDefault.setDate(today.getDate() - defaultDays + 1);
+
+        const [start, setStart] = useState(startDefault.toISOString().slice(0, 10));
+        const [end, setEnd] = useState(today.toISOString().slice(0, 10));
+        const [data, setData] = useState(null);
+        const [loading, setLoading] = useState(false);
+        const [error, setError] = useState(null);
+
+        const fetchHistory = () => {
+          if (!location) return;
+          if (!start || !end) return;
+          if (new Date(start) > new Date(end)) {
+            setError("Start date must be before end date.");
+            return;
+          }
+
+          const url =
+            "https://archive-api.open-meteo.com/v1/archive" +
+            "?latitude=" +
+            location.lat +
+            "&longitude=" +
+            location.lon +
+            "&start_date=" +
+            start +
+            "&end_date=" +
+            end +
+            "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,rain_sum" +
+            "&timezone=" +
+            encodeURIComponent(location.timezone || "auto");
+
+          setLoading(true);
+          setError(null);
+
+          fetch(url)
+            .then((res) => {
+              if (!res.ok) throw new Error("Failed to fetch history");
+              return res.json();
+            })
+            .then((json) => {
+              setData(json);
+              setLoading(false);
+            })
+            .catch((err) => {
+              console.error(err);
+              setError(err.message || "Error fetching history");
+              setLoading(false);
+            });
+        };
+
+        useEffect(() => {
+          fetchHistory();
+          // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, [location?.lat, location?.lon, location?.timezone]);
+
+        return {
+          start,
+          end,
+          setStart,
+          setEnd,
+          data,
+          loading,
+          error,
+          refetch: fetchHistory,
+        };
+      }
+
+      function useTides(location) {
+        const [data, setData] = useState(null);
+        const [loading, setLoading] = useState(false);
+        const [error, setError] = useState(null);
+
+        useEffect(() => {
+          if (!location) return;
+          const url =
+            "https://marine-api.open-meteo.com/v1/marine" +
+            "?latitude=" +
+            location.lat +
+            "&longitude=" +
+            location.lon +
+            "&hourly=sea_level_height_msl" +
+            "&forecast_days=2" +
+            "&cell_selection=sea" +
+            "&timezone=" +
+            encodeURIComponent(location.timezone || "auto");
+
+          setLoading(true);
+          setError(null);
+
+          fetch(url)
+            .then((res) => {
+              if (!res.ok) throw new Error("Failed to fetch tides");
+              return res.json();
+            })
+            .then((json) => {
+              if (json.error) {
+                throw new Error(json.reason || "Tide data not available");
+              }
+              setData(json);
+              setLoading(false);
+            })
+            .catch((err) => {
+              console.error(err);
+              setError(err.message || "Error fetching tides");
+              setLoading(false);
+            });
+        }, [location?.lat, location?.lon, location?.timezone]);
+
+        return { data, loading, error };
+      }
+
+      function CurrentWeatherCard({ forecast, locationName }) {
+        if (!forecast) return null;
+
+        const c = forecast.current;
+        const hourly = forecast.hourly;
+        const nowIndex = hourly?.time?.findIndex((t) => t === c.time) ?? -1;
+        const nowCloud = nowIndex >= 0 ? hourly.cloud_cover[nowIndex] : 0;
+        const rainNow = c.rain ?? 0;
+        const rainRate = c.precipitation ?? 0;
+        const condition = classifyWeather(rainNow || rainRate, nowCloud);
+
+        const place = locationName || "this location";
+
+        const story = (() => {
+          if (rainRate > 3) {
+            return "Expect periods of heavier rain – keep an umbrella handy.";
+          }
+          if (rainRate > 0.5) {
+            return "Light showers around town; roads may be damp.";
+          }
+          if (nowCloud > 70) {
+            return "Skies are mostly overcast with limited sunshine.";
+          }
+          if (nowCloud > 30) {
+            return `A mix of sun and clouds over ${place}.`;
+          }
+          return `Bright and mostly clear conditions across ${place}.`;
+        })();
+
+        return (
+          <div className="card">
+            <div className="card-inner">
+              <div className="card-header">
+                <div>
+                  <div className="card-title">
+                    Now in {locationName || "selected location"}
+                  </div>
+                  <div className="card-subtitle">
+                    {condition.icon} {condition.label}
+                  </div>
+                </div>
+                <span className="tag">
+                  <span className="tag-dot" />
+                  Live from Open-Meteo
+                </span>
+              </div>
+
+              <div className="current-main">
+                <div className="current-temp">
+                  {Math.round(c.temperature_2m)} <span>°C</span>
+                </div>
+                <div>
+                  <div className="current-summary">{story}</div>
+                  {typeof c.apparent_temperature === "number" && (
+                    <div className="hint">
+                      Feels like {Math.round(c.apparent_temperature)}°C · Humidity{" "}
+                      {Math.round(c.relative_humidity_2m)}%
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="current-meta">
+                <div className="meta-item">
+                  <span className="meta-label">Wind</span>
+                  <span className="meta-value">
+                    {Math.round(c.wind_speed_10m)} km/h ·{" "}
+                    {windDirectionArrow(c.wind_direction_10m)}
+                  </span>
+                </div>
+                <div className="meta-item">
+                  <span className="meta-label">Rain now</span>
+                  <span className="meta-value">
+                    {rainRate ? rainRate.toFixed(1) : 0} mm/h
+                  </span>
+                </div>
+                <div className="meta-item">
+                  <span className="meta-label">Humidity</span>
+                  <span className="meta-value">
+                    {Math.round(c.relative_humidity_2m)}%
+                  </span>
+                </div>
+              </div>
+
+              <div className="row">
+                <div className="hint">
+                  Focused on live conditions plus today&apos;s rainfall signal.
+                </div>
+                <div className="time">
+                  <strong>Updated</strong> {formatLocalTime(c.time)}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      function WeeklyForecast({ daily, timezone }) {
+        if (!daily) return null;
+
+        const maxRain = Math.max(...daily.rain_sum.map((v) => v ?? 0), 0.1);
+
+        const days = daily.time.map((date, idx) => ({
+          date,
+          max: daily.temperature_2m_max[idx],
+          min: daily.temperature_2m_min[idx],
+          rain: daily.rain_sum[idx] ?? 0,
+        }));
+
+        return (
+          <div className="card">
+            <div className="card-inner">
+              <div className="section-title-row">
+                <div>
+                  <div className="section-title">7‑Day Outlook</div>
+                  <div className="section-caption">
+                    Temperature and daily rain totals
+                  </div>
+                </div>
+                <span className="rain-badge">
+                  <span className="rain-dot" />
+                  Rain bars scaled to max day
+                </span>
+              </div>
+
+              <div className="forecast-days">
+                {days.map((d, idx) => {
+                  const rainPct = (d.rain / maxRain) * 100;
+                  const cond = classifyWeather(d.rain, 50);
+                  return (
+                    <div key={d.date} className="forecast-day">
+                      <div className="forecast-row">
+                        <span className="forecast-day-label">
+                          {formatLocalDate(d.date).split(" ")[0]}
+                        </span>
+                        <span className="forecast-icon">{cond.icon}</span>
+                      </div>
+                      <div className="forecast-temp">
+                        {Math.round(d.max)}° / {Math.round(d.min)}°
+                      </div>
+                      <div className="forecast-rain">
+                        {d.rain.toFixed(1)} mm
+                      </div>
+                      <div className="rain-chart">
+                        <div
+                          className={
+                            "rain-bar " + (d.rain <= 0.05 ? "empty" : "")
+                          }
+                          style={{ height: `${Math.max(rainPct, 6)}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="rain-scale">
+                <span>Dry</span>
+                <span>Wettest day</span>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      function HourlyRainStrip({ hourly }) {
+        if (!hourly) return null;
+        const now = new Date();
+        const nextHours = [];
+
+        for (let i = 0; i < hourly.time.length; i++) {
+          const t = new Date(hourly.time[i]);
+          const diffH = (t.getTime() - now.getTime()) / (1000 * 60 * 60);
+          if (diffH >= 0 && diffH <= 24) {
+            nextHours.push({
+              time: t,
+              rain: hourly.rain[i] ?? 0,
+              precip: hourly.precipitation[i] ?? 0,
+            });
+          }
+        }
+
+        if (!nextHours.length) return null;
+
+        const maxRain = Math.max(
+          ...nextHours.map((h) => h.precip || h.rain || 0),
+          0.1
+        );
+
+        return (
+          <div className="card">
+            <div className="card-inner">
+              <div className="section-title-row">
+                <div>
+                  <div className="section-title">Next 24 Hours</div>
+                  <div className="section-caption">Hourly rain signal</div>
+                </div>
+                <span className="pill-secondary">
+                  Timeline from now · mm per hour
+                </span>
+              </div>
+
+              <div className="rain-chart">
+                {nextHours.map((h) => {
+                  const amount = h.precip || h.rain || 0;
+                  const height = (amount / maxRain) * 100;
+                  return (
+                    <div
+                      key={h.time.toISOString()}
+                      className={
+                        "rain-bar " + (amount <= 0.05 ? "empty" : "")
+                      }
+                      title={`${h.time.toLocaleTimeString("en-ZA", {
+                        hour: "2-digit",
+                      })}: ${amount.toFixed(1)} mm`}
+                      style={{ height: `${Math.max(height, 5)}%` }}
+                    />
+                  );
+                })}
+              </div>
+              <div className="rain-scale">
+                <span>Now</span>
+                <span>+24 hours</span>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      function HistorySection({ history }) {
+        const {
+          start,
+          end,
+          setStart,
+          setEnd,
+          data,
+          loading,
+          error,
+          refetch,
+        } = history;
+
+        const summary = useMemo(() => {
+          if (!data || !data.daily || !data.daily.time?.length) return null;
+          const days = data.daily.time.length;
+          let totalRain = 0;
+          let wettest = { amount: -1, date: null };
+          let maxTemp = -Infinity;
+          let minTemp = Infinity;
+
+          data.daily.time.forEach((date, idx) => {
+            const rain = data.daily.rain_sum[idx] ?? 0;
+            totalRain += rain;
+            if (rain > wettest.amount) {
+              wettest = { amount: rain, date };
+            }
+            const tMax = data.daily.temperature_2m_max[idx];
+            const tMin = data.daily.temperature_2m_min[idx];
+            if (tMax != null && tMax > maxTemp) maxTemp = tMax;
+            if (tMin != null && tMin < minTemp) minTemp = tMin;
+          });
+
+          const avgRain = totalRain / days;
+
+          return {
+            days,
+            totalRain,
+            wettest,
+            maxTemp,
+            minTemp,
+            avgRain,
+          };
+        }, [data]);
+
+        return (
+          <div className="card">
+            <div className="card-inner">
+              <div className="section-title-row">
+                <div>
+                  <div className="section-title">History</div>
+                  <div className="section-caption">
+                    Daily rainfall and temperature over a custom period
+                  </div>
+                </div>
+                <span className="pill-secondary">
+                  Archive · Powered by Open‑Meteo
+                </span>
+              </div>
+
+              <div className="history-grid">
+                <div>
+                  <div className="history-controls">
+                    <label>
+                      From{" "}
+                      <input
+                        type="date"
+                        value={start}
+                        onChange={(e) => setStart(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      To{" "}
+                      <input
+                        type="date"
+                        value={end}
+                        onChange={(e) => setEnd(e.target.value)}
+                      />
+                    </label>
+                    <button onClick={refetch} disabled={loading}>
+                      {loading ? "Loading…" : "Update range"}
+                    </button>
+                  </div>
+
+                  {loading && <div className="loading">Loading history…</div>}
+                  {error && <div className="error">{error}</div>}
+
+                  {summary && !loading && !error && (
+                    <div className="history-stats">
+                      <div className="stat-card">
+                        <div className="stat-label">Total Rain</div>
+                        <div className="stat-value">
+                          {summary.totalRain.toFixed(1)} mm
+                        </div>
+                        <div className="stat-sub">
+                          Across {summary.days} days · Avg{" "}
+                          {summary.avgRain.toFixed(1)} mm/day
+                        </div>
+                      </div>
+                      <div className="stat-card">
+                        <div className="stat-label">Wettest Day</div>
+                        <div className="stat-value">
+                          {summary.wettest.date
+                            ? formatLocalDate(summary.wettest.date)
+                            : "--"}
+                        </div>
+                        <div className="stat-sub">
+                          {summary.wettest.amount.toFixed(1)} mm
+                        </div>
+                      </div>
+                      <div className="stat-card">
+                        <div className="stat-label">Warmest Max</div>
+                        <div className="stat-value">
+                          {Math.round(summary.maxTemp)}°C
+                        </div>
+                        <div className="stat-sub">Peak daytime high</div>
+                      </div>
+                      <div className="stat-card">
+                        <div className="stat-label">Coolest Min</div>
+                        <div className="stat-value">
+                          {Math.round(summary.minTemp)}°C
+                        </div>
+                        <div className="stat-sub">Coldest night</div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <div className="section-caption">
+                    Recent days in the selected range
+                  </div>
+                  <div className="history-list">
+                    {data &&
+                    data.daily &&
+                    data.daily.time &&
+                    data.daily.time.length ? (
+                      data.daily.time.map((date, idx) => {
+                        const rain = data.daily.rain_sum[idx] ?? 0;
+                        const tMax = data.daily.temperature_2m_max[idx];
+                        const tMin = data.daily.temperature_2m_min[idx];
+                        return (
+                          <div key={date} className="history-row">
+                            <span>{formatLocalDate(date)}</span>
+                            <span>
+                              {rain.toFixed(1)} mm ·{" "}
+                              {Math.round(tMax)}° / {Math.round(tMin)}°
+                            </span>
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="hint">
+                        No daily data in this range yet. Try a different period.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      function TideSection({ tides, locationName }) {
+        const { data, loading, error } = tides || {};
+
+        const series = useMemo(() => {
+          if (
+            !data ||
+            !data.hourly ||
+            !data.hourly.time ||
+            !data.hourly.sea_level_height_msl
+          ) {
+            return [];
+          }
+          const now = new Date();
+          const out = [];
+          for (let i = 0; i < data.hourly.time.length; i++) {
+            const t = new Date(data.hourly.time[i]);
+            const diffH = (t.getTime() - now.getTime()) / (1000 * 60 * 60);
+            if (diffH >= 0 && diffH <= 48) {
+              const h = data.hourly.sea_level_height_msl[i];
+              if (typeof h === "number" && isFinite(h)) {
+                out.push({ time: t, height: h });
+              }
+            }
+          }
+          return out;
+        }, [data]);
+
+        if (!tides) return null;
+
+        const isInland = !loading && !error && series.length === 0;
+
+        let minH = 0;
+        let maxH = 0;
+        let lowInfo = null;
+        let highInfo = null;
+        let lowIndex = -1;
+        let highIndex = -1;
+        if (series.length) {
+          let minPoint = series[0];
+          let maxPoint = series[0];
+          lowIndex = 0;
+          highIndex = 0;
+          series.forEach((p, idx) => {
+            if (p.height < minPoint.height) {
+              minPoint = p;
+              lowIndex = idx;
+            }
+            if (p.height > maxPoint.height) {
+              maxPoint = p;
+              highIndex = idx;
+            }
+          });
+          minH = minPoint.height;
+          maxH = maxPoint.height;
+          lowInfo = {
+            time: minPoint.time,
+            height: minPoint.height,
+          };
+          highInfo = {
+            time: maxPoint.time,
+            height: maxPoint.height,
+          };
+        }
+
+        return (
+          <div className="card" style={{ marginTop: 12 }}>
+            <div className="card-inner">
+              <div className="section-title-row">
+                <div>
+                  <div className="section-title">Coastal Tides</div>
+                  <div className="section-caption">
+                    Sea level height including tides (next 48 hours)
+                  </div>
+                </div>
+                <span className="pill-secondary">
+                  Approximate · Not for navigation
+                </span>
+              </div>
+
+              {loading && <div className="loading">Loading tide data…</div>}
+              {error && <div className="error">{error}</div>}
+
+              {isInland && (
+                <div className="tide-note">
+                  No meaningful tide signal for {locationName}. This usually means
+                  the selected place is inland or far from the open coast.
+                </div>
+              )}
+
+              {!loading && !error && series.length > 0 && (
+                <>
+                  <div className="tide-chart">
+                    {series.map((p) => {
+                      const range = maxH - minH || 0.01;
+                      const norm = (p.height - minH) / range;
+                      const hPct = 10 + norm * 80;
+                      return (
+                        <div
+                          key={p.time.toISOString()}
+                          className={
+                            "tide-bar " +
+                            (Math.abs(maxH - minH) < 0.05 ? "tide-bar-flat" : "")
+                          }
+                          title={`${p.time.toLocaleTimeString("en-ZA", {
+                            hour: "2-digit",
+                          })}: ${p.height.toFixed(2)} m`}
+                          style={{ height: `${hPct}%` }}
+                        />
+                      );
+                    })}
+                  </div>
+                  {lowInfo && highInfo && (
+                    <div className="tide-time-row">
+                      {series.map((p, idx) => {
+                        let label = "";
+                        if (idx === lowIndex) {
+                          label = p.time.toLocaleTimeString("en-ZA", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          });
+                        } else if (idx === highIndex && highIndex !== lowIndex) {
+                          label = p.time.toLocaleTimeString("en-ZA", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          });
+                        }
+                        return (
+                          <div key={p.time.toISOString() + "-time"} className="tide-time-cell">
+                            {label}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div className="tide-scale">
+                    <span>
+                      Low ≈ {minH.toFixed(2)} m · High ≈ {maxH.toFixed(2)} m
+                    </span>
+                    <span>Now → +48 h</span>
+                  </div>
+                  <div className="tide-note">
+                    Tides and sea level are modelled at ~8 km resolution. Accuracy is
+                    limited near complex coastlines and estuaries.
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      }
+
+      function App() {
+        const [location, setLocation] = useState(DEFAULT_LOCATION);
+        const [savedLocations, setSavedLocations] = useState([]);
+        const [searchQuery, setSearchQuery] = useState("");
+        const [searchResults, setSearchResults] = useState([]);
+        const [searchLoading, setSearchLoading] = useState(false);
+        const [searchError, setSearchError] = useState(null);
+
+        const { data: forecast, loading, error } = useForecast(location);
+        const history = useHistory(location, 30);
+        const tides = useTides(location);
+
+        useEffect(() => {
+          try {
+            const raw = window.localStorage.getItem(
+              "weather_saved_locations_v1"
+            );
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (parsed && Array.isArray(parsed.saved)) {
+                setSavedLocations(parsed.saved);
+              }
+              if (parsed && parsed.last) {
+                setLocation(parsed.last);
+              }
+            }
+          } catch (e) {
+            console.warn("Failed to load saved locations", e);
+          }
+        }, []);
+
+        useEffect(() => {
+          try {
+            const payload = JSON.stringify({
+              saved: savedLocations,
+              last: location,
+            });
+            window.localStorage.setItem(
+              "weather_saved_locations_v1",
+              payload
+            );
+          } catch (e) {
+            console.warn("Failed to persist saved locations", e);
+          }
+        }, [savedLocations, location]);
+
+        const handleSearch = () => {
+          if (!searchQuery.trim()) return;
+          setSearchLoading(true);
+          setSearchError(null);
+          setSearchResults([]);
+
+          const url =
+            "https://geocoding-api.open-meteo.com/v1/search?name=" +
+            encodeURIComponent(searchQuery.trim()) +
+            "&count=5&language=en&format=json";
+
+          fetch(url)
+            .then((res) => {
+              if (!res.ok) throw new Error("Failed to search locations");
+              return res.json();
+            })
+            .then((json) => {
+              if (!json.results || !json.results.length) {
+                setSearchError("No places found. Try a different name.");
+                setSearchResults([]);
+              } else {
+                setSearchResults(json.results);
+              }
+              setSearchLoading(false);
+            })
+            .catch((err) => {
+              console.error(err);
+              setSearchError(err.message || "Error searching locations");
+              setSearchLoading(false);
+            });
+        };
+
+        const handleSelectLocation = (item) => {
+          const nameParts = [item.name, item.admin1, item.country]
+            .filter(Boolean)
+            .join(", ");
+          setLocation({
+            name: nameParts,
+            lat: item.latitude,
+            lon: item.longitude,
+            timezone: item.timezone || "auto",
+          });
+          setSearchResults([]);
+        };
+
+        const handleSaveLocation = () => {
+          if (!location) return;
+          const exists = savedLocations.some(
+            (loc) =>
+              Math.abs(loc.lat - location.lat) < 1e-4 &&
+              Math.abs(loc.lon - location.lon) < 1e-4 &&
+              loc.name === location.name
+          );
+          if (exists) return;
+          setSavedLocations([...savedLocations, location]);
+        };
+
+        const handleSelectSaved = (loc) => {
+          setLocation(loc);
+          setSearchResults([]);
+        };
+
+        const handleRemoveSaved = (event, loc) => {
+          event.stopPropagation();
+          setSavedLocations(
+            savedLocations.filter(
+              (s) =>
+                !(
+                  s.name === loc.name &&
+                  Math.abs(s.lat - loc.lat) < 1e-4 &&
+                  Math.abs(s.lon - loc.lon) < 1e-4
+                )
+            )
+          );
+        };
+
+        const todayInfo = useMemo(() => {
+          if (!forecast?.daily?.time?.length) return null;
+          const todayRain = forecast.daily.rain_sum[0] ?? 0;
+          const todayMax = forecast.daily.temperature_2m_max[0];
+          const todayMin = forecast.daily.temperature_2m_min[0];
+          const sunrise = forecast.daily.sunrise[0];
+          const sunset = forecast.daily.sunset[0];
+          return { todayRain, todayMax, todayMin, sunrise, sunset };
+        }, [forecast]);
+
+        return (
+          <div className="page">
+            <header>
+              <div className="title-block">
+                <h1>Weather Explorer</h1>
+                <div className="subtitle">
+                  Live weather, rainfall focus, and recent history for{" "}
+                  <strong>{location.name}</strong>.
+                </div>
+              </div>
+              <div className="location-search">
+                <div className="location-search-row">
+                  <input
+                    type="text"
+                    placeholder="Search any place (e.g. Tokyo, New York, Cape Town)…"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") handleSearch();
+                    }}
+                  />
+                  <button onClick={handleSearch} disabled={searchLoading}>
+                    {searchLoading ? "Searching…" : "Search"}
+                  </button>
+                </div>
+                <div className="location-helper">
+                  Using Open‑Meteo geocoding. Picks the selected place&apos;s
+                  coordinates and timezone.
+                </div>
+                <div className="location-helper">
+                  Tap <strong>Save location</strong> to pin favourites and switch
+                  between them quickly.
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSaveLocation}
+                  disabled={!location}
+                  style={{ alignSelf: "flex-start", marginTop: 2 }}
+                >
+                  Save location
+                </button>
+                {searchError && <div className="error">{searchError}</div>}
+                {searchResults.length > 0 && (
+                  <div className="location-results">
+                    {searchResults.map((item) => (
+                      <div
+                        key={item.id}
+                        className="location-result-item"
+                        onClick={() => handleSelectLocation(item)}
+                      >
+                        <div className="location-result-main">
+                          <span className="location-result-name">{item.name}</span>
+                          <span className="location-result-detail">
+                            {[item.admin1, item.country].filter(Boolean).join(", ")}
+                          </span>
+                        </div>
+                        <span className="location-result-coords">
+                          {item.latitude.toFixed(2)}, {item.longitude.toFixed(2)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {savedLocations.length > 0 && (
+                  <div className="saved-locations">
+                    {savedLocations.map((loc, idx) => (
+                      <div
+                        key={`${loc.name}-${loc.lat}-${loc.lon}-${idx}`}
+                        className="saved-location-pill"
+                        onClick={() => handleSelectSaved(loc)}
+                      >
+                        <span className="saved-location-pill-name">
+                          {loc.name}
+                        </span>
+                        <span
+                          className="saved-location-pill-remove"
+                          onClick={(e) => handleRemoveSaved(e, loc)}
+                        >
+                          ×
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </header>
+
+            <div style={{ display: "flex", justifyContent: "flex-end" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <span className="pill">
+                  <span className="pill-dot" />
+                  Live · Open‑Meteo · No API key
+                </span>
+                {todayInfo && (
+                  <div className="time">
+                    <strong>Today</strong> {todayInfo.todayMax.toFixed(0)}° /
+                    {todayInfo.todayMin.toFixed(0)}° ·{" "}
+                    {todayInfo.todayRain.toFixed(1)} mm expected
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {loading && (
+              <div className="loading">
+                Fetching live conditions and forecast…
+              </div>
+            )}
+            {error && <div className="error">{error}</div>}
+
+            {forecast && (
+              <>
+                <div className="layout-grid">
+                  <div>
+                    <CurrentWeatherCard
+                      forecast={forecast}
+                      locationName={location.name}
+                    />
+                  </div>
+                  <div>
+                    <WeeklyForecast
+                      daily={forecast.daily}
+                      timezone={forecast.timezone}
+                    />
+                  </div>
+                </div>
+
+                <div className="layout-grid">
+                  <div>
+                    <HourlyRainStrip hourly={forecast.hourly} />
+                    <TideSection tides={tides} locationName={location.name} />
+                  </div>
+                  <div>
+                    <HistorySection history={history} />
+                  </div>
+                </div>
+              </>
+            )}
+
+            <footer>
+              Data by{" "}
+              <a href="https://open-meteo.com" target="_blank" rel="noreferrer">
+                Open‑Meteo
+              </a>
+              . Viewing{" "}
+              <strong>
+                {location.name} ({location.lat.toFixed(2)},{" "}
+                {location.lon.toFixed(2)})
+              </strong>
+              . This is a frontend‑only demo; consider adding a backend later for
+              caching and additional data sources.
+            </footer>
+          </div>
+        );
+      }
+
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(<App />);
+    </script>
+  </body>
+</html>
+

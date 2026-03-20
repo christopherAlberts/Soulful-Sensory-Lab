@@ -1,0 +1,248 @@
+.calendar {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.calendar-loading {
+  text-align: center;
+  padding: 3rem;
+  color: var(--text-secondary);
+}
+
+.calendar-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.calendar-nav {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.calendar-nav button,
+.calendar-views button {
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+.calendar-nav button:hover,
+.calendar-views button:hover {
+  background: var(--border);
+}
+
+.calendar-views button.active {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+
+.calendar-title {
+  margin: 0;
+  font-size: 1.25rem;
+  flex: 1;
+  min-width: 200px;
+}
+
+.calendar-views {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.calendar-grid {
+  display: flex;
+  min-width: min(100%, 900px);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg-secondary);
+}
+
+.calendar-time-col {
+  flex: 0 0 50px;
+  border-right: 1px solid var(--border);
+}
+
+.time-header,
+.day-header {
+  padding: 0.5rem;
+  font-weight: 600;
+  font-size: 0.85rem;
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border);
+}
+
+.day-header {
+  text-align: center;
+}
+
+.time-slot {
+  height: 48px;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border);
+}
+
+.calendar-day-col {
+  flex: 1;
+  min-width: 120px;
+}
+
+.day-slot {
+  height: 48px;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+}
+
+.appointment-block {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 2px;
+  bottom: 2px;
+  padding: 0.2rem 0.4rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  color: white;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.appt-time {
+  font-weight: 600;
+}
+
+.appt-title,
+.appt-patient {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calendar-month {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg-secondary);
+}
+
+.month-header {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border);
+}
+
+.month-day-name {
+  padding: 0.5rem;
+  text-align: center;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.month-cell {
+  min-height: 80px;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+
+.month-cell.empty {
+  background: var(--bg-primary);
+}
+
+.month-day-num {
+  font-weight: 600;
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.month-appts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.month-appt {
+  padding: 0.15rem 0.4rem;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  color: white;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.month-more {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.calendar-year {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 1rem;
+}
+
+.year-month {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+}
+
+.year-month h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.year-count {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 768px) {
+  .calendar-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .calendar-views {
+    justify-content: center;
+  }
+
+  .calendar-grid {
+    flex-direction: column;
+  }
+
+  .calendar-time-col {
+    display: none;
+  }
+
+  .calendar-day-col {
+    min-width: 100%;
+  }
+
+  .time-slot {
+    display: none;
+  }
+
+  .month-cell {
+    min-height: 60px;
+    font-size: 0.8rem;
+  }
+}

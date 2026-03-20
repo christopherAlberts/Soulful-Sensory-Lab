@@ -1,0 +1,7 @@
+services:
+  web:
+    build: .
+    container_name: weather_app
+    ports:
+      - "3030:80"
+    restart: unless-stopped

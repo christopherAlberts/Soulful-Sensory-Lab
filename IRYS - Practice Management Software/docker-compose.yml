@@ -1,0 +1,58 @@
+# IRYS Development Environment
+# Ports: Frontend 3070, Backend 3071
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: irys_dev_db
+    environment:
+      POSTGRES_DB: irys_dev
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - irys_dev_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: irys_dev_backend
+    ports:
+      - "3071:3071"
+    environment:
+      PORT: 3071
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: irys_dev
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      JWT_SECRET: irys-dev-secret-change-in-production
+      NODE_ENV: development
+      FRONTEND_URL: http://localhost:3070
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    command: npm run dev
+
+  frontend:
+    build: ./frontend
+    container_name: irys_dev_frontend
+    ports:
+      - "3070:3070"
+    environment:
+      VITE_PROXY_TARGET: http://backend:3071
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    command: npm run dev
+
+volumes:
+  irys_dev_postgres_data:
