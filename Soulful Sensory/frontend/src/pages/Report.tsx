@@ -79,10 +79,8 @@ interface AdditionalScores {
   k10?: { total: number; interpretation: string; interpretationText: string };
   cdrisc10?: { total: number; interpretation: string; interpretationText: string };
   rosenberg?: { total: number; interpretation: string; interpretationText: string };
-  pcl5?: { total: number; interpretation: string; interpretationText: string; probablePtsd?: boolean };
   ace?: { total: number; interpretation: string; interpretationText: string };
-  eq5d?: { dimensions: Record<string, number>; indexScore: number; interpretation: string };
-  clinicalFlags?: { suicideRisk?: boolean; probablePtsd?: boolean; highAce?: boolean; combinedAnxietyDepression?: boolean };
+  clinicalFlags?: { suicideRisk?: boolean; highAce?: boolean; combinedAnxietyDepression?: boolean };
   compositeMentalHealth?: { index: number; components: string[]; interpretation: string };
   sensoryMentalHealthCorrelation?: { insights?: string[]; summary: string };
 }
@@ -132,9 +130,7 @@ const ASSESSMENT_DISPLAY: Record<string, { label: string; format: (s: any) => st
   k10: { label: 'K10 (Distress)', format: (s) => `Score: ${s.total} / 50` },
   cdrisc10: { label: 'CD-RISC-10 (Resilience)', format: (s) => `Score: ${s.total} / 40` },
   rosenberg: { label: 'Rosenberg (Self-Esteem)', format: (s) => `Score: ${s.total} / 30` },
-  pcl5: { label: 'PCL-5 (PTSD)', format: (s) => `Score: ${s.total} / 80${s.probablePtsd ? ' • Probable PTSD' : ''}` },
   ace: { label: 'ACE (Trauma)', format: (s) => `Score: ${s.total} / 10` },
-  eq5d: { label: 'EQ-5D-5L (Quality of Life)', format: (s) => `Index: ${s.indexScore} / 100` },
   aq10: { label: 'AQ-10 (Autism Screening)', format: (s) => `Score: ${s.total} / 10${s.suggestReferral ? ' • Referral suggested' : ''}` },
   isi: { label: 'ISI (Insomnia)', format: (s) => `Score: ${s.total} / 28` },
   phq2: { label: 'PHQ-2 (Depression Brief)', format: (s) => `Score: ${s.total} / 6` },
@@ -233,7 +229,6 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
     if (
       r.additionalScores?.clinicalFlags &&
       (r.additionalScores.clinicalFlags.suicideRisk ||
-        r.additionalScores.clinicalFlags.probablePtsd ||
         r.additionalScores.clinicalFlags.highAce ||
         r.additionalScores.clinicalFlags.combinedAnxietyDepression)
     ) {
@@ -608,12 +603,11 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         <div className={styles.previewBanner}>{t('report.previewBanner')}</div>
       )}
       {/* Prominent clinical flags banner when present */}
-      {report.additionalScores?.clinicalFlags && (report.additionalScores.clinicalFlags.suicideRisk || report.additionalScores.clinicalFlags.probablePtsd || report.additionalScores.clinicalFlags.highAce || report.additionalScores.clinicalFlags.combinedAnxietyDepression) && (
+      {report.additionalScores?.clinicalFlags && (report.additionalScores.clinicalFlags.suicideRisk || report.additionalScores.clinicalFlags.highAce || report.additionalScores.clinicalFlags.combinedAnxietyDepression) && (
         <div className={styles.clinicalFlagsBanner} role="alert">
           <strong>⚠ {t('report.clinicalFlagsTitle')}</strong>
           <ul>
             {report.additionalScores.clinicalFlags.suicideRisk && <li>{(report.additionalScores.clinicalFlags as { asqPositive?: boolean }).asqPositive ? 'ASQ' : 'PHQ-9 item 9'} positive — assess suicide risk</li>}
-            {report.additionalScores.clinicalFlags.probablePtsd && <li>PCL-5 suggests probable PTSD</li>}
             {report.additionalScores.clinicalFlags.highAce && <li>High ACE score — trauma-informed care recommended</li>}
             {report.additionalScores.clinicalFlags.combinedAnxietyDepression && <li>Combined anxiety and depression</li>}
           </ul>
@@ -938,7 +932,7 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
               <span className={styles.atGlanceValue}>{report.additionalScores.gad7.total}/21</span>
             </div>
           )}
-          {report.additionalScores?.clinicalFlags && (report.additionalScores.clinicalFlags.suicideRisk || report.additionalScores.clinicalFlags.probablePtsd || report.additionalScores.clinicalFlags.highAce) && (
+          {report.additionalScores?.clinicalFlags && (report.additionalScores.clinicalFlags.suicideRisk || report.additionalScores.clinicalFlags.highAce) && (
             <div className={styles.atGlanceItem}>
               <span className={styles.atGlanceLabel}>{t('report.atGlanceClinicalFlags')}</span>
               <span className={styles.atGlanceValue}>{t('report.atGlanceSeeBelow')}</span>
@@ -1113,18 +1107,16 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         </section>
       )}
 
-      {report.additionalScores?.clinicalFlags && (report.additionalScores.clinicalFlags.suicideRisk || report.additionalScores.clinicalFlags.probablePtsd || report.additionalScores.clinicalFlags.highAce || report.additionalScores.clinicalFlags.combinedAnxietyDepression) && (
+      {report.additionalScores?.clinicalFlags && (report.additionalScores.clinicalFlags.suicideRisk || report.additionalScores.clinicalFlags.highAce || report.additionalScores.clinicalFlags.combinedAnxietyDepression) && (
         <section id="clinical-flags" className={styles.flagsCard}>
           <h2>{t('report.clinicalFlagsDashboardTitle')}</h2>
           <div className={styles.flagsDashboard}>
             {report.additionalScores.clinicalFlags.suicideRisk && <div className={styles.flagItem} data-status="critical"><span className={styles.flagDot} /> Suicide risk</div>}
-            {report.additionalScores.clinicalFlags.probablePtsd && <div className={styles.flagItem} data-status="high"><span className={styles.flagDot} /> Probable PTSD</div>}
             {report.additionalScores.clinicalFlags.highAce && <div className={styles.flagItem} data-status="high"><span className={styles.flagDot} /> High ACE</div>}
             {report.additionalScores.clinicalFlags.combinedAnxietyDepression && <div className={styles.flagItem} data-status="moderate"><span className={styles.flagDot} /> Combined anxiety/depression</div>}
           </div>
           <ul className={styles.flagsList}>
             {report.additionalScores.clinicalFlags.suicideRisk && <li>{(report.additionalScores.clinicalFlags as { asqPositive?: boolean }).asqPositive ? 'ASQ' : 'PHQ-9 item 9'} positive — assess suicide risk</li>}
-            {report.additionalScores.clinicalFlags.probablePtsd && <li>PCL-5 suggests probable PTSD — consider diagnostic assessment</li>}
             {report.additionalScores.clinicalFlags.highAce && <li>High ACE score — trauma-informed care may be beneficial</li>}
             {report.additionalScores.clinicalFlags.combinedAnxietyDepression && <li>Combined anxiety and depression — comprehensive assessment recommended</li>}
           </ul>
@@ -1152,9 +1144,6 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
                 )}
                 {key === 'gad7' && (
                   <p className={styles.assessmentCutoffs}>Cutoffs: 0–4 minimal, 5–9 mild, 10–14 moderate, 15–21 severe.</p>
-                )}
-                {key === 'pcl5' && (
-                  <p className={styles.assessmentCutoffs}>Cutoff ≥31 suggests probable PTSD. Subscales: intrusion, avoidance, cognition/mood, arousal.</p>
                 )}
                 {key === 'ace' && (
                   <p className={styles.assessmentCutoffs}>ACE ≥4 associated with increased health risks. Trauma-informed care recommended.</p>
@@ -1190,16 +1179,6 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
                   <ul className={styles.clinicalFlagsInline}>
                     {(s.clinicalFlags as string[]).map((f, i) => <li key={i}>{String(f)}</li>)}
                   </ul>
-                )}
-                {key === 'eq5d' && s.dimensions != null && typeof s.dimensions === 'object' && (
-                  <div className={styles.eq5dDimensions}>
-                    <h4>Dimension breakdown (1=no problems, 5=extreme)</h4>
-                    <ul>
-                      {Object.entries(s.dimensions as Record<string, number>).map(([dim, val]) => (
-                        <li key={dim}>{dim.replace(/([A-Z])/g, ' $1').trim()}: {String(val)}</li>
-                      ))}
-                    </ul>
-                  </div>
                 )}
                 <SupportingAnswers
                   rows={(responseEvidence.standardizedByAssessment[key] ?? []).map((e) => ({
@@ -1343,30 +1322,6 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
                     <Tooltip cursor={{ strokeDasharray: '3 3' }} />
                     <Scatter name="Categories" data={scatterData} fill="#14b8a6" />
                   </ScatterChart>
-                </ResponsiveContainer>
-              </div>
-            </section>
-          ) : null}
-
-          {as?.eq5d?.dimensions && Object.keys(as.eq5d.dimensions).length > 0 ? (
-            <section className={styles.section} aria-labelledby="eq5d-chart-title">
-              <h3 className={styles.chartBlockTitle} id="eq5d-chart-title">
-                {t('report.eq5dChartTitle')}
-              </h3>
-              <p className={styles.sectionIntro}>{t('report.eq5dChartIntro')}</p>
-              <div className={styles.chart}>
-                <ResponsiveContainer width="100%" height={260}>
-                  <BarChart
-                    data={Object.entries(as.eq5d.dimensions).map(([k, v]) => ({ name: k.replace(/([A-Z])/g, ' $1').trim(), value: v }))}
-                    layout="vertical"
-                    margin={{ left: 100 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis type="number" domain={[1, 5]} />
-                    <YAxis type="category" dataKey="name" width={90} />
-                    <Tooltip />
-                    <Bar dataKey="value" fill="#0d9488" radius={[0, 4, 4, 0]} />
-                  </BarChart>
                 </ResponsiveContainer>
               </div>
             </section>

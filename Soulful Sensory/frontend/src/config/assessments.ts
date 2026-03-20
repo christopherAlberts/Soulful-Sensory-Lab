@@ -76,14 +76,6 @@ export const ASSESSMENT_TYPES = {
     estimatedMinutes: 2,
     detailedDescription: '10-item global self-esteem scale. Scores 0–30; higher = higher self-esteem. Widely used in research and practice to assess self-worth and self-acceptance. Low scores may indicate need for self-esteem-focused work.',
   },
-  pcl5: {
-    id: 'pcl5',
-    label: 'PCL-5 PTSD',
-    description: 'PTSD Checklist for DSM-5',
-    required: false,
-    estimatedMinutes: 5,
-    detailedDescription: '20-item PTSD symptom checklist aligned with DSM-5 criteria (intrusion, avoidance, negative alterations, arousal). Scores 0–80; cutoff ≥31 suggests probable PTSD. Triggers a clinical flag when threshold is met. Supports trauma assessment and treatment planning.',
-  },
   ace: {
     id: 'ace',
     label: 'ACE Trauma',
@@ -91,14 +83,6 @@ export const ASSESSMENT_TYPES = {
     required: false,
     estimatedMinutes: 3,
     detailedDescription: '10-item measure of adverse childhood experiences (abuse, neglect, household dysfunction). Scores 0–10; ≥4 indicates high ACE burden. Associated with increased health and mental health risks. Triggers a clinical flag; supports trauma-informed care planning.',
-  },
-  eq5d: {
-    id: 'eq5d',
-    label: 'EQ-5D-5L',
-    description: 'Health-related quality of life',
-    required: false,
-    estimatedMinutes: 2,
-    detailedDescription: '5-dimension health-related quality of life measure: mobility, self-care, usual activities, pain/discomfort, anxiety/depression. Each dimension rated 1–5 (no problems to extreme problems). Produces an index 0–100. Used for health economic evaluation and tracking quality of life over time.',
   },
   aq10: {
     id: 'aq10',
@@ -127,6 +111,12 @@ export const ASSESSMENT_TYPES = {
   epworth: { id: 'epworth', label: 'Epworth Sleepiness', description: 'Daytime sleepiness', required: false, estimatedMinutes: 2, detailedDescription: '8-item daytime sleepiness scale. Complements ISI; ≥11 suggests excessive sleepiness.' },
   bps: { id: 'bps', label: 'Brief Perfectionism', description: '8-item perfectionism scale', required: false, estimatedMinutes: 2, detailedDescription: '8-item perfectionism measure. Common in anxiety, burnout, autism.' },
   rrs10: { id: 'rrs10', label: 'RRS-10 Rumination', description: 'Ruminative Response Scale', required: false, estimatedMinutes: 3, detailedDescription: '10-item rumination scale. Central to depression and anxiety.' },
+  swls: { id: 'swls', label: 'SWLS Life Satisfaction', description: 'Satisfaction With Life Scale (5 items)', required: false, estimatedMinutes: 1, detailedDescription: 'Gold-standard 5-item global life satisfaction measure (Diener et al.). Higher scores reflect greater satisfaction.' },
+  dass21: { id: 'dass21', label: 'DASS-21', description: 'Depression Anxiety Stress Scales', required: false, estimatedMinutes: 4, detailedDescription: '21-item self-report with three 7-item subscales; scores doubled to align with DASS-42 norms. Screening only.' },
+  scoff: { id: 'scoff', label: 'SCOFF Eating', description: 'Eating disorder screen', required: false, estimatedMinutes: 1, detailedDescription: '5 mnemonic items; ≥2 positive suggests possible eating disorder — further assessment needed.' },
+  auditc: { id: 'auditc', label: 'AUDIT-C Alcohol', description: 'Alcohol consumption screen', required: false, estimatedMinutes: 1, detailedDescription: '3-item alcohol screen. Use sex-specific cutoffs in practice (often ≥4 men, ≥3 women).' },
+  cage: { id: 'cage', label: 'CAGE Alcohol', description: 'Classic alcohol screen', required: false, estimatedMinutes: 1, detailedDescription: '4 yes/no items; ≥2 suggests possible alcohol use disorder.' },
+  stopbang: { id: 'stopbang', label: 'STOP-BANG', description: 'Sleep apnea risk', required: false, estimatedMinutes: 2, detailedDescription: '8-item obstructive sleep apnea risk tool. ≥5 = high risk for OSA.' },
 } as const;
 
 export type AssessmentId = keyof typeof ASSESSMENT_TYPES;

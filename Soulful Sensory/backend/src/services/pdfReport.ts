@@ -61,9 +61,7 @@ export interface AdditionalScores {
   k10?: { total: number; interpretation: string; interpretationText: string };
   cdrisc10?: { total: number; interpretation: string; interpretationText: string };
   rosenberg?: { total: number; interpretation: string; interpretationText: string };
-  pcl5?: { total: number; interpretation: string; interpretationText: string; probablePtsd?: boolean };
   ace?: { total: number; interpretation: string; interpretationText: string };
-  eq5d?: { dimensions: Record<string, number>; indexScore: number; interpretation: string };
   aq10?: { total: number; interpretation: string; interpretationText: string; suggestReferral?: boolean };
   isi?: { total: number; interpretation: string; interpretationText: string };
   phq2?: { total: number; interpretation: string; interpretationText: string };
@@ -74,7 +72,23 @@ export interface AdditionalScores {
   overload?: { total: number; interpretation: string; interpretationText: string };
   intero?: { total: number; interpretation: string; interpretationText: string };
   burnout?: { total: number; interpretation: string; interpretationText: string };
-  clinicalFlags?: { suicideRisk?: boolean; probablePtsd?: boolean; highAce?: boolean; combinedAnxietyDepression?: boolean };
+  asrs?: { total: number; interpretation: string; interpretationText: string; suggestReferral?: boolean };
+  tas20?: { total: number; interpretation: string; interpretationText: string };
+  ders16?: { total: number; interpretation: string; interpretationText: string };
+  minispin?: { total: number; interpretation: string; interpretationText: string; suggestReferral?: boolean };
+  asq?: { total: number; interpretation: string; interpretationText: string; positiveScreen?: boolean };
+  sheehan?: { total: number; interpretation: string; interpretationText: string };
+  dest?: { total: number; interpretation: string; interpretationText: string; suggestReferral?: boolean };
+  epworth?: { total: number; interpretation: string; interpretationText: string };
+  bps?: { total: number; interpretation: string; interpretationText: string };
+  rrs10?: { total: number; interpretation: string; interpretationText: string };
+  swls?: { total: number; interpretation: string; interpretationText: string };
+  dass21?: { depression: number; anxiety: number; stress: number; interpretation: string; interpretationText: string };
+  scoff?: { totalYes: number; positiveScreen: boolean; interpretation: string; interpretationText: string };
+  auditc?: { total: number; positiveScreen: boolean; interpretation: string; interpretationText: string };
+  cage?: { totalYes: number; positiveScreen: boolean; interpretation: string; interpretationText: string };
+  stopbang?: { total: number; highRisk: boolean; interpretation: string; interpretationText: string };
+  clinicalFlags?: { suicideRisk?: boolean; highAce?: boolean; combinedAnxietyDepression?: boolean };
   compositeMentalHealth?: { index: number; components: string[]; interpretation: string };
   sensoryMentalHealthCorrelation?: { insights: string[]; summary: string };
 }
@@ -118,13 +132,12 @@ export function generatePDF(
 
     // Prominent clinical flags banner (when present)
     const flags = additionalScores?.clinicalFlags;
-    if (flags && (flags.suicideRisk || flags.probablePtsd || flags.highAce || flags.combinedAnxietyDepression)) {
+    if (flags && (flags.suicideRisk || flags.highAce || flags.combinedAnxietyDepression)) {
       doc.rect(50, doc.y, 495, 0).stroke();
       doc.moveDown(0.5);
       doc.fontSize(12).fillColor('#b91c1c').text('⚠ CLINICAL FLAGS — REVIEW REQUIRED', { align: 'center' });
       doc.fontSize(10).fillColor(COLORS.text);
       if (flags.suicideRisk) doc.text(`• ${(flags as { asqPositive?: boolean }).asqPositive ? 'ASQ' : 'PHQ-9 item 9'} positive — immediate suicide risk assessment required`, { align: 'center' });
-      if (flags.probablePtsd) doc.text('• PCL-5 suggests probable PTSD — diagnostic assessment recommended', { align: 'center' });
       if (flags.highAce) doc.text('• High ACE score — trauma-informed care recommended', { align: 'center' });
       if (flags.combinedAnxietyDepression) doc.text('• Combined anxiety and depression — comprehensive assessment recommended', { align: 'center' });
       doc.moveDown(1);
@@ -326,13 +339,12 @@ export function generatePDF(
         doc.moveDown(0.5);
       }
       const flagsSection = additionalScores.clinicalFlags;
-      if (flagsSection && (flagsSection.suicideRisk || flagsSection.probablePtsd || flagsSection.highAce || flagsSection.combinedAnxietyDepression)) {
+      if (flagsSection && (flagsSection.suicideRisk || flagsSection.highAce || flagsSection.combinedAnxietyDepression)) {
         if (doc.y > 550) doc.addPage();
         doc.fontSize(14).fillColor('#b91c1c').text('Clinical Flags (Details)');
         doc.moveDown(0.5);
         doc.fontSize(10).fillColor(COLORS.text);
         if (flagsSection.suicideRisk) doc.text('• PHQ-9 item 9 endorsed — assess suicide risk');
-        if (flagsSection.probablePtsd) doc.text('• PCL-5 suggests probable PTSD — consider diagnostic assessment');
         if (flagsSection.highAce) doc.text('• High ACE score — trauma-informed care may be beneficial');
         if (flagsSection.combinedAnxietyDepression) doc.text('• Combined anxiety and depression — comprehensive assessment recommended');
         doc.moveDown(0.5);
@@ -366,17 +378,16 @@ export function generatePDF(
       if (additionalScores.k10) doc.text(`K10 (Distress): ${additionalScores.k10.total}/50 - ${additionalScores.k10.interpretationText}`);
       if (additionalScores.cdrisc10) doc.text(`CD-RISC-10 (Resilience): ${additionalScores.cdrisc10.total}/40 - ${additionalScores.cdrisc10.interpretationText}`);
       if (additionalScores.rosenberg) doc.text(`Rosenberg (Self-Esteem): ${additionalScores.rosenberg.total}/30 - ${additionalScores.rosenberg.interpretationText}`);
-      if (additionalScores.pcl5) doc.text(`PCL-5 (PTSD): ${additionalScores.pcl5.total}/80${additionalScores.pcl5.probablePtsd ? ' • Probable PTSD' : ''} - ${additionalScores.pcl5.interpretationText}`);
       if (additionalScores.ace) doc.text(`ACE (Trauma): ${additionalScores.ace.total}/10 - ${additionalScores.ace.interpretationText}`);
-      if (additionalScores.eq5d) {
-        doc.text(`EQ-5D-5L (Quality of Life): ${additionalScores.eq5d.indexScore}/100 - ${additionalScores.eq5d.interpretation}`);
-        if (additionalScores.eq5d.dimensions && Object.keys(additionalScores.eq5d.dimensions).length > 0) {
-          const dims = Object.entries(additionalScores.eq5d.dimensions)
-            .map(([k, v]) => `${k.replace(/([A-Z])/g, ' $1').trim()}: ${v}`)
-            .join(', ');
-          doc.text(`  Dimensions (1–5): ${dims}`);
-        }
+      if (additionalScores.swls) doc.text(`SWLS (Life satisfaction): ${additionalScores.swls.total}/35 - ${additionalScores.swls.interpretationText}`);
+      if (additionalScores.dass21) {
+        const d = additionalScores.dass21;
+        doc.text(`DASS-21 (doubled subscales): Depression ${d.depression}/42, Anxiety ${d.anxiety}/42, Stress ${d.stress}/42 - ${d.interpretationText}`);
       }
+      if (additionalScores.scoff) doc.text(`SCOFF: ${additionalScores.scoff.totalYes}/5 yes - ${additionalScores.scoff.interpretationText}`);
+      if (additionalScores.auditc) doc.text(`AUDIT-C: ${additionalScores.auditc.total}/12 - ${additionalScores.auditc.interpretationText}`);
+      if (additionalScores.cage) doc.text(`CAGE: ${additionalScores.cage.totalYes}/4 yes - ${additionalScores.cage.interpretationText}`);
+      if (additionalScores.stopbang) doc.text(`STOP-BANG: ${additionalScores.stopbang.total}/8 - ${additionalScores.stopbang.interpretationText}`);
       doc.moveDown(0.5);
     }
 

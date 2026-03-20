@@ -3,6 +3,15 @@
  * Actual questions and scoring are in the backend.
  */
 
+import {
+  SWLS_QUESTIONS,
+  DASS21_QUESTIONS,
+  SCOFF_QUESTIONS,
+  AUDITC_QUESTIONS,
+  CAGE_QUESTIONS,
+  STOPBANG_QUESTIONS,
+} from './integrativeAssessments';
+
 export interface StandardizedQuestionDisplay {
   id: string;
   questionText: string;
@@ -85,29 +94,6 @@ export const ROSENBERG_QUESTIONS: StandardizedQuestionDisplay[] = [
   { id: 'rosenberg_q10', questionText: 'I take a positive attitude toward myself', scale: ['Strongly disagree', 'Disagree', 'Agree', 'Strongly agree'] },
 ];
 
-export const PCL5_QUESTIONS: StandardizedQuestionDisplay[] = [
-  { id: 'pcl5_q1', questionText: 'Repeated, disturbing, and unwanted memories of the stressful experience?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-  { id: 'pcl5_q2', questionText: 'Repeated, disturbing dreams of the stressful experience?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-  { id: 'pcl5_q3', questionText: 'Suddenly feeling or acting as if the stressful experience were actually happening again?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-  { id: 'pcl5_q4', questionText: 'Feeling very upset when something reminded you of the stressful experience?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-  { id: 'pcl5_q5', questionText: 'Having strong physical reactions when something reminded you of the stressful experience?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-  { id: 'pcl5_q6', questionText: 'Avoiding memories, thoughts, or feelings related to the stressful experience?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-  { id: 'pcl5_q7', questionText: 'Avoiding external reminders of the stressful experience?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-  { id: 'pcl5_q8', questionText: 'Trouble remembering important parts of the stressful experience?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-  { id: 'pcl5_q9', questionText: 'Having strong negative beliefs about yourself, other people, or the world?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-  { id: 'pcl5_q10', questionText: 'Blaming yourself or someone else for the stressful experience?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-  { id: 'pcl5_q11', questionText: 'Having strong negative feelings such as fear, horror, anger, guilt, or shame?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-  { id: 'pcl5_q12', questionText: 'Loss of interest in activities that you used to enjoy?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-  { id: 'pcl5_q13', questionText: 'Feeling distant or cut off from other people?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-  { id: 'pcl5_q14', questionText: 'Trouble experiencing positive feelings?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-  { id: 'pcl5_q15', questionText: 'Irritable behavior, angry outbursts, or acting aggressively?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-  { id: 'pcl5_q16', questionText: 'Taking too many risks or doing things that could cause you harm?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-  { id: 'pcl5_q17', questionText: 'Being "super-alert" or watchful or on guard?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-  { id: 'pcl5_q18', questionText: 'Feeling jumpy or easily startled?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-  { id: 'pcl5_q19', questionText: 'Having difficulty concentrating?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-  { id: 'pcl5_q20', questionText: 'Trouble falling or staying asleep?', scale: ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'] },
-];
-
 export const ACE_QUESTIONS: StandardizedQuestionDisplay[] = [
   { id: 'ace_q1', questionText: 'Did a parent or adult swear at you, insult you, put you down, or act in a way that made you afraid of being physically hurt?', scale: ['No', 'Yes'] },
   { id: 'ace_q2', questionText: 'Did a parent or adult push, grab, slap, throw something at you, or hit you hard enough to leave marks?', scale: ['No', 'Yes'] },
@@ -119,14 +105,6 @@ export const ACE_QUESTIONS: StandardizedQuestionDisplay[] = [
   { id: 'ace_q8', questionText: 'Did you live with a problem drinker, alcoholic, or drug user?', scale: ['No', 'Yes'] },
   { id: 'ace_q9', questionText: 'Was a household member depressed, mentally ill, or did anyone attempt suicide?', scale: ['No', 'Yes'] },
   { id: 'ace_q10', questionText: 'Did a household member go to prison?', scale: ['No', 'Yes'] },
-];
-
-export const EQ5D_QUESTIONS: StandardizedQuestionDisplay[] = [
-  { id: 'eq5d_q1', questionText: 'Mobility: Walking about', scale: ['No problems', 'Slight problems', 'Moderate problems', 'Severe problems', 'Unable / Extreme problems'] },
-  { id: 'eq5d_q2', questionText: 'Self-care: Washing or dressing yourself', scale: ['No problems', 'Slight problems', 'Moderate problems', 'Severe problems', 'Unable / Extreme problems'] },
-  { id: 'eq5d_q3', questionText: 'Usual activities: Work, study, housework, family or leisure', scale: ['No problems', 'Slight problems', 'Moderate problems', 'Severe problems', 'Unable / Extreme problems'] },
-  { id: 'eq5d_q4', questionText: 'Pain/Discomfort', scale: ['No problems', 'Slight problems', 'Moderate problems', 'Severe problems', 'Unable / Extreme problems'] },
-  { id: 'eq5d_q5', questionText: 'Anxiety/Depression', scale: ['No problems', 'Slight problems', 'Moderate problems', 'Severe problems', 'Unable / Extreme problems'] },
 ];
 
 export const AQ10_QUESTIONS: StandardizedQuestionDisplay[] = [
@@ -368,9 +346,7 @@ export const STANDARDIZED_QUESTIONS = {
   k10: K10_QUESTIONS,
   cdrisc10: CDRISC10_QUESTIONS,
   rosenberg: ROSENBERG_QUESTIONS,
-  pcl5: PCL5_QUESTIONS,
   ace: ACE_QUESTIONS,
-  eq5d: EQ5D_QUESTIONS,
   aq10: AQ10_QUESTIONS,
   isi: ISI_QUESTIONS,
   phq2: PHQ2_QUESTIONS,
@@ -391,6 +367,12 @@ export const STANDARDIZED_QUESTIONS = {
   epworth: EPWORTH_QUESTIONS,
   bps: BPS_QUESTIONS,
   rrs10: RRS10_QUESTIONS,
+  swls: SWLS_QUESTIONS,
+  dass21: DASS21_QUESTIONS,
+  scoff: SCOFF_QUESTIONS,
+  auditc: AUDITC_QUESTIONS,
+  cage: CAGE_QUESTIONS,
+  stopbang: STOPBANG_QUESTIONS,
 } as const;
 
 /** Returns the number of questions for an assessment. For sensory/sentiment, pass counts from API. */

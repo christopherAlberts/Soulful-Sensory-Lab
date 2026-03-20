@@ -3,6 +3,15 @@
  * These are fixed and should not be edited by admins.
  */
 
+import {
+  SWLS_QUESTIONS,
+  DASS21_QUESTIONS,
+  SCOFF_QUESTIONS,
+  AUDITC_QUESTIONS,
+  CAGE_QUESTIONS,
+  STOPBANG_QUESTIONS,
+} from './integrativeAssessments';
+
 export interface StandardizedQuestion {
   id: string;
   questionText: string;
@@ -106,32 +115,6 @@ export const ROSENBERG_QUESTIONS: StandardizedQuestion[] = [
   { id: 'rosenberg_q10', questionText: 'I take a positive attitude toward myself', scale: ROSENBERG_SCALE, min: 0, max: 3 },
 ];
 
-// PCL-5: 0-4 scale (Not at all → Extremely)
-const PCL5_SCALE = ['Not at all', 'A little bit', 'Moderately', 'Quite a bit', 'Extremely'];
-
-export const PCL5_QUESTIONS: StandardizedQuestion[] = [
-  { id: 'pcl5_q1', questionText: 'Repeated, disturbing, and unwanted memories of the stressful experience?', scale: PCL5_SCALE, min: 0, max: 4 },
-  { id: 'pcl5_q2', questionText: 'Repeated, disturbing dreams of the stressful experience?', scale: PCL5_SCALE, min: 0, max: 4 },
-  { id: 'pcl5_q3', questionText: 'Suddenly feeling or acting as if the stressful experience were actually happening again?', scale: PCL5_SCALE, min: 0, max: 4 },
-  { id: 'pcl5_q4', questionText: 'Feeling very upset when something reminded you of the stressful experience?', scale: PCL5_SCALE, min: 0, max: 4 },
-  { id: 'pcl5_q5', questionText: 'Having strong physical reactions when something reminded you of the stressful experience?', scale: PCL5_SCALE, min: 0, max: 4 },
-  { id: 'pcl5_q6', questionText: 'Avoiding memories, thoughts, or feelings related to the stressful experience?', scale: PCL5_SCALE, min: 0, max: 4 },
-  { id: 'pcl5_q7', questionText: 'Avoiding external reminders of the stressful experience?', scale: PCL5_SCALE, min: 0, max: 4 },
-  { id: 'pcl5_q8', questionText: 'Trouble remembering important parts of the stressful experience?', scale: PCL5_SCALE, min: 0, max: 4 },
-  { id: 'pcl5_q9', questionText: 'Having strong negative beliefs about yourself, other people, or the world?', scale: PCL5_SCALE, min: 0, max: 4 },
-  { id: 'pcl5_q10', questionText: 'Blaming yourself or someone else for the stressful experience?', scale: PCL5_SCALE, min: 0, max: 4 },
-  { id: 'pcl5_q11', questionText: 'Having strong negative feelings such as fear, horror, anger, guilt, or shame?', scale: PCL5_SCALE, min: 0, max: 4 },
-  { id: 'pcl5_q12', questionText: 'Loss of interest in activities that you used to enjoy?', scale: PCL5_SCALE, min: 0, max: 4 },
-  { id: 'pcl5_q13', questionText: 'Feeling distant or cut off from other people?', scale: PCL5_SCALE, min: 0, max: 4 },
-  { id: 'pcl5_q14', questionText: 'Trouble experiencing positive feelings?', scale: PCL5_SCALE, min: 0, max: 4 },
-  { id: 'pcl5_q15', questionText: 'Irritable behavior, angry outbursts, or acting aggressively?', scale: PCL5_SCALE, min: 0, max: 4 },
-  { id: 'pcl5_q16', questionText: 'Taking too many risks or doing things that could cause you harm?', scale: PCL5_SCALE, min: 0, max: 4 },
-  { id: 'pcl5_q17', questionText: 'Being "super-alert" or watchful or on guard?', scale: PCL5_SCALE, min: 0, max: 4 },
-  { id: 'pcl5_q18', questionText: 'Feeling jumpy or easily startled?', scale: PCL5_SCALE, min: 0, max: 4 },
-  { id: 'pcl5_q19', questionText: 'Having difficulty concentrating?', scale: PCL5_SCALE, min: 0, max: 4 },
-  { id: 'pcl5_q20', questionText: 'Trouble falling or staying asleep?', scale: PCL5_SCALE, min: 0, max: 4 },
-];
-
 // ACE: 0-1 scale (No, Yes)
 const ACE_SCALE = ['No', 'Yes'];
 
@@ -146,17 +129,6 @@ export const ACE_QUESTIONS: StandardizedQuestion[] = [
   { id: 'ace_q8', questionText: 'Did you live with a problem drinker, alcoholic, or drug user?', scale: ACE_SCALE, min: 0, max: 1 },
   { id: 'ace_q9', questionText: 'Was a household member depressed, mentally ill, or did anyone attempt suicide?', scale: ACE_SCALE, min: 0, max: 1 },
   { id: 'ace_q10', questionText: 'Did a household member go to prison?', scale: ACE_SCALE, min: 0, max: 1 },
-];
-
-// EQ-5D-5L: 1-5 scale (No problems → Extreme problems / Unable)
-const EQ5D_SCALE = ['No problems', 'Slight problems', 'Moderate problems', 'Severe problems', 'Unable / Extreme problems'];
-
-export const EQ5D_QUESTIONS: StandardizedQuestion[] = [
-  { id: 'eq5d_q1', questionText: 'Mobility: Walking about', scale: EQ5D_SCALE, min: 1, max: 5 },
-  { id: 'eq5d_q2', questionText: 'Self-care: Washing or dressing yourself', scale: EQ5D_SCALE, min: 1, max: 5 },
-  { id: 'eq5d_q3', questionText: 'Usual activities: Work, study, housework, family or leisure', scale: EQ5D_SCALE, min: 1, max: 5 },
-  { id: 'eq5d_q4', questionText: 'Pain/Discomfort', scale: EQ5D_SCALE, min: 1, max: 5 },
-  { id: 'eq5d_q5', questionText: 'Anxiety/Depression', scale: EQ5D_SCALE, min: 1, max: 5 },
 ];
 
 // AQ-10: 0-3 scale (Definitely disagree, Slightly disagree, Slightly agree, Definitely agree). Score 1 for "autistic" response.
@@ -456,9 +428,7 @@ export function getQuestionsForAssessment(assessmentId: string): StandardizedQue
     case 'k10': return K10_QUESTIONS;
     case 'cdrisc10': return CDRISC10_QUESTIONS;
     case 'rosenberg': return ROSENBERG_QUESTIONS;
-    case 'pcl5': return PCL5_QUESTIONS;
     case 'ace': return ACE_QUESTIONS;
-    case 'eq5d': return EQ5D_QUESTIONS;
     case 'aq10': return AQ10_QUESTIONS;
     case 'isi': return ISI_QUESTIONS;
     case 'phq2': return PHQ2_QUESTIONS;
@@ -479,6 +449,12 @@ export function getQuestionsForAssessment(assessmentId: string): StandardizedQue
     case 'epworth': return EPWORTH_QUESTIONS;
     case 'bps': return BPS_QUESTIONS;
     case 'rrs10': return RRS10_QUESTIONS;
+    case 'swls': return SWLS_QUESTIONS as StandardizedQuestion[];
+    case 'dass21': return DASS21_QUESTIONS as StandardizedQuestion[];
+    case 'scoff': return SCOFF_QUESTIONS as StandardizedQuestion[];
+    case 'auditc': return AUDITC_QUESTIONS as StandardizedQuestion[];
+    case 'cage': return CAGE_QUESTIONS as StandardizedQuestion[];
+    case 'stopbang': return STOPBANG_QUESTIONS as StandardizedQuestion[];
     default: return [];
   }
 }

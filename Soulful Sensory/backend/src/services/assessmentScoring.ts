@@ -47,23 +47,10 @@ export interface RosenbergResult {
   interpretationText: string;
 }
 
-export interface Pcl5Result {
-  total: number;       // 0-80
-  interpretation: 'minimal' | 'mild' | 'moderate' | 'moderately_severe' | 'severe';
-  interpretationText: string;
-  probablePtsd: boolean;  // cutoff 31-33
-}
-
 export interface AceResult {
   total: number;       // 0-10
   interpretation: 'low' | 'moderate' | 'high';
   interpretationText: string;
-}
-
-export interface Eq5dResult {
-  dimensions: Record<string, number>;  // mobility, selfCare, usualActivities, pain, anxiety
-  indexScore: number;  // simplified 0-100 (lower = more problems)
-  interpretation: string;
 }
 
 export interface Aq10Result {
@@ -200,9 +187,50 @@ export interface Rrs10Result {
   interpretationText: string;
 }
 
+export interface SwlsResult {
+  total: number;       // 5-35
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface Dass21Result {
+  depression: number;  // doubled subscale 0-42
+  anxiety: number;
+  stress: number;
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface ScoffResult {
+  totalYes: number;
+  positiveScreen: boolean;
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface AuditcResult {
+  total: number;       // 0-12
+  positiveScreen: boolean;
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface CageResult {
+  totalYes: number;
+  positiveScreen: boolean;
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface StopbangResult {
+  total: number;       // 0-8
+  highRisk: boolean;
+  interpretation: string;
+  interpretationText: string;
+}
+
 export interface ClinicalFlags {
   suicideRisk?: boolean;      // PHQ-9 item 9 or ASQ positive
-  probablePtsd?: boolean;     // PCL-5 >= 31
   highAce?: boolean;          // ACE >= 4
   combinedAnxietyDepression?: boolean;  // PHQ-9 and GAD-7 both elevated
   asqPositive?: boolean;      // ASQ any yes
@@ -236,9 +264,7 @@ export type AdditionalScores = {
   k10?: K10Result;
   cdrisc10?: Cdrisc10Result;
   rosenberg?: RosenbergResult;
-  pcl5?: Pcl5Result;
   ace?: AceResult;
-  eq5d?: Eq5dResult;
   aq10?: Aq10Result;
   isi?: IsiResult;
   phq2?: Phq2Result;
@@ -259,6 +285,12 @@ export type AdditionalScores = {
   epworth?: EpworthResult;
   bps?: BpsResult;
   rrs10?: Rrs10Result;
+  swls?: SwlsResult;
+  dass21?: Dass21Result;
+  scoff?: ScoffResult;
+  auditc?: AuditcResult;
+  cage?: CageResult;
+  stopbang?: StopbangResult;
   clinicalFlags?: ClinicalFlags;
   compositeMentalHealth?: CompositeMentalHealth;
   sensoryMentalHealthCorrelation?: SensoryMentalHealthCorrelation;
@@ -440,33 +472,6 @@ export function scoreRosenberg(responses: Record<string, number>): RosenbergResu
   return { total, interpretation, interpretationText };
 }
 
-export function scorePcl5(responses: Record<string, number>): Pcl5Result | null {
-  const ids = ['pcl5_q1', 'pcl5_q2', 'pcl5_q3', 'pcl5_q4', 'pcl5_q5', 'pcl5_q6', 'pcl5_q7', 'pcl5_q8', 'pcl5_q9', 'pcl5_q10', 'pcl5_q11', 'pcl5_q12', 'pcl5_q13', 'pcl5_q14', 'pcl5_q15', 'pcl5_q16', 'pcl5_q17', 'pcl5_q18', 'pcl5_q19', 'pcl5_q20'];
-  let total = 0;
-  for (const id of ids) {
-    const v = responses[id];
-    if (typeof v !== 'number' || v < 0 || v > 4) return null;
-    total += v;
-  }
-  const probablePtsd = total >= 31;
-  let interpretation: Pcl5Result['interpretation'] = 'minimal';
-  let interpretationText = 'Minimal PTSD symptoms.';
-  if (total >= 51) {
-    interpretation = 'severe';
-    interpretationText = 'Severe PTSD symptoms. Clinical follow-up recommended.';
-  } else if (total >= 38) {
-    interpretation = 'moderately_severe';
-    interpretationText = 'Moderately severe PTSD symptoms. Treatment warranted.';
-  } else if (total >= 31) {
-    interpretation = 'moderate';
-    interpretationText = 'Probable PTSD. Consider diagnostic assessment.';
-  } else if (total >= 21) {
-    interpretation = 'mild';
-    interpretationText = 'Mild PTSD symptoms. Monitor.';
-  }
-  return { total, interpretation, interpretationText, probablePtsd };
-}
-
 export function scoreAce(responses: Record<string, number>): AceResult | null {
   const ids = ['ace_q1', 'ace_q2', 'ace_q3', 'ace_q4', 'ace_q5', 'ace_q6', 'ace_q7', 'ace_q8', 'ace_q9', 'ace_q10'];
   let total = 0;
@@ -485,24 +490,6 @@ export function scoreAce(responses: Record<string, number>): AceResult | null {
     interpretationText = 'Moderate ACE score.';
   }
   return { total, interpretation, interpretationText };
-}
-
-export function scoreEq5d(responses: Record<string, number>): Eq5dResult | null {
-  const dims = ['eq5d_q1', 'eq5d_q2', 'eq5d_q3', 'eq5d_q4', 'eq5d_q5'];
-  const labels = ['mobility', 'selfCare', 'usualActivities', 'pain', 'anxiety'];
-  const dimensions: Record<string, number> = {};
-  let sum = 0;
-  for (let i = 0; i < dims.length; i++) {
-    const v = responses[dims[i]];
-    if (typeof v !== 'number' || v < 1 || v > 5) return null;
-    dimensions[labels[i]] = v;
-    sum += v;
-  }
-  const indexScore = Math.round(100 - ((sum - 5) / 20) * 100);  // 5=best -> 100, 25=worst -> 0
-  let interpretation = 'Moderate health-related quality of life.';
-  if (indexScore >= 80) interpretation = 'Good health-related quality of life.';
-  else if (indexScore < 50) interpretation = 'Lower health-related quality of life.';
-  return { dimensions, indexScore: Math.max(0, Math.min(100, indexScore)), interpretation };
 }
 
 export function scoreAq10(responses: Record<string, number>): Aq10Result | null {
@@ -811,6 +798,139 @@ export function scoreRrs10(responses: Record<string, number>): Rrs10Result | nul
   };
 }
 
+export function scoreSwls(responses: Record<string, number>): SwlsResult | null {
+  const ids = ['swls_q1', 'swls_q2', 'swls_q3', 'swls_q4', 'swls_q5'];
+  let total = 0;
+  for (const id of ids) {
+    const v = responses[id];
+    if (typeof v !== 'number' || v < 1 || v > 7) return null;
+    total += v;
+  }
+  let interpretation = 'average';
+  let interpretationText = 'Average life satisfaction.';
+  if (total >= 31) {
+    interpretation = 'high';
+    interpretationText = 'High life satisfaction.';
+  } else if (total <= 14) {
+    interpretation = 'low';
+    interpretationText = 'Low life satisfaction. Consider follow-up around goals and mood.';
+  }
+  return { total, interpretation, interpretationText };
+}
+
+export function scoreDass21(responses: Record<string, number>): Dass21Result | null {
+  const dItems = [3, 5, 10, 13, 16, 17, 21];
+  const aItems = [2, 4, 7, 9, 15, 19, 20];
+  const sItems = [1, 6, 8, 11, 12, 14, 18];
+  let dSum = 0;
+  let aSum = 0;
+  let sSum = 0;
+  for (const n of dItems) {
+    const v = responses[`dass21_q${n}`];
+    if (typeof v !== 'number' || v < 0 || v > 3) return null;
+    dSum += v;
+  }
+  for (const n of aItems) {
+    const v = responses[`dass21_q${n}`];
+    if (typeof v !== 'number' || v < 0 || v > 3) return null;
+    aSum += v;
+  }
+  for (const n of sItems) {
+    const v = responses[`dass21_q${n}`];
+    if (typeof v !== 'number' || v < 0 || v > 3) return null;
+    sSum += v;
+  }
+  const depression = dSum * 2;
+  const anxiety = aSum * 2;
+  const stress = sSum * 2;
+  const parts: string[] = [];
+  if (depression >= 14) parts.push(`depression ${depression}/42 (moderate+)`);
+  if (anxiety >= 10) parts.push(`anxiety ${anxiety}/42 (moderate+)`);
+  if (stress >= 19) parts.push(`stress ${stress}/42 (moderate+)`);
+  const interpretationText =
+    parts.length > 0
+      ? `Elevated: ${parts.join('; ')}. Scores are DASS-21 doubled subscales.`
+      : 'Subscale scores broadly within lower ranges. Screening only.';
+  return {
+    depression,
+    anxiety,
+    stress,
+    interpretation: parts.length > 0 ? 'elevated' : 'lower',
+    interpretationText,
+  };
+}
+
+export function scoreScoff(responses: Record<string, number>): ScoffResult | null {
+  let totalYes = 0;
+  for (let i = 1; i <= 5; i++) {
+    const v = responses[`scoff_q${i}`];
+    if (typeof v !== 'number' || v < 0 || v > 1) return null;
+    if (v === 1) totalYes += 1;
+  }
+  const positiveScreen = totalYes >= 2;
+  return {
+    totalYes,
+    positiveScreen,
+    interpretation: positiveScreen ? 'positive' : 'negative',
+    interpretationText: positiveScreen
+      ? 'SCOFF ≥2: possible eating disorder — further assessment recommended.'
+      : 'Below SCOFF threshold.',
+  };
+}
+
+export function scoreAuditc(responses: Record<string, number>): AuditcResult | null {
+  const a = responses['auditc_q1'];
+  const b = responses['auditc_q2'];
+  const c = responses['auditc_q3'];
+  if (typeof a !== 'number' || a < 0 || a > 4) return null;
+  if (typeof b !== 'number' || b < 0 || b > 4) return null;
+  if (typeof c !== 'number' || c < 0 || c > 4) return null;
+  const total = a + b + c;
+  const positiveScreen = total >= 4;
+  return {
+    total,
+    positiveScreen,
+    interpretation: positiveScreen ? 'positive' : 'negative',
+    interpretationText: positiveScreen
+      ? 'AUDIT-C ≥4 (men) threshold exceeded — use sex-specific cutoffs in practice (women often ≥3). Further alcohol assessment suggested.'
+      : 'Below common AUDIT-C cutoff (using ≥4).',
+  };
+}
+
+export function scoreCage(responses: Record<string, number>): CageResult | null {
+  let totalYes = 0;
+  for (let i = 1; i <= 4; i++) {
+    const v = responses[`cage_q${i}`];
+    if (typeof v !== 'number' || v < 0 || v > 1) return null;
+    if (v === 1) totalYes += 1;
+  }
+  const positiveScreen = totalYes >= 2;
+  return {
+    totalYes,
+    positiveScreen,
+    interpretation: positiveScreen ? 'positive' : 'negative',
+    interpretationText: positiveScreen ? 'CAGE ≥2: possible alcohol use disorder — follow-up recommended.' : 'Below CAGE threshold.',
+  };
+}
+
+export function scoreStopbang(responses: Record<string, number>): StopbangResult | null {
+  let total = 0;
+  for (let i = 1; i <= 8; i++) {
+    const v = responses[`stopbang_q${i}`];
+    if (typeof v !== 'number' || v < 0 || v > 1) return null;
+    total += v;
+  }
+  const highRisk = total >= 5;
+  return {
+    total,
+    highRisk,
+    interpretation: highRisk ? 'high_risk' : 'lower',
+    interpretationText: highRisk
+      ? 'STOP-BANG ≥5: high risk for obstructive sleep apnea — consider sleep study / clinical review.'
+      : 'Lower STOP-BANG score; apnea risk not excluded.',
+  };
+}
+
 export function computeClinicalFlags(scores: AdditionalScores): ClinicalFlags {
   const flags: ClinicalFlags = {};
   if (scores.phq9?.clinicalFlags?.some((f) => f.includes('suicidal'))) flags.suicideRisk = true;
@@ -818,7 +938,6 @@ export function computeClinicalFlags(scores: AdditionalScores): ClinicalFlags {
     flags.suicideRisk = true;
     flags.asqPositive = true;
   }
-  if (scores.pcl5?.probablePtsd) flags.probablePtsd = true;
   if (scores.ace && scores.ace.total >= 4) flags.highAce = true;
   if (scores.phq9 && scores.gad7 && scores.phq9.total >= 10 && scores.gad7.total >= 10) {
     flags.combinedAnxietyDepression = true;
@@ -854,11 +973,6 @@ export function computeSensoryMentalHealthCorrelation(
   if (scores.phq9 && scores.phq9.total >= 10) {
     if (d === 'lowRegistration' || d === 'sensationAvoiding') {
       insights.push('Sensory profile may relate to depression symptoms; consider sensory-based interventions.');
-    }
-  }
-  if (scores.pcl5?.probablePtsd) {
-    if (d === 'sensorySensitivity' || d === 'sensationAvoiding') {
-      insights.push('Sensory sensitivity/avoiding patterns are common in PTSD; trauma-informed sensory approaches may help.');
     }
   }
   if (scores.ace && scores.ace.total >= 4) {
@@ -906,9 +1020,6 @@ export function computeSensoryMentalHealthCorrelation(
 
   // --- Cross-assessment pattern detection ---
   const as = scores as AdditionalScores;
-  if (as.ace && as.ace.total >= 4 && (d === 'sensorySensitivity' || d === 'sensationAvoiding') && as.pcl5?.probablePtsd) {
-    insights.push('ACE + sensory sensitivity + probable PTSD → trauma-informed sensory care pathway recommended.');
-  }
   if (as.aq10?.suggestReferral && (d === 'sensorySensitivity' || d === 'sensationAvoiding') && as.gad7 && as.gad7.total >= 10) {
     insights.push('AQ-10 + sensory + anxiety → autism-informed anxiety support may be beneficial.');
   }
@@ -1003,17 +1114,9 @@ export function scoreStandardizedAssessments(
     const r = scoreRosenberg(standardizedResponses.rosenberg);
     if (r) result.rosenberg = r;
   }
-  if (assessments.includes('pcl5') && standardizedResponses.pcl5) {
-    const r = scorePcl5(standardizedResponses.pcl5);
-    if (r) result.pcl5 = r;
-  }
   if (assessments.includes('ace') && standardizedResponses.ace) {
     const r = scoreAce(standardizedResponses.ace);
     if (r) result.ace = r;
-  }
-  if (assessments.includes('eq5d') && standardizedResponses.eq5d) {
-    const r = scoreEq5d(standardizedResponses.eq5d);
-    if (r) result.eq5d = r;
   }
   if (assessments.includes('aq10') && standardizedResponses.aq10) {
     const r = scoreAq10(standardizedResponses.aq10);
@@ -1094,6 +1197,30 @@ export function scoreStandardizedAssessments(
   if (assessments.includes('rrs10') && standardizedResponses.rrs10) {
     const r = scoreRrs10(standardizedResponses.rrs10);
     if (r) result.rrs10 = r;
+  }
+  if (assessments.includes('swls') && standardizedResponses.swls) {
+    const r = scoreSwls(standardizedResponses.swls);
+    if (r) result.swls = r;
+  }
+  if (assessments.includes('dass21') && standardizedResponses.dass21) {
+    const r = scoreDass21(standardizedResponses.dass21);
+    if (r) result.dass21 = r;
+  }
+  if (assessments.includes('scoff') && standardizedResponses.scoff) {
+    const r = scoreScoff(standardizedResponses.scoff);
+    if (r) result.scoff = r;
+  }
+  if (assessments.includes('auditc') && standardizedResponses.auditc) {
+    const r = scoreAuditc(standardizedResponses.auditc);
+    if (r) result.auditc = r;
+  }
+  if (assessments.includes('cage') && standardizedResponses.cage) {
+    const r = scoreCage(standardizedResponses.cage);
+    if (r) result.cage = r;
+  }
+  if (assessments.includes('stopbang') && standardizedResponses.stopbang) {
+    const r = scoreStopbang(standardizedResponses.stopbang);
+    if (r) result.stopbang = r;
   }
   const flags = computeClinicalFlags(result);
   if (Object.keys(flags).length > 0) result.clinicalFlags = flags;

@@ -100,18 +100,8 @@ export function buildSampleReportData(assessments: string[]): {
   if (assessments.includes('rosenberg')) {
     additionalScores.rosenberg = { total: 22, interpretation: 'moderate', interpretationText: 'Moderate self-esteem.' };
   }
-  if (assessments.includes('pcl5')) {
-    additionalScores.pcl5 = { total: 35, interpretation: 'moderate', interpretationText: 'Probable PTSD. Consider diagnostic assessment.', probablePtsd: true };
-  }
   if (assessments.includes('ace')) {
     additionalScores.ace = { total: 5, interpretation: 'high', interpretationText: 'High ACE score. Trauma-informed care may be beneficial.' };
-  }
-  if (assessments.includes('eq5d')) {
-    additionalScores.eq5d = {
-      dimensions: { mobility: 1, selfCare: 1, usualActivities: 2, pain: 2, anxiety: 2 },
-      indexScore: 75,
-      interpretation: 'Good health-related quality of life.',
-    };
   }
   if (assessments.includes('aq10')) {
     additionalScores.aq10 = { total: 4, interpretation: 'below_threshold', interpretationText: 'Below threshold.', suggestReferral: false };
@@ -160,13 +150,11 @@ export function buildSampleReportData(assessments: string[]): {
     };
   }
 
-  const hasPcl5 = assessments.includes('pcl5');
   const hasAce = assessments.includes('ace');
-  if (hasPcl5 || hasAce) {
+  if (hasAce) {
     additionalScores.clinicalFlags = {
       suicideRisk: false,
-      probablePtsd: hasPcl5,
-      highAce: hasAce,
+      highAce: true,
       combinedAnxietyDepression: false,
     };
   }

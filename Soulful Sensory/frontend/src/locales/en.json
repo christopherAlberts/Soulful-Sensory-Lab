@@ -135,8 +135,6 @@
     "scatterChartIntro": "Each point is a sensory category. Horizontal axis: blended sensory seeking/avoidance profile (0–100). Vertical axis: composite mental health index (0–100).",
     "scatterAxisSensory": "Blended sensory profile (0–100)",
     "scatterAxisMentalHealth": "Mental health index (0–100)",
-    "eq5dChartTitle": "EQ-5D Quality of Life Dimensions",
-    "eq5dChartIntro": "1 = no problems, 5 = extreme problems. Lower is better.",
     "radarChartTitle": "Radar Chart",
     "barChartTitle": "Seeking vs Avoidance by Category",
     "patientCommentsTitle": "Additional Context (Patient Comments)",

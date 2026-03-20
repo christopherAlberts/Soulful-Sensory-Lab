@@ -133,9 +133,7 @@ export function buildReportGraph(report: {
     ['k10', 'K10 (Distress)', (v: unknown) => `${(v as { total?: number })?.total ?? 0}/50`],
     ['cdrisc10', 'CD-RISC-10 (Resilience)', (v: unknown) => `${(v as { total?: number })?.total ?? 0}/40`],
     ['rosenberg', 'Rosenberg (Self-Esteem)', (v: unknown) => `${(v as { total?: number })?.total ?? 0}/30`],
-    ['pcl5', 'PCL-5 (PTSD)', (v: unknown) => `${(v as { total?: number })?.total ?? 0}/80`],
     ['ace', 'ACE (Trauma)', (v: unknown) => `${(v as { total?: number })?.total ?? 0}/10`],
-    ['eq5d', 'EQ-5D-5L', (v: unknown) => `${(v as { indexScore?: number })?.indexScore ?? 0}/100`],
     ['isi', 'ISI (Insomnia)', (v: unknown) => `${(v as { total?: number })?.total ?? 0}/28`],
     ['overload', 'Sensory Overload', (v: unknown) => `${(v as { total?: number })?.total ?? 0}/20`],
     ['burnout', 'Burnout Brief', (v: unknown) => `${(v as { total?: number })?.total ?? 0}/30`],
@@ -155,11 +153,10 @@ export function buildReportGraph(report: {
   }
 
   // --- Clinical flags (deductions) ---
-  const flags = as.clinicalFlags as { suicideRisk?: boolean; probablePtsd?: boolean; highAce?: boolean; combinedAnxietyDepression?: boolean } | undefined;
+  const flags = as.clinicalFlags as { suicideRisk?: boolean; highAce?: boolean; combinedAnxietyDepression?: boolean } | undefined;
   if (flags) {
     const flagEntries: [boolean, string, string, 'critical' | 'high' | 'moderate'][] = [
       [!!flags.suicideRisk, 'Suicide risk', 'PHQ-9 item 9 endorsed — immediate assessment required', 'critical'],
-      [!!flags.probablePtsd, 'Probable PTSD', 'PCL-5 score suggests PTSD — diagnostic assessment recommended', 'high'],
       [!!flags.highAce, 'High ACE', 'ACE ≥4 — trauma-informed approach recommended', 'high'],
       [!!flags.combinedAnxietyDepression, 'Anxiety + Depression', 'PHQ-9 and GAD-7 both elevated — combined treatment planning', 'moderate'],
     ];
@@ -168,7 +165,6 @@ export function buildReportGraph(report: {
       const fid = addNode(`flag-${id(label)}`, 'clinical', { label, description: reason, riskLevel: risk, icon: '⚠️' }, 1);
       addEdge(summaryId, fid, reason);
       if (label === 'Suicide risk' && assessmentMap.phq9) addEdge(assessmentMap.phq9, fid, 'PHQ-9 item 9 (suicidal ideation)', 3);
-      if (label === 'Probable PTSD' && assessmentMap.pcl5) addEdge(assessmentMap.pcl5, fid, 'PCL-5 probable PTSD threshold', 2);
       if (label === 'High ACE' && assessmentMap.ace) addEdge(assessmentMap.ace, fid, 'ACE score ≥4', 2);
       if (label === 'Anxiety + Depression' && (assessmentMap.phq9 || assessmentMap.gad7)) {
         if (assessmentMap.phq9) addEdge(assessmentMap.phq9, fid, 'PHQ-9 ≥10');

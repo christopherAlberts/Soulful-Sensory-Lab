@@ -116,8 +116,6 @@ function standardizedRationale(assessmentId: string, q: StandardizedQuestion, va
       return `${v} GAD-7 sums seven 0–3 anxiety items; published cutoffs map the total to severity bands shown in this report.`;
     case 'who5':
       return `${v} WHO-5 uses five items (each 0–5); responses are summed and converted to the well-being index (higher = better) in Detailed Assessments.`;
-    case 'pcl5':
-      return `${v} PCL-5 sums 0–4 distress ratings across trauma-related symptoms; total is compared to probable-PTSD cutoffs.`;
     case 'ace':
       return `${v} Each endorsed ACE counts toward the total adverse-experience score used for trauma-informed risk context.`;
     default:

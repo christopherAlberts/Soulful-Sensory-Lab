@@ -7,7 +7,7 @@ import { scoreStandardizedAssessments, computeSensoryMentalHealthCorrelation } f
 import { parseAssessmentsJson, includesAssessment, parseSectionOrderJson } from '../config/assessments';
 import { getQuestionsForAssessment } from '../config/standardizedAssessments';
 
-const STANDARDIZED_IDS = ['phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'pcl5', 'ace', 'eq5d', 'aq10', 'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'intero', 'burnout', 'asrs', 'tas20', 'ders16', 'minispin', 'asq', 'sheehan', 'dest', 'epworth', 'bps', 'rrs10'] as const;
+const STANDARDIZED_IDS = ['phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'ace', 'aq10', 'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'intero', 'burnout', 'asrs', 'tas20', 'ders16', 'minispin', 'asq', 'sheehan', 'dest', 'epworth', 'bps', 'rrs10', 'swls', 'dass21', 'scoff', 'auditc', 'cage', 'stopbang'] as const;
 
 const router = Router();
 const prisma = new PrismaClient();

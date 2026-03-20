@@ -92,9 +92,7 @@ export function reportToFhirBundle(
     ['who5', 'who5-index', 'WHO-5 Well-being Index'],
     ['cdrisc10', 'cdrisc10-total', 'CD-RISC-10 Resilience Total'],
     ['rosenberg', 'rosenberg-total', 'Rosenberg Self-Esteem Total'],
-    ['pcl5', 'pcl5-total', 'PCL-5 PTSD Total'],
     ['ace', 'ace-total', 'ACE Trauma Total'],
-    ['eq5d', 'eq5d-index', 'EQ-5D-5L Index'],
     ['aq10', 'aq10-total', 'AQ-10 Autism Screening Total'],
     ['isi', 'isi-total', 'ISI Insomnia Total'],
     ['phq2', 'phq2-total', 'PHQ-2 Depression Brief Total'],
@@ -114,14 +112,26 @@ export function reportToFhirBundle(
     ['epworth', 'epworth-total', 'Epworth Sleepiness Total'],
     ['bps', 'bps-total', 'Brief Perfectionism Total'],
     ['rrs10', 'rrs10-total', 'RRS-10 Rumination Total'],
+    ['swls', 'swls-total', 'SWLS Life Satisfaction Total'],
+    ['auditc', 'auditc-total', 'AUDIT-C Total'],
+    ['stopbang', 'stopbang-total', 'STOP-BANG Score'],
   ];
 
   for (const [key, code, display] of scalarAssessments) {
-    const a = add[key] as { total?: number; index?: number; indexScore?: number } | undefined;
-    const val = a?.total ?? a?.index ?? a?.indexScore;
+    const a = add[key] as { total?: number; index?: number; indexScore?: number; symptomYesCount?: number } | undefined;
+    const val = a?.total ?? a?.index ?? a?.indexScore ?? a?.symptomYesCount;
     if (val != null) addObs(code, display, val);
   }
 
+  const dass = add.dass21 as { depression?: number; anxiety?: number; stress?: number } | undefined;
+  if (dass?.depression != null) addObs('dass21-depression', 'DASS-21 Depression (doubled)', dass.depression);
+  if (dass?.anxiety != null) addObs('dass21-anxiety', 'DASS-21 Anxiety (doubled)', dass.anxiety);
+  if (dass?.stress != null) addObs('dass21-stress', 'DASS-21 Stress (doubled)', dass.stress);
+
+  const sc = add.scoff as { totalYes?: number } | undefined;
+  if (sc?.totalYes != null) addObs('scoff-yes', 'SCOFF Positive Items', sc.totalYes);
+  const cg = add.cage as { totalYes?: number } | undefined;
+  if (cg?.totalYes != null) addObs('cage-yes', 'CAGE Positive Items', cg.totalYes);
   // Composite mental health
   const composite = add.compositeMentalHealth as { index?: number } | undefined;
   if (composite?.index != null) {

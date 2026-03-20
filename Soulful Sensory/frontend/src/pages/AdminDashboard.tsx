@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import Toast from '../components/Toast';
+import AssessmentBatteryPicker from '../components/AssessmentBatteryPicker/AssessmentBatteryPicker';
 import Modal from '../components/Modal';
 import { ASSESSMENT_TYPES, ASSESSMENT_IDS, type AssessmentId } from '../config/assessments';
 import { STANDARDIZED_QUESTIONS, getQuestionCountForAssessment } from '../config/standardizedAssessments';
@@ -197,14 +198,6 @@ export default function AdminDashboard() {
     setSettings((prev) => ({ ...prev, [key]: typeof value === 'string' ? value : JSON.stringify(value) }));
   };
 
-  const toggleDefaultAssessment = (id: AssessmentId) => {
-    const next = defaultAssessments.includes(id)
-      ? defaultAssessments.filter((a) => a !== id)
-      : [...defaultAssessments, id];
-    if (next.length === 0) return; // require at least one assessment
-    setDefaultAssessments(next);
-  };
-
   const selectAllAssessments = () => setDefaultAssessments([...ASSESSMENT_IDS]);
 
   const saveDefaultAssessments = async () => {
@@ -397,12 +390,7 @@ export default function AdminDashboard() {
     { id: 'questionnaire' as const, label: 'Questionnaire' },
   ];
 
-  const standardizedIds = ['phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'pcl5', 'ace', 'eq5d', 'aq10', 'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'intero', 'burnout', 'asrs', 'tas20', 'ders16', 'minispin', 'asq', 'sheehan', 'dest', 'epworth', 'bps', 'rrs10'] as const;
-  const questionnaireSubTabs = [
-    { id: 'sensory' as const, label: 'Sensory' },
-    { id: 'sentiment' as const, label: 'Mood' },
-    ...standardizedIds.map((id) => ({ id, label: ASSESSMENT_TYPES[id]?.label || id })),
-  ];
+  const standardizedIds = ['phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'ace', 'aq10', 'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'intero', 'burnout', 'asrs', 'tas20', 'ders16', 'minispin', 'asq', 'sheehan', 'dest', 'epworth', 'bps', 'rrs10', 'swls', 'dass21', 'scoff', 'auditc', 'cage', 'stopbang'] as const;
 
   return (
     <div className={styles.page}>
@@ -443,37 +431,6 @@ export default function AdminDashboard() {
           </button>
         ))}
       </nav>
-
-      {/* Questionnaire subtabs */}
-      {activeTab === 'questionnaire' && (
-        <>
-          <div className={styles.subTabDropdown}>
-            <select
-              value={questionnaireSubTab}
-              onChange={(e) => setQuestionnaireSubTab(e.target.value as typeof questionnaireSubTab)}
-              aria-label="Select questionnaire type"
-            >
-              {questionnaireSubTabs.map((tab) => (
-                <option key={tab.id} value={tab.id}>
-                  {tab.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <nav className={styles.subTabs}>
-            {questionnaireSubTabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                className={`${styles.subTab} ${questionnaireSubTab === tab.id ? styles.subTabActive : ''}`}
-                onClick={() => setQuestionnaireSubTab(tab.id)}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </nav>
-        </>
-      )}
 
       {activeTab === 'overview' && (
         <div className={styles.tabPanel}>
@@ -552,31 +509,12 @@ export default function AdminDashboard() {
                     Save assessment selection
                   </button>
                 </div>
-                <div className={styles.assessmentCheckboxesWithDescriptions}>
-                  {ASSESSMENT_IDS.map((id) => {
-                    const a = ASSESSMENT_TYPES[id];
-                    const desc = (a as { detailedDescription?: string; description: string }).detailedDescription
-                      ?? (a as { description: string }).description;
-                    return (
-                    <div key={id} className={styles.assessmentCheckboxItem}>
-                      <label className={styles.checkLabel}>
-                        <input
-                          type="checkbox"
-                          checked={defaultAssessments.includes(id)}
-                          onChange={() => toggleDefaultAssessment(id)}
-                        />
-                        <span className={styles.assessmentLabel}>
-                          {a.label}
-                          <span className={styles.assessmentQuestionCount}>
-                            ({getQuestionCountForAssessment(id, { sensoryCount: questions.length, moodCount: moodQuestions.length })} questions)
-                          </span>
-                        </span>
-                      </label>
-                      <p className={styles.assessmentDetailedDesc}>{desc}</p>
-                    </div>
-                    );
-                  })}
-                </div>
+                <AssessmentBatteryPicker
+                  selected={defaultAssessments}
+                  onChange={setDefaultAssessments}
+                  sensoryCount={questions.length}
+                  moodCount={moodQuestions.length}
+                />
                 <div className={styles.previewReportRow}>
                   <Link
                     to={`/report/preview?assessments=${defaultAssessments.join(',')}`}
@@ -743,6 +681,36 @@ export default function AdminDashboard() {
 
       {activeTab === 'questionnaire' && (
         <div className={styles.tabPanel}>
+          <div className={styles.questionnaireTabHeader}>
+            <div className={styles.questionnaireTypePicker}>
+              <label htmlFor="admin-questionnaire-section" className={styles.questionnaireTypeLabel}>
+                Questionnaire section
+              </label>
+              <select
+                id="admin-questionnaire-section"
+                value={questionnaireSubTab}
+                onChange={(e) => setQuestionnaireSubTab(e.target.value as typeof questionnaireSubTab)}
+                aria-label="Select questionnaire section to configure or preview"
+                className={styles.questionnaireTypeSelect}
+              >
+                <optgroup label="Core (editable in this tab)">
+                  <option value="sensory">{ASSESSMENT_TYPES.sensory.label}</option>
+                  <option value="sentiment">{ASSESSMENT_TYPES.sentiment.label}</option>
+                </optgroup>
+                <optgroup label="Standardized (fixed items — enable in Settings)">
+                  {standardizedIds.map((id) => (
+                    <option key={id} value={id}>
+                      {ASSESSMENT_TYPES[id]?.label || id}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            </div>
+            <p className={styles.questionnaireTabHeaderHint}>
+              Use the menu above to switch sections. Standardized scales are preview-only here; turn them on for patients under{' '}
+              <strong>Settings → Default assessments</strong>.
+            </p>
+          </div>
           {questionnaireSubTab === 'sensory' && (
           <section className={styles.card}>
             <h2 className={styles.sectionHeading}>Sensory Profile Questions</h2>

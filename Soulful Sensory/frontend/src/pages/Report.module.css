@@ -841,23 +841,6 @@
   font-style: italic;
 }
 
-.eq5dDimensions {
-  margin-top: 0.75rem;
-  padding: 0.75rem;
-  background: rgba(255, 255, 255, 0.6);
-  border-radius: var(--radius);
-}
-
-.eq5dDimensions h4 {
-  margin: 0 0 0.5rem;
-  font-size: 0.9rem;
-}
-
-.eq5dDimensions ul {
-  margin: 0;
-  padding-left: 1.25rem;
-}
-
 .categoryDetail {
   margin: 0.5rem 0 0;
   font-size: 0.85rem;

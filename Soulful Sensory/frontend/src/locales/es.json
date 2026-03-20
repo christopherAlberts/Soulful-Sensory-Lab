@@ -135,8 +135,6 @@
     "scatterChartIntro": "Cada punto es una categoría sensorial. Eje horizontal: perfil combinado búsqueda/evitancia (0–100). Eje vertical: índice compuesto de salud mental (0–100).",
     "scatterAxisSensory": "Perfil sensorial combinado (0–100)",
     "scatterAxisMentalHealth": "Índice de salud mental (0–100)",
-    "eq5dChartTitle": "Dimensiones EQ-5D de calidad de vida",
-    "eq5dChartIntro": "1 = sin problemas, 5 = problemas extremos. Más bajo es mejor.",
     "radarChartTitle": "Gráfico radar",
     "barChartTitle": "Búsqueda vs evitancia por categoría",
     "patientCommentsTitle": "Contexto adicional (comentarios del paciente)",

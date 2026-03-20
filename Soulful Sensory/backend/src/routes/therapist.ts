@@ -106,7 +106,6 @@ router.get('/analytics', async (req, res) => {
       if (q) quadrantCounts[q] = (quadrantCounts[q] || 0) + 1;
       const flags = add.clinicalFlags || {};
       if (flags.suicideRisk) flagCounts.suicideRisk = (flagCounts.suicideRisk || 0) + 1;
-      if (flags.probablePtsd) flagCounts.probablePtsd = (flagCounts.probablePtsd || 0) + 1;
       if (flags.highAce) flagCounts.highAce = (flagCounts.highAce || 0) + 1;
       if (flags.combinedAnxietyDepression) flagCounts.combinedAnxietyDepression = (flagCounts.combinedAnxietyDepression || 0) + 1;
       if (add.aq10?.suggestReferral || add.raads14?.suggestReferral) referralSuggestedCount++;

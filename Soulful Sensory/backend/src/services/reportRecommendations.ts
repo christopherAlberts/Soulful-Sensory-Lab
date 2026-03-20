@@ -89,7 +89,7 @@ export function generateReportRecommendations(
 
   const quadrants = scores.sensoryQuadrants;
   const as = (additionalScores || {}) as Record<string, unknown>;
-  const flags = as.clinicalFlags as { suicideRisk?: boolean; probablePtsd?: boolean; highAce?: boolean; combinedAnxietyDepression?: boolean; asqPositive?: boolean } | undefined;
+  const flags = as.clinicalFlags as { suicideRisk?: boolean; highAce?: boolean; combinedAnxietyDepression?: boolean; asqPositive?: boolean } | undefined;
 
   // --- Executive summary components ---
   const summaryParts: string[] = [];
@@ -170,17 +170,8 @@ export function generateReportRecommendations(
     const source = flags?.asqPositive ? 'ASQ' : 'PHQ-9 item 9';
     concerns.push(`${source} positive — immediate suicide risk assessment required.`);
     treatments.push('Immediate safety assessment; consider crisis intervention or emergency referral.');
-    nextSteps.push('Conduct Columbia-Suicide Severity Rating Scale (C-SSRS) or equivalent; ensure safety plan in place.');
+    nextSteps.push('Conduct a structured suicide risk assessment per your protocol; ensure safety plan in place.');
     prioritized.push('URGENT: Assess and address suicide risk before proceeding with other interventions.');
-  }
-
-  if (flags?.probablePtsd) {
-    concerns.push('PCL-5 suggests probable PTSD — diagnostic assessment recommended.');
-    treatments.push('Trauma-focused CBT (TF-CBT) or EMDR for PTSD; consider prolonged exposure or CPT.');
-    treatments.push('Trauma-informed care principles; prioritize stabilization before trauma processing.');
-    nextSteps.push('Refer for formal PTSD diagnostic assessment (e.g., CAPS-5) if not yet completed.');
-    nextSteps.push('Assess readiness for trauma-focused treatment; consider phase-based approach.');
-    prioritized.push('PTSD assessment and trauma-informed treatment planning.');
   }
 
   if (flags?.highAce) {
@@ -281,13 +272,6 @@ export function generateReportRecommendations(
   if (who5 && who5.index < 28) {
     concerns.push(`Low well-being (WHO-5: ${who5.index}/100).`);
     nextSteps.push('Assess daily functioning; identify activities that improve mood.');
-  }
-
-  // --- EQ-5D (Quality of Life) ---
-  const eq5d = as.eq5d as { indexScore: number } | undefined;
-  if (eq5d && eq5d.indexScore < 50) {
-    concerns.push(`Reduced health-related quality of life (EQ-5D index: ${eq5d.indexScore}/100).`);
-    nextSteps.push('Review which life domains are most affected; set functional goals.');
   }
 
   // --- Sensory-specific interventions based on quadrant ---
@@ -444,6 +428,26 @@ export function generateReportRecommendations(
     treatments.push('Rumination-focused CBT; behavioral activation; mindfulness to interrupt rumination.');
   }
 
+  const scoff = as.scoff as { positiveScreen?: boolean } | undefined;
+  if (scoff?.positiveScreen) {
+    concerns.push('SCOFF positive — possible eating disorder; sensitive clinical assessment recommended.');
+  }
+  const auditcRisk = as.auditc as { positiveScreen?: boolean; total?: number } | undefined;
+  if (auditcRisk?.positiveScreen) {
+    concerns.push(`AUDIT-C ${auditcRisk.total}/12 at or above common cutoff — further alcohol assessment.`);
+  }
+  const cage = as.cage as { positiveScreen?: boolean } | undefined;
+  if (cage?.positiveScreen) concerns.push('CAGE positive — review alcohol use with clinician.');
+  const sb = as.stopbang as { highRisk?: boolean; total?: number } | undefined;
+  if (sb?.highRisk) {
+    concerns.push(`STOP-BANG ${sb.total}/8 — high OSA risk; consider sleep study.`);
+    nextSteps.push('Discuss sleep apnea screening with primary care or sleep medicine.');
+  }
+  const dass = as.dass21 as { depression?: number; anxiety?: number; stress?: number } | undefined;
+  if (dass && (dass.depression ?? 0) >= 14) concerns.push(`DASS-21 depression subscale elevated (${dass.depression}/42 doubled).`);
+  if (dass && (dass.anxiety ?? 0) >= 10) concerns.push(`DASS-21 anxiety subscale elevated (${dass.anxiety}/42 doubled).`);
+  if (dass && (dass.stress ?? 0) >= 19) concerns.push(`DASS-21 stress subscale elevated (${dass.stress}/42 doubled).`);
+
   // --- Sensory–mental health correlation insights ---
   const correlation = as.sensoryMentalHealthCorrelation as { insights?: string[]; summary?: string } | undefined;
   if (correlation?.insights?.length) {
@@ -499,19 +503,9 @@ export function generateReportRecommendations(
   if (rosd) {
     mentalHealthNarrative.push(`Rosenberg self-esteem: ${rosd.total}/30 — ${rosd.interpretationText || ''}`);
   }
-  const pcld = as.pcl5 as { total: number; interpretationText?: string; probablePtsd?: boolean } | undefined;
-  if (pcld) {
-    mentalHealthNarrative.push(
-      `PCL-5 (PTSD symptoms): ${pcld.total}/80${pcld.probablePtsd ? ' — probable PTSD cutoff met' : ''} — ${pcld.interpretationText || ''}`
-    );
-  }
   const aced = as.ace as { total: number; interpretationText?: string } | undefined;
   if (aced) {
     mentalHealthNarrative.push(`ACE (adverse childhood experiences): ${aced.total}/10 — ${aced.interpretationText || ''}`);
-  }
-  const eqd = as.eq5d as { indexScore: number; interpretation?: string } | undefined;
-  if (eqd) {
-    mentalHealthNarrative.push(`EQ-5D-5L quality-of-life index: ${eqd.indexScore}/100 — ${eqd.interpretation || ''}`);
   }
   const isid = as.isi as { total: number; interpretationText?: string } | undefined;
   if (isid) {
@@ -566,10 +560,10 @@ export function generateReportRecommendations(
   const w5 = (as.who5 as { index?: number } | undefined)?.index;
   const ov = (as.overload as { total?: number } | undefined)?.total;
   const vis = catMap?.VISUAL;
-  const aud = catMap?.AUDITORY;
+  const audCat = catMap?.AUDITORY;
   const tac = catMap?.TACTILE;
 
-  if (aud && aud.avoidanceNormalized >= 60 && g7 != null && g7 >= 8) {
+  if (audCat && audCat.avoidanceNormalized >= 60 && g7 != null && g7 >= 8) {
     clinicalSynthesis.push(
       'Auditory avoidance is elevated alongside meaningful anxiety scores. Sound sensitivity and worry often interact: reducing unpredictable noise, using graded sound exposure, and standard anxiety skills (breathing, cognitive restructuring) can be combined.'
     );
@@ -628,7 +622,7 @@ export function generateReportRecommendations(
       'School/work: May miss verbal instructions or environmental cues—prefer written summaries, check-ins, and seating that increases alertness (proximity, movement options).'
     );
   }
-  if (quadrants?.dominantQuadrant === 'sensationAvoiding' || (aud && aud.avoidanceNormalized >= 65)) {
+  if (quadrants?.dominantQuadrant === 'sensationAvoiding' || (audCat && audCat.avoidanceNormalized >= 65)) {
     functionalImplications.push(
       'Open-plan offices, cafeterias, and transit can be disproportionately draining. Where possible, negotiate quiet breaks, remote or hybrid options, or noise control.'
     );
@@ -693,7 +687,6 @@ export function generateReportRecommendations(
   // --- Clinical priority score (0-100, higher = more urgent) ---
   let priorityScore = 0;
   if (flags?.suicideRisk) priorityScore += 40;  // PHQ-9 item 9 or ASQ
-  else if (flags?.probablePtsd) priorityScore += 25;
   else if (flags?.highAce) priorityScore += 15;
   if (flags?.combinedAnxietyDepression) priorityScore += 20;
   const phq9 = as.phq9 as { total: number } | undefined;

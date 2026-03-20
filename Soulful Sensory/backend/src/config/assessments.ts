@@ -67,26 +67,12 @@ export const ASSESSMENT_TYPES = {
     required: false,
     estimatedMinutes: 2,
   },
-  pcl5: {
-    id: 'pcl5',
-    label: 'PCL-5 PTSD',
-    description: 'PTSD Checklist for DSM-5',
-    required: false,
-    estimatedMinutes: 5,
-  },
   ace: {
     id: 'ace',
     label: 'ACE Trauma',
     description: 'Adverse Childhood Experiences',
     required: false,
     estimatedMinutes: 3,
-  },
-  eq5d: {
-    id: 'eq5d',
-    label: 'EQ-5D-5L',
-    description: 'Health-related quality of life',
-    required: false,
-    estimatedMinutes: 2,
   },
   aq10: {
     id: 'aq10',
@@ -228,6 +214,48 @@ export const ASSESSMENT_TYPES = {
     required: false,
     estimatedMinutes: 3,
   },
+  swls: {
+    id: 'swls',
+    label: 'SWLS Life Satisfaction',
+    description: 'Satisfaction With Life Scale (5 items)',
+    required: false,
+    estimatedMinutes: 1,
+  },
+  dass21: {
+    id: 'dass21',
+    label: 'DASS-21',
+    description: 'Depression Anxiety Stress Scales (21 items)',
+    required: false,
+    estimatedMinutes: 4,
+  },
+  scoff: {
+    id: 'scoff',
+    label: 'SCOFF Eating',
+    description: 'Eating disorder screening (5 items)',
+    required: false,
+    estimatedMinutes: 1,
+  },
+  auditc: {
+    id: 'auditc',
+    label: 'AUDIT-C Alcohol',
+    description: 'Alcohol Use Disorders Identification Test – Consumption (3 items)',
+    required: false,
+    estimatedMinutes: 1,
+  },
+  cage: {
+    id: 'cage',
+    label: 'CAGE Alcohol',
+    description: 'Classic alcohol screening (4 items)',
+    required: false,
+    estimatedMinutes: 1,
+  },
+  stopbang: {
+    id: 'stopbang',
+    label: 'STOP-BANG Sleep Apnea',
+    description: 'Obstructive sleep apnea risk (8 items)',
+    required: false,
+    estimatedMinutes: 2,
+  },
 } as const;
 
 export type AssessmentId = keyof typeof ASSESSMENT_TYPES;
@@ -256,9 +284,10 @@ export function includesAssessment(assessments: AssessmentId[], id: AssessmentId
 
 const SECTION_ORDER: AssessmentId[] = [
   'sensory', 'sentiment', 'phq9', 'gad7', 'pss4', 'who5',
-  'k10', 'cdrisc10', 'rosenberg', 'pcl5', 'ace', 'eq5d', 'aq10',
+  'k10', 'cdrisc10', 'rosenberg', 'ace', 'aq10',
   'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'intero', 'burnout',
   'asrs', 'tas20', 'ders16', 'minispin', 'asq', 'sheehan', 'dest', 'epworth', 'bps', 'rrs10',
+  'swls', 'dass21', 'scoff', 'auditc', 'cage', 'stopbang',
 ];
 
 /** Build section order for questionnaire. Filter by enabled assessments. If random, shuffle. */

@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import Toast from '../components/Toast';
-import { ASSESSMENT_TYPES, ASSESSMENT_IDS, type AssessmentId } from '../config/assessments';
+import AssessmentBatteryPicker from '../components/AssessmentBatteryPicker/AssessmentBatteryPicker';
+import type { AssessmentId } from '../config/assessments';
 import { getQuestionCountForAssessment } from '../config/standardizedAssessments';
 import styles from './TherapistDashboard.module.css';
 
@@ -79,15 +80,6 @@ export default function TherapistDashboard() {
 
   const getAssessmentsForPatient = (patientId: string) =>
     patientAssessments[patientId] ?? ['sensory', 'sentiment'];
-
-  const togglePatientAssessment = (patientId: string, id: AssessmentId) => {
-    const current = getAssessmentsForPatient(patientId);
-    const next = current.includes(id)
-      ? current.filter((a) => a !== id)
-      : [...current, id];
-    if (next.length === 0) return; // require at least one assessment
-    setPatientAssessments((prev) => ({ ...prev, [patientId]: next }));
-  };
 
   const generateCodeForPatient = async (patientId: string) => {
     setGenerating(true);
@@ -208,24 +200,12 @@ export default function TherapistDashboard() {
             }), 0)}
           </strong> questions in questionnaire
         </p>
-        <div className={styles.assessmentCheckboxes}>
-          {ASSESSMENT_IDS.map((id) => (
-            <label key={id} className={styles.checkLabel}>
-              <input
-                type="checkbox"
-                checked={bulkAssessments.includes(id)}
-                onChange={() => {
-                  const next = bulkAssessments.includes(id) ? bulkAssessments.filter((a) => a !== id) : [...bulkAssessments, id];
-                  if (next.length > 0) setBulkAssessments(next);
-                }}
-              />
-              {ASSESSMENT_TYPES[id].label}
-              <span className={styles.assessmentQuestionCount}>
-                ({getQuestionCountForAssessment(id, { sensoryCount: questionCounts?.sensory, moodCount: questionCounts?.mood })} questions)
-              </span>
-            </label>
-          ))}
-        </div>
+        <AssessmentBatteryPicker
+          selected={bulkAssessments}
+          onChange={setBulkAssessments}
+          sensoryCount={questionCounts?.sensory}
+          moodCount={questionCounts?.mood}
+        />
         <div className={styles.requestRow}>
           <select
             value={codeRequestQty}
@@ -275,21 +255,17 @@ export default function TherapistDashboard() {
                   )}
                   <div className={styles.patientCodeSection}>
                     <span className={styles.patientCodeLabel}>Generate code for this patient:</span>
-                    <div className={styles.patientAssessmentCheckboxes}>
-                      {ASSESSMENT_IDS.map((id) => (
-                        <label key={id} className={styles.checkLabel}>
-                          <input
-                            type="checkbox"
-                            checked={getAssessmentsForPatient(p.id).includes(id)}
-                            onChange={() => togglePatientAssessment(p.id, id)}
-                          />
-                          {ASSESSMENT_TYPES[id].label}
-                          <span className={styles.assessmentQuestionCount}>
-                            ({getQuestionCountForAssessment(id, { sensoryCount: questionCounts?.sensory, moodCount: questionCounts?.mood })} questions)
-                          </span>
-                        </label>
-                      ))}
-                    </div>
+                    <AssessmentBatteryPicker
+                      selected={getAssessmentsForPatient(p.id)}
+                      onChange={(next) =>
+                        setPatientAssessments((prev) => ({
+                          ...prev,
+                          [p.id]: next,
+                        }))
+                      }
+                      sensoryCount={questionCounts?.sensory}
+                      moodCount={questionCounts?.mood}
+                    />
                     <button
                       type="button"
                       onClick={() => generateCodeForPatient(p.id)}
