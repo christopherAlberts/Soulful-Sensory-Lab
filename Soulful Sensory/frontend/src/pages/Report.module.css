@@ -4,6 +4,307 @@
   padding: 0 1rem;
 }
 
+.pageClinicalOnly {
+  /* hook for future theme tweaks */
+}
+
+.skipLink {
+  position: absolute;
+  left: -9999px;
+  z-index: 1000;
+  padding: 0.5rem 1rem;
+  background: var(--primary);
+  color: white;
+  font-weight: 600;
+  border-radius: var(--radius);
+  text-decoration: none;
+}
+
+.skipLink:focus {
+  left: 1rem;
+  top: 0.5rem;
+  outline: 2px solid var(--primary-dark);
+  outline-offset: 2px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.clinicalHidden {
+  display: none !important;
+}
+
+.stickyReportBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  padding: 0.65rem 1rem;
+  margin-bottom: 1.25rem;
+  background: color-mix(in srgb, var(--bg-card) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.stickyToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.stickyToggle input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--primary);
+}
+
+.stickyBtn {
+  padding: 0.45rem 0.85rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: var(--primary);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.stickyBtn:hover:not(:disabled) {
+  background: var(--primary-dark);
+}
+
+.stickyBtn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.stickyBtnSecondary {
+  padding: 0.45rem 0.85rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: var(--bg);
+  color: var(--primary);
+  border: 2px solid var(--primary);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.stickyBtnSecondary:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.stickyBtnSecondary:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.limitationsCard {
+  margin-bottom: 1.5rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  border-left: 4px solid var(--primary);
+}
+
+.limitationsTitle {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+  color: var(--primary-dark);
+}
+
+.limitationsIntro {
+  margin: 0 0 0.75rem;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.limitationsSub {
+  margin: 1rem 0 0.35rem;
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
+.limitationsMuted {
+  margin: 0 0 0.5rem;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.notMeasuredList {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--text);
+  columns: 2;
+  column-gap: 1.5rem;
+}
+
+@media (max-width: 640px) {
+  .notMeasuredList {
+    columns: 1;
+  }
+}
+
+.bannerEvidenceLink,
+.flagEvidenceLink {
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.flagEvidenceLink {
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+.chartLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1rem;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.chartLegendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.legendSwatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.chartTableToggle {
+  margin: 0.5rem 0 0;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  color: var(--primary-dark);
+}
+
+.chartDataTable {
+  width: 100%;
+  margin-top: 0.75rem;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.chartTableCaption {
+  caption-side: bottom;
+  padding-top: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  text-align: left;
+}
+
+.chartDataTable th,
+.chartDataTable td {
+  border: 1px solid var(--border);
+  padding: 0.45rem 0.65rem;
+  text-align: left;
+}
+
+.chartDataTable th {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.skeletonWrap {
+  padding: 2rem 0;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.skeletonLine {
+  height: 1rem;
+  margin-bottom: 0.75rem;
+  border-radius: var(--radius);
+  background: linear-gradient(90deg, var(--border) 25%, var(--accent-soft) 50%, var(--border) 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.2s ease-in-out infinite;
+}
+
+.skeletonBlock {
+  height: 180px;
+  margin-top: 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: linear-gradient(90deg, var(--border) 25%, var(--accent-soft) 50%, var(--border) 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.2s ease-in-out infinite;
+}
+
+.skeletonSrOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+@keyframes skeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.backToTop {
+  position: fixed;
+  right: 1rem;
+  bottom: 1.25rem;
+  z-index: 60;
+  padding: 0.55rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: var(--primary);
+  color: white;
+  border: none;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+
+.backToTop:hover {
+  background: var(--primary-dark);
+}
+
 @media (min-width: 1024px) {
   .page {
     max-width: 1400px;
@@ -1043,6 +1344,16 @@
     padding: 0;
   }
 
+  .clinicalHidden {
+    display: revert !important;
+  }
+
+  .skipLink,
+  .stickyReportBar,
+  .backToTop {
+    display: none !important;
+  }
+
   .headerActions {
     display: none;
   }
@@ -1052,6 +1363,10 @@
   }
 
   .copyBtn {
+    display: none;
+  }
+
+  .chartTableToggle {
     display: none;
   }
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ASSESSMENT_TYPES } from '../../config/assessments';
 import type {
@@ -41,7 +41,14 @@ function assessmentTitle(id: string): string {
 
 type FilterValue = string;
 
-export default function QuestionnaireResponsesExplorer({ evidence }: { evidence: ReportResponseEvidence }) {
+export default function QuestionnaireResponsesExplorer({
+  evidence,
+  initialFilter,
+}: {
+  evidence: ReportResponseEvidence;
+  /** When set (e.g. from URL hash), selects that filter if it exists for this report */
+  initialFilter?: string;
+}) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<FilterValue>('all');
 
@@ -67,6 +74,12 @@ export default function QuestionnaireResponsesExplorer({ evidence }: { evidence:
     }
     return opts;
   }, [evidence, t]);
+
+  useEffect(() => {
+    if (!initialFilter) return;
+    const ok = options.some((o) => o.value === initialFilter);
+    if (ok) setFilter(initialFilter as FilterValue);
+  }, [initialFilter, options]);
 
   if (!reportResponseEvidenceHasContent(evidence)) return null;
 
