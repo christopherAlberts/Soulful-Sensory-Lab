@@ -47,6 +47,9 @@ export default function ReportPreview() {
           questionnaireCompletedAt: data.questionnaireCompletedAt ?? null,
           responseEvidence: data.responseEvidence ?? undefined,
           integrationInsights: data.integrationInsights ?? undefined,
+          auditMeta: data.auditMeta ?? undefined,
+          patientProfileId: undefined,
+          questionnaireResponseId: undefined,
         });
       })
       .catch((err) => {

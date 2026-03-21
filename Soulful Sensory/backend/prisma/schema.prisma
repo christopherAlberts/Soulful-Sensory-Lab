@@ -119,6 +119,7 @@ model QuestionnaireResponse {
   sectionOrderJson      String?  @map("section_order_json")
   sentimentResponsesJson String?  @map("sentiment_responses_json")
   standardizedResponsesJson String? @map("standardized_responses_json")
+  completionFeedbackJson  String? @map("completion_feedback_json")
   completedAt           DateTime? @map("completed_at")
   createdAt             DateTime @default(now()) @map("created_at")
 

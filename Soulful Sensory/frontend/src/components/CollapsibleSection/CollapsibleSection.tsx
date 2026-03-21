@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import styles from './CollapsibleSection.module.css';
 
 interface CollapsibleSectionProps {
@@ -9,6 +9,8 @@ interface CollapsibleSectionProps {
   intro?: string;
   sectionClassName?: string;
   contentClassName?: string;
+  /** When set, expanded state is persisted in localStorage under ss:collapsible:{namespace}:{id} */
+  persistNamespace?: string;
 }
 
 export default function CollapsibleSection({
@@ -19,15 +21,42 @@ export default function CollapsibleSection({
   intro,
   sectionClassName,
   contentClassName,
+  persistNamespace,
 }: CollapsibleSectionProps) {
-  const [expanded, setExpanded] = useState(defaultExpanded);
+  const storageKey = persistNamespace ? `ss:collapsible:${persistNamespace}:${id}` : null;
+  const [expanded, setExpanded] = useState(() => {
+    if (storageKey) {
+      try {
+        const v = localStorage.getItem(storageKey);
+        if (v === '1') return true;
+        if (v === '0') return false;
+      } catch {
+        /* ignore */
+      }
+    }
+    return defaultExpanded;
+  });
+
+  const toggle = useCallback(() => {
+    setExpanded((e) => {
+      const next = !e;
+      if (storageKey) {
+        try {
+          localStorage.setItem(storageKey, next ? '1' : '0');
+        } catch {
+          /* ignore */
+        }
+      }
+      return next;
+    });
+  }, [storageKey]);
 
   return (
     <section id={id} className={`${styles.section} ${sectionClassName ?? ''}`.trim()}>
       <button
         type="button"
         className={styles.header}
-        onClick={() => setExpanded(!expanded)}
+        onClick={toggle}
         aria-expanded={expanded}
         aria-controls={`${id}-content`}
       >

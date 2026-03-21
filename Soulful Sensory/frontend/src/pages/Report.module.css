@@ -1574,3 +1574,167 @@
   color: var(--text-muted);
   line-height: 1.45;
 }
+
+.pageDark {
+  --bg: #0f172a;
+  --bg-card: #1e293b;
+  --text: #f1f5f9;
+  --text-muted: #94a3b8;
+  --border: #334155;
+  --primary: #2dd4bf;
+  --primary-dark: #5eead4;
+  --accent-soft: rgba(45, 212, 191, 0.12);
+}
+
+.pageHighContrast {
+  --bg: #000;
+  --bg-card: #0a0a0a;
+  --text: #fff;
+  --text-muted: #e5e5e5;
+  --border: #fff;
+  --primary: #ffff00;
+  --primary-dark: #fff;
+  --accent-soft: #1a1a1a;
+}
+
+.tocSearch {
+  width: 100%;
+  margin: 0 0 0.75rem;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.stickySelectLabel {
+  display: inline-flex;
+  align-items: center;
+}
+
+.stickySelect {
+  font-size: 0.82rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text);
+  max-width: 160px;
+}
+
+.trendsCard,
+.compareCard,
+.ehrCard {
+  margin-bottom: 1.5rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.trendsCard h2,
+.compareCard h2,
+.ehrCard h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+  color: var(--primary-dark);
+}
+
+.trendRows {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.trendRow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.trendRowLabel {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.trendBars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-height: 56px;
+  padding: 0.25rem 0;
+}
+
+.trendBarCol {
+  flex: 1;
+  min-width: 8px;
+  max-width: 24px;
+  height: 48px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.trendBarFill {
+  width: 100%;
+  min-height: 4px;
+  background: var(--primary);
+  border-radius: 2px 2px 0 0;
+}
+
+.trendBarEmpty {
+  flex: 1;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.compareMeta {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  margin: 0 0 0.5rem;
+}
+
+.compareList {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.ehrHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.ehrPre {
+  margin: 0.75rem 0 0;
+  padding: 1rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+@media print {
+  .pageDark,
+  .pageHighContrast {
+    --bg: #fff;
+    --bg-card: #fff;
+    --text: #000;
+    --text-muted: #333;
+    --border: #ccc;
+    --primary: #0d9488;
+    --primary-dark: #0f766e;
+    --accent-soft: #f0fdfa;
+  }
+}

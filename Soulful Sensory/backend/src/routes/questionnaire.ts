@@ -265,7 +265,7 @@ router.post('/:responseId/standardized', authenticate, async (req, res) => {
 
 router.post('/:responseId/complete', authenticate, async (req, res) => {
   const { responseId } = req.params;
-  const { sentiment: sentimentFromBody, standardized: standardizedFromBody } = req.body;
+  const { sentiment: sentimentFromBody, standardized: standardizedFromBody, feedback: feedbackFromBody } = req.body;
 
   const qr = await prisma.questionnaireResponse.findFirst({
     where: {
@@ -367,10 +367,30 @@ router.post('/:responseId/complete', authenticate, async (req, res) => {
 
   const scores = calculateScores(withResponses);
 
+  let completionFeedbackJson: string | undefined;
+  if (feedbackFromBody && typeof feedbackFromBody === 'object' && !Array.isArray(feedbackFromBody)) {
+    const note =
+      typeof feedbackFromBody.note === 'string' ? feedbackFromBody.note.trim().slice(0, 4000) : '';
+    const confusingSection =
+      typeof feedbackFromBody.confusingSection === 'string'
+        ? feedbackFromBody.confusingSection.trim().slice(0, 500)
+        : '';
+    if (note || confusingSection) {
+      completionFeedbackJson = JSON.stringify({
+        ...(note ? { note } : {}),
+        ...(confusingSection ? { confusingSection } : {}),
+        submittedAt: new Date().toISOString(),
+      });
+    }
+  }
+
   await prisma.$transaction([
     prisma.questionnaireResponse.update({
       where: { id: responseId },
-      data: { completedAt: new Date() },
+      data: {
+        completedAt: new Date(),
+        ...(completionFeedbackJson ? { completionFeedbackJson } : {}),
+      },
     }),
     prisma.accessCode.update({
       where: { id: qr.accessCodeId },

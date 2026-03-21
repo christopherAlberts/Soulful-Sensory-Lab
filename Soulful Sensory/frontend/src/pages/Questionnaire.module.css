@@ -204,6 +204,79 @@
   padding: 0 0.25rem;
 }
 
+.srLive {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+.offlineBanner {
+  padding: 0.65rem 1rem;
+  margin-bottom: 1rem;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+  color: #92400e;
+}
+
+.sectionIntro {
+  margin: 0 0 1.25rem;
+  padding: 1rem 1.25rem;
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+  border-left: 4px solid var(--primary);
+}
+
+.sectionIntroText {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.estimatedMinutes {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--primary-dark);
+}
+
+.plainHint {
+  margin: 0 0 1rem;
+}
+
+.plainHintToggle {
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--primary);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  padding: 0;
+}
+
+.plainHintBody {
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.actionsSticky {
+  position: sticky;
+  bottom: 0;
+  padding-top: 1rem;
+  margin-top: 0.5rem;
+  background: linear-gradient(to top, var(--bg-card) 70%, transparent);
+  z-index: 2;
+}
+
 @media (max-width: 768px) {
   .page {
     padding: 0 0.5rem;

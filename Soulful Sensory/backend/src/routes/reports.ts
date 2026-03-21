@@ -8,6 +8,7 @@ import { reportToFhirBundle } from '../services/fhirExport';
 import { buildSampleReportData, buildSampleStandardizedResponses } from '../services/sampleReportData';
 import { gatherReportIntegrationInsights } from '../services/integrations/gatherReportIntegrations';
 import { ASSESSMENT_IDS, parseAssessmentsJson } from '../config/assessments';
+import { batteryFingerprint, QUESTIONNAIRE_SCHEMA_VERSION } from '../config/reportAudit';
 import { buildReportResponseEvidence, buildSampleResponseEvidence } from '../services/reportEvidence';
 
 const router = Router();
@@ -69,6 +70,12 @@ router.get('/preview', authenticate, requireRole(Role.ADMIN), async (req, res) =
     questionnaireCompletedAt: null,
     responseEvidence,
     integrationInsights,
+    auditMeta: {
+      questionnaireSchemaVersion: QUESTIONNAIRE_SCHEMA_VERSION,
+      apiVersion: process.env.npm_package_version || '1.0.0',
+      batteryFingerprint: batteryFingerprint(list),
+      questionnaireResponseId: 'preview',
+    },
   });
 });
 
@@ -146,11 +153,17 @@ router.get('/history', authenticate, async (req, res) => {
     let dominantQuadrant = '';
     let compositeIndex: number | null = null;
     let clinicalPriority: number | null = null;
+    let phq9Total: number | null = null;
+    let gad7Total: number | null = null;
+    let who5Index: number | null = null;
     try {
       const scores = JSON.parse(r.scoresJson);
       dominantQuadrant = scores.sensoryQuadrants?.dominantQuadrant || '';
       const add = r.additionalScoresJson ? JSON.parse(r.additionalScoresJson) : {};
       compositeIndex = add.compositeMentalHealth?.index ?? null;
+      phq9Total = typeof add.phq9?.total === 'number' ? add.phq9.total : null;
+      gad7Total = typeof add.gad7?.total === 'number' ? add.gad7.total : null;
+      who5Index = typeof add.who5?.index === 'number' ? add.who5.index : null;
       const recs = generateReportRecommendations(scores, r.sentimentScoresJson ? JSON.parse(r.sentimentScoresJson) : null, add);
       clinicalPriority = recs.clinicalPriority ?? null;
     } catch {
@@ -162,6 +175,9 @@ router.get('/history', authenticate, async (req, res) => {
       dominantQuadrant,
       compositeMentalHealthIndex: compositeIndex,
       clinicalPriority,
+      phq9Total,
+      gad7Total,
+      who5Index,
     };
   });
 
@@ -356,10 +372,19 @@ router.get('/:id', authenticate, async (req, res) => {
       })
     : buildSampleResponseEvidence([]);
 
+  const auditMeta = {
+    questionnaireSchemaVersion: QUESTIONNAIRE_SCHEMA_VERSION,
+    apiVersion: process.env.npm_package_version || '1.0.0',
+    batteryFingerprint: batteryFingerprint(assessmentsIncluded),
+    questionnaireResponseId: report.questionnaireResponseId,
+  };
+
   res.json({
     id: report.id,
     createdAt: report.createdAt,
+    patientProfileId: report.patientProfileId,
     patientName: `${report.patientProfile.user.firstName} ${report.patientProfile.user.lastName}`,
+    questionnaireResponseId: report.questionnaireResponseId,
     scores,
     sentimentScores,
     additionalScores,
@@ -370,6 +395,7 @@ router.get('/:id', authenticate, async (req, res) => {
     questionnaireCompletedAt: questionnaireResponse?.completedAt?.toISOString() ?? null,
     responseEvidence,
     integrationInsights,
+    auditMeta,
   });
 });
 

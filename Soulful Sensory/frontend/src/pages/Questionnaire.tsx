@@ -1,8 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import { ASSESSMENT_TYPES } from '../config/assessments';
+import { hintForStandardizedItem } from '../config/questionnaireItemHints';
+import { CompletionFeedbackModal, RiskAcknowledgmentModal } from '../components/Questionnaire/QuestionnaireGates';
 import styles from './Questionnaire.module.css';
+
+function isHighRiskStandardized(aid: string, qid: string, value: number | null): boolean {
+  if (value === null) return false;
+  if (aid === 'phq9' && qid === 'phq9_q9' && value > 0) return true;
+  if (aid === 'asq' && qid.startsWith('asq_') && value >= 1) return true;
+  return false;
+}
 
 const SCALE_PRESETS: Record<string, string[]> = {
   LIKERT: ['Strongly Disagree', 'Disagree', 'Neutral', 'Agree', 'Strongly Agree'],
@@ -43,6 +53,7 @@ interface Question {
 export default function Questionnaire() {
   const { responseId } = useParams<{ responseId: string }>();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [allQuestions, setAllQuestions] = useState<Question[]>([]);
   const [sentimentQuestions, setSentimentQuestions] = useState<SentimentQuestion[] | null>(null);
   const [answeredMap, setAnsweredMap] = useState<Record<string, number>>({});
@@ -61,6 +72,16 @@ export default function Questionnaire() {
   const [standardizedMap, setStandardizedMap] = useState<Record<string, Record<string, number>>>({});
   const [standardizedQuestionIdx, setStandardizedQuestionIdx] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [riskGate, setRiskGate] = useState<{ riskKey: string; onConfirm: () => void } | null>(null);
+  const [completionOpen, setCompletionOpen] = useState(false);
+  const [sectionAnnounce, setSectionAnnounce] = useState('');
+  const [hintOpenId, setHintOpenId] = useState<string | null>(null);
+  const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const pendingCompleteRef = useRef<{
+    sentiment?: Record<string, number>;
+    standardized?: Record<string, Record<string, number>>;
+  } | null>(null);
+  const riskAckedRef = useRef<Set<string>>(new Set());
 
   const currentSection = sectionOrder[currentSectionIndex];
   const isStandardizedSection = currentSection && STANDARDIZED_IDS.includes(currentSection as typeof STANDARDIZED_IDS[number]);
@@ -103,6 +124,33 @@ export default function Questionnaire() {
         if (qs.length > 0 && qs[0].allowFollowUp) {
           setFollowUpText(followUps[qs[0].id] ?? '');
         }
+        try {
+          const draftRaw = responseId ? localStorage.getItem(`ss:qq-draft:${responseId}`) : null;
+          if (draftRaw) {
+            const d = JSON.parse(draftRaw) as {
+              standardizedMap?: Record<string, Record<string, number>>;
+              sentimentMap?: Record<string, number>;
+              answeredMap?: Record<string, number>;
+            };
+            if (d.standardizedMap && typeof d.standardizedMap === 'object') {
+              setStandardizedMap((m) => {
+                const next = { ...m };
+                for (const [aid, inner] of Object.entries(d.standardizedMap!)) {
+                  next[aid] = { ...next[aid], ...inner };
+                }
+                return next;
+              });
+            }
+            if (d.sentimentMap && typeof d.sentimentMap === 'object') {
+              setSentimentMap((m) => ({ ...m, ...d.sentimentMap }));
+            }
+            if (d.answeredMap && typeof d.answeredMap === 'object') {
+              setAnsweredMap((m) => ({ ...m, ...d.answeredMap }));
+            }
+          }
+        } catch {
+          /* ignore corrupt draft */
+        }
         // Resume / initial section: find first section with work to do
         const order = data.sectionOrder || DEFAULT_SECTION_ORDER;
         const stdAnswers = (data.standardizedAnswers || {}) as Record<string, Record<string, number>>;
@@ -142,6 +190,50 @@ export default function Questionnaire() {
       })
       .finally(() => setLoading(false));
   }, [responseId, navigate]);
+
+  useEffect(() => {
+    if (!responseId || loading || completed) return;
+    const tmr = window.setTimeout(() => {
+      try {
+        localStorage.setItem(
+          `ss:qq-draft:${responseId}`,
+          JSON.stringify({
+            standardizedMap,
+            sentimentMap,
+            answeredMap,
+            ts: Date.now(),
+          })
+        );
+      } catch {
+        /* quota */
+      }
+    }, 900);
+    return () => window.clearTimeout(tmr);
+  }, [responseId, loading, completed, standardizedMap, sentimentMap, answeredMap]);
+
+  useEffect(() => {
+    if (loading) return;
+    const labels: string[] = [];
+    const sec = sectionOrder[currentSectionIndex];
+    if (sec === 'sensory') labels.push(t('questionnaire.sectionSensory'));
+    else if (sec === 'sentiment') labels.push(t('questionnaire.sectionMood'));
+    else if (sec && STANDARDIZED_IDS.includes(sec as (typeof STANDARDIZED_IDS)[number])) {
+      labels.push(ASSESSMENT_TYPES[sec as keyof typeof ASSESSMENT_TYPES]?.label || sec);
+    }
+    const pos = `${currentSectionIndex + 1} / ${sectionOrder.length}`;
+    if (labels.length) setSectionAnnounce(`${labels[0]}, ${t('questionnaire.sectionProgress', { pos })}`);
+  }, [loading, currentSectionIndex, sectionOrder, t]);
+
+  useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+    };
+  }, []);
 
   const submitAnswer = async () => {
     if (response === null || !responseId || !allQuestions[currentIndex]) return;
@@ -183,7 +275,7 @@ export default function Questionnaire() {
     setSubmitting(true);
     try {
       if (sentimentIndex + 1 >= sentimentQuestions.length) {
-        await advanceToNextSection(updatedMap);
+        advanceToNextSection(updatedMap);
       } else {
         setSentimentIndex((i) => i + 1);
         const nextSq = sentimentQuestions[sentimentIndex + 1];
@@ -196,7 +288,7 @@ export default function Questionnaire() {
     }
   };
 
-  const submitStandardized = async () => {
+  async function submitStandardizedInner() {
     if (response === null || !responseId || !currentSection || !isStandardizedSection) return;
     const aid = currentSection;
     const qs = standardizedQuestions[aid] || [];
@@ -215,7 +307,7 @@ export default function Questionnaire() {
       const isLastQuestion = standardizedQuestionIdx + 1 >= qs.length;
       if (isLastQuestion) {
         setStandardizedMap(updatedMap);
-        await advanceToNextSection(undefined, updatedMap);
+        advanceToNextSection(undefined, updatedMap);
       } else {
         const nextQ = qs[standardizedQuestionIdx + 1];
         setStandardizedQuestionIdx((i) => i + 1);
@@ -226,9 +318,30 @@ export default function Questionnaire() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  const submitStandardized = async () => {
+    if (response === null || !responseId || !currentSection || !isStandardizedSection) return;
+    const aid = currentSection;
+    const qs = standardizedQuestions[aid] || [];
+    const sq = qs[standardizedQuestionIdx];
+    if (!sq) return;
+    const riskKey = `${aid}:${sq.id}`;
+    if (isHighRiskStandardized(aid, sq.id, response) && !riskAckedRef.current.has(riskKey)) {
+      setRiskGate({
+        riskKey,
+        onConfirm: () => {
+          riskAckedRef.current.add(riskKey);
+          setRiskGate(null);
+          void submitStandardizedInner();
+        },
+      });
+      return;
+    }
+    await submitStandardizedInner();
   };
 
-  const advanceToNextSection = async (
+  const advanceToNextSection = (
     sentimentData?: Record<string, number>,
     standardizedData?: Record<string, Record<string, number>>
   ) => {
@@ -260,20 +373,35 @@ export default function Questionnaire() {
       }
       idx++;
     }
-    await completeQuestionnaire(sentimentData ?? sentimentMap, stdMap);
+    pendingCompleteRef.current = { sentiment: sentimentData ?? sentimentMap, standardized: stdMap };
+    setCompletionOpen(true);
   };
 
-  const completeQuestionnaire = async (sentiment?: Record<string, number>, standardized?: Record<string, Record<string, number>>) => {
+  const flushComplete = async (feedback?: { note?: string; confusingSection?: string }) => {
     if (!responseId) return;
+    const p = pendingCompleteRef.current;
+    if (!p) return;
     setSubmitting(true);
     try {
-      const body: { sentiment?: Record<string, number>; standardized?: Record<string, Record<string, number>> } = {};
-      if (sentiment && Object.keys(sentiment).length > 0) body.sentiment = sentiment;
-      if (standardized && Object.keys(standardized).length > 0) body.standardized = standardized;
+      const body: {
+        sentiment?: Record<string, number>;
+        standardized?: Record<string, Record<string, number>>;
+        feedback?: { note?: string; confusingSection?: string };
+      } = {};
+      if (p.sentiment && Object.keys(p.sentiment).length > 0) body.sentiment = p.sentiment;
+      if (p.standardized && Object.keys(p.standardized).length > 0) body.standardized = p.standardized;
+      if (feedback && (feedback.note || feedback.confusingSection)) body.feedback = feedback;
       const r = await api<{ reportId: string }>(`/questionnaire/${responseId}/complete`, {
         method: 'POST',
         body: JSON.stringify(body),
       });
+      try {
+        localStorage.removeItem(`ss:qq-draft:${responseId}`);
+      } catch {
+        /* ignore */
+      }
+      setCompletionOpen(false);
+      pendingCompleteRef.current = null;
       navigate(`/report/${r.reportId}`);
     } catch (err: any) {
       setError(err.message || 'Failed to complete questionnaire');
@@ -282,11 +410,47 @@ export default function Questionnaire() {
     }
   };
 
+  const feedbackSectionOptions = sectionOrder.map((s) => ({
+    value: s,
+    label:
+      s === 'sensory'
+        ? t('questionnaire.sectionSensory')
+        : s === 'sentiment'
+          ? t('questionnaire.sectionMood')
+          : (ASSESSMENT_TYPES[s as keyof typeof ASSESSMENT_TYPES]?.label ?? s),
+  }));
+
+  const riskModalEl = riskGate ? (
+    <RiskAcknowledgmentModal
+      title={t('questionnaire.riskModalTitle')}
+      body={t('questionnaire.riskModalBody')}
+      resources={t('questionnaire.riskModalResources')}
+      acknowledgeLabel={t('questionnaire.riskModalAcknowledge')}
+      continueLabel={t('questionnaire.riskModalContinue')}
+      onContinue={riskGate.onConfirm}
+      onCancel={() => setRiskGate(null)}
+    />
+  ) : null;
+
+  const completionModalEl = completionOpen ? (
+    <CompletionFeedbackModal
+      title={t('questionnaire.feedbackTitle')}
+      intro={t('questionnaire.feedbackIntro')}
+      noteLabel={t('questionnaire.feedbackNoteLabel')}
+      sectionLabel={t('questionnaire.feedbackSectionLabel')}
+      sectionPlaceholder={t('questionnaire.feedbackSectionPlaceholder')}
+      skipLabel={t('questionnaire.feedbackSkip')}
+      submitLabel={t('questionnaire.feedbackSubmit')}
+      sections={feedbackSectionOptions}
+      onSkip={() => flushComplete()}
+      onSubmit={(fb) => flushComplete(fb)}
+    />
+  ) : null;
 
   if (loading && !error) {
     return (
       <div className={styles.page}>
-        <div className={styles.loading}>Loading questionnaire...</div>
+        <div className={styles.loading}>{t('questionnaire.loading')}</div>
       </div>
     );
   }
@@ -342,30 +506,78 @@ export default function Questionnaire() {
   else if (inSentimentPhase) currentStep = stepsBefore + sentimentIndex + 1;
   else if (inStandardizedPhase) currentStep = stepsBefore + standardizedQuestionIdx + 1;
 
+  const activeSectionsCount = sectionOrder.filter((s) => {
+    if (s === 'sensory') return allQuestions.length > 0;
+    if (s === 'sentiment') return (sentimentQuestions?.length ?? 0) > 0;
+    if (STANDARDIZED_IDS.includes(s as (typeof STANDARDIZED_IDS)[number])) return (standardizedQuestions[s]?.length ?? 0) > 0;
+    return false;
+  }).length;
+
   if (inStandardizedPhase && currentSection) {
     const aid = currentSection;
     const stdQs = standardizedQuestions[aid] || [];
     const stdQ = stdQs[standardizedQuestionIdx];
     const label = ASSESSMENT_TYPES[aid as keyof typeof ASSESSMENT_TYPES]?.label || aid;
+    const meta = ASSESSMENT_TYPES[aid as keyof typeof ASSESSMENT_TYPES];
     if (stdQ) {
       const options = Array.from({ length: stdQ.max - stdQ.min + 1 }, (_, i) => stdQ.min + i);
+      const itemHint = hintForStandardizedItem(stdQ.id);
       return (
-        <div className={styles.page}>
-          <div className={styles.progressBar}>
-            <div
-              className={styles.progressFill}
-              style={{ width: `${(currentStep / totalSteps) * 100}%` }}
-            />
-          </div>
-          <p className={styles.progressText}>
-            {label} — Question {standardizedQuestionIdx + 1} of {stdQs.length}
-          </p>
-          <div className={styles.card}>
-            <div className={styles.sectionHeader}>
-              <span className={styles.sectionLabel}>{label}</span>
+        <>
+          {riskModalEl}
+          {completionModalEl}
+          <div className={styles.page} role="main">
+            <div className={styles.srLive} aria-live="polite">
+              {sectionAnnounce}
             </div>
-            <h2 className={styles.question}>{stdQ.questionText}</h2>
-            <p className={styles.helpText}>Please select the option that best describes how you have felt.</p>
+            {!online ? (
+              <div className={styles.offlineBanner} role="status">
+                {t('questionnaire.offlineBanner')}
+              </div>
+            ) : null}
+            <div className={styles.progressBar}>
+              <div
+                className={styles.progressFill}
+                style={{ width: `${(currentStep / totalSteps) * 100}%` }}
+              />
+            </div>
+            <p className={styles.progressText}>
+              {t('questionnaire.sectionXofY', {
+                current: currentSectionIndex + 1,
+                total: Math.max(activeSectionsCount, 1),
+              })}{' '}
+              · {label} — {t('questionnaire.questionXofY', { current: standardizedQuestionIdx + 1, total: stdQs.length })} ·{' '}
+              {t('questionnaire.stepXofY', { current: currentStep, total: totalSteps })}
+            </p>
+            <div className={styles.card}>
+              {standardizedQuestionIdx === 0 && meta ? (
+                <div className={styles.sectionIntro}>
+                  <p className={styles.sectionIntroText}>{meta.description}</p>
+                  <p className={styles.estimatedMinutes}>
+                    {t('questionnaire.estimatedMinutes', { count: meta.estimatedMinutes })}
+                  </p>
+                </div>
+              ) : null}
+              <div className={styles.sectionHeader}>
+                <span className={styles.sectionLabel}>{label}</span>
+              </div>
+              <h2 className={styles.question} id="current-q">
+                {stdQ.questionText}
+              </h2>
+              <p className={styles.helpText}>{t('questionnaire.standardizedHelp')}</p>
+              {itemHint ? (
+                <div className={styles.plainHint}>
+                  <button
+                    type="button"
+                    className={styles.plainHintToggle}
+                    aria-expanded={hintOpenId === stdQ.id}
+                    onClick={() => setHintOpenId((id) => (id === stdQ.id ? null : stdQ.id))}
+                  >
+                    {t('questionnaire.plainLanguageToggle')}
+                  </button>
+                  {hintOpenId === stdQ.id ? <p className={styles.plainHintBody}>{itemHint}</p> : null}
+                </div>
+              ) : null}
             <div className={styles.scale}>
               {options.map((n) => (
                 <label key={n} className={styles.option}>
@@ -381,7 +593,7 @@ export default function Questionnaire() {
                 </label>
               ))}
             </div>
-            <div className={styles.actions}>
+            <div className={`${styles.actions} ${styles.actionsSticky}`}>
               {standardizedQuestionIdx > 0 || currentSectionIndex > 0 ? (
                 <button
                   type="button"
@@ -411,7 +623,7 @@ export default function Questionnaire() {
                   }}
                   className={styles.secondary}
                 >
-                  Back
+                  {t('questionnaire.back')}
                 </button>
               ) : null}
               <button
@@ -419,11 +631,16 @@ export default function Questionnaire() {
                 disabled={response === null || submitting}
                 className={styles.primary}
               >
-                {submitting ? 'Saving...' : standardizedQuestionIdx + 1 >= stdQs.length ? 'Complete' : 'Next'}
+                {submitting
+                  ? t('questionnaire.saving')
+                  : standardizedQuestionIdx + 1 >= stdQs.length
+                    ? t('questionnaire.complete')
+                    : t('questionnaire.next')}
               </button>
             </div>
           </div>
         </div>
+        </>
       );
     }
   }
@@ -431,7 +648,18 @@ export default function Questionnaire() {
   if (inSentimentPhase && sq) {
     const sentimentOptions = Array.from({ length: sq.max - sq.min + 1 }, (_, i) => sq.min + i);
     return (
-      <div className={styles.page}>
+      <>
+        {riskModalEl}
+        {completionModalEl}
+        <div className={styles.page} role="main">
+        <div className={styles.srLive} aria-live="polite">
+          {sectionAnnounce}
+        </div>
+        {!online ? (
+          <div className={styles.offlineBanner} role="status">
+            {t('questionnaire.offlineBanner')}
+          </div>
+        ) : null}
         <div className={styles.progressBar}>
           <div
             className={styles.progressFill}
@@ -439,7 +667,12 @@ export default function Questionnaire() {
           />
         </div>
         <p className={styles.progressText}>
-          Mood assessment {sentimentIndex + 1} of {sentimentQuestions.length}
+          {t('questionnaire.sectionXofY', {
+            current: currentSectionIndex + 1,
+            total: Math.max(activeSectionsCount, 1),
+          })}{' '}
+          · {t('questionnaire.moodXofY', { current: sentimentIndex + 1, total: sentimentQuestions.length })} ·{' '}
+          {t('questionnaire.stepXofY', { current: currentStep, total: totalSteps })}
         </p>
         <div className={styles.card}>
           <div className={styles.sectionHeader}>
@@ -462,7 +695,7 @@ export default function Questionnaire() {
               </label>
             ))}
           </div>
-          <div className={styles.actions}>
+          <div className={`${styles.actions} ${styles.actionsSticky}`}>
             {sentimentIndex > 0 && (
               <button
                 type="button"
@@ -474,7 +707,7 @@ export default function Questionnaire() {
                 }}
                 className={styles.secondary}
               >
-                Back
+                {t('questionnaire.back')}
               </button>
             )}
             <button
@@ -482,11 +715,16 @@ export default function Questionnaire() {
               disabled={response === null || submitting}
               className={styles.primary}
             >
-              {submitting ? 'Completing...' : sentimentIndex + 1 >= sentimentQuestions.length ? 'Complete' : 'Next'}
+              {submitting
+                ? t('questionnaire.saving')
+                : sentimentIndex + 1 >= sentimentQuestions.length
+                  ? t('questionnaire.complete')
+                  : t('questionnaire.next')}
             </button>
           </div>
         </div>
       </div>
+      </>
     );
   }
 
@@ -497,7 +735,18 @@ export default function Questionnaire() {
   const options = q.allowNotApplicable ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5];
 
   return (
-    <div className={styles.page}>
+    <>
+      {riskModalEl}
+      {completionModalEl}
+      <div className={styles.page} role="main">
+      <div className={styles.srLive} aria-live="polite">
+        {sectionAnnounce}
+      </div>
+      {!online ? (
+        <div className={styles.offlineBanner} role="status">
+          {t('questionnaire.offlineBanner')}
+        </div>
+      ) : null}
       <div className={styles.progressBar}>
         <div
           className={styles.progressFill}
@@ -505,7 +754,12 @@ export default function Questionnaire() {
         />
       </div>
       <p className={styles.progressText}>
-        Question {currentStep} of {totalSteps}
+        {t('questionnaire.sectionXofY', {
+          current: currentSectionIndex + 1,
+          total: Math.max(activeSectionsCount, 1),
+        })}{' '}
+        · {t('questionnaire.sensoryProgress', { current: currentIndex + 1, total: allQuestions.length })} ·{' '}
+        {t('questionnaire.stepXofY', { current: currentStep, total: totalSteps })}
       </p>
 
       <div className={styles.card}>
@@ -560,7 +814,7 @@ export default function Questionnaire() {
           </div>
         )}
 
-        <div className={styles.actions}>
+        <div className={`${styles.actions} ${styles.actionsSticky}`}>
           {currentIndex > 0 && (
             <button
               type="button"
@@ -572,7 +826,7 @@ export default function Questionnaire() {
               }}
               className={styles.secondary}
             >
-              Back
+              {t('questionnaire.back')}
             </button>
           )}
           <button
@@ -581,13 +835,14 @@ export default function Questionnaire() {
             className={styles.primary}
           >
             {submitting
-              ? 'Saving...'
+              ? t('questionnaire.saving')
               : currentIndex + 1 >= allQuestions.length
-              ? 'Complete'
-              : 'Next'}
+                ? t('questionnaire.complete')
+                : t('questionnaire.next')}
           </button>
         </div>
       </div>
     </div>
+    </>
   );
 }

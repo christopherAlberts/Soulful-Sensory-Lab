@@ -143,8 +143,35 @@ const ASSESSMENT_DISPLAY: Record<string, { label: string; format: (s: any) => st
   burnout: { label: 'Burnout Brief', format: (s) => `Score: ${s.total} / 30` },
 };
 
+type ReportAuditMeta = {
+  questionnaireSchemaVersion: string;
+  apiVersion: string;
+  batteryFingerprint: string;
+  questionnaireResponseId: string;
+};
+
+type ReportHistoryRow = {
+  id: string;
+  createdAt: string;
+  dominantQuadrant: string;
+  compositeMentalHealthIndex: number | null;
+  clinicalPriority: number | null;
+  phq9Total: number | null;
+  gad7Total: number | null;
+  who5Index: number | null;
+};
+
+type ReportCompareResponse = {
+  baseline: { id: string; createdAt: string };
+  current: { id: string; createdAt: string };
+  patientName: string;
+  comparison: Record<string, { baseline: number | string; current: number | string; change: string }>;
+};
+
 type ReportData = {
   id?: string;
+  patientProfileId?: string;
+  questionnaireResponseId?: string;
   patientName: string;
   createdAt: string;
   scores: { categories: Record<string, CategoryScores>; sensoryQuadrants?: SensoryQuadrantScores };
@@ -157,11 +184,54 @@ type ReportData = {
   questionnaireCompletedAt?: string | null;
   responseEvidence?: ReportResponseEvidence | null;
   integrationInsights?: ReportIntegrationInsights | null;
+  auditMeta?: ReportAuditMeta | null;
 };
 
 export interface ReportProps {
   previewReport?: ReportData | null;
   previewAssessments?: string;
+}
+
+function TrendRow({
+  label,
+  history,
+  accessor,
+}: {
+  label: string;
+  history: ReportHistoryRow[];
+  accessor: (h: ReportHistoryRow) => number | null;
+}) {
+  const nums = history.map((h) => accessor(h)).filter((x): x is number => x != null);
+  if (nums.length < 2) return null;
+  const hi = Math.max(...nums);
+  const lo = Math.min(...nums);
+  return (
+    <div className={styles.trendRow}>
+      <span className={styles.trendRowLabel}>{label}</span>
+      <div className={styles.trendBars} role="img" aria-label={label}>
+        {history.map((h) => {
+          const v = accessor(h);
+          if (v == null) {
+            return (
+              <span key={h.id} className={styles.trendBarEmpty}>
+                ·
+              </span>
+            );
+          }
+          const pct = hi === lo ? 50 : ((v - lo) / (hi - lo)) * 100;
+          return (
+            <div
+              key={h.id}
+              className={styles.trendBarCol}
+              title={`${new Date(h.createdAt).toLocaleDateString()}: ${v}`}
+            >
+              <div className={styles.trendBarFill} style={{ height: `${Math.max(14, pct)}%` }} />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 export default function Report({ previewReport, previewAssessments }: ReportProps = {}) {
@@ -177,11 +247,99 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
   const [pdfLoading, setPdfLoading] = useState<'view' | 'download' | 'toolkit' | 'fhir' | null>(null);
   const [viewMode, setViewMode] = useState<'report' | 'graph'>('report');
   const [copySuccess, setCopySuccess] = useState<boolean | null>(null);
-  const [clinicalOnly, setClinicalOnly] = useState(false);
   const [showMentalHealthTable, setShowMentalHealthTable] = useState(false);
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [responsesUrlFilter, setResponsesUrlFilter] = useState<string | undefined>(undefined);
   const [clinicalCopyStatus, setClinicalCopyStatus] = useState<boolean | null>(null);
+  const [clinicalOnlyState, setClinicalOnlyState] = useState(() => {
+    try {
+      return localStorage.getItem('ss:report:clinicalOnly') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [reportTheme, setReportTheme] = useState<'light' | 'dark' | 'highContrast'>(() => {
+    try {
+      const v = localStorage.getItem('ss:report:theme');
+      if (v === 'dark' || v === 'highContrast') return v;
+    } catch {
+      /* ignore */
+    }
+    return 'light';
+  });
+  const [reportPack, setReportPack] = useState<'full' | 'clinical' | 'education'>(() => {
+    try {
+      const v = localStorage.getItem('ss:report:pack');
+      if (v === 'clinical' || v === 'education') return v;
+    } catch {
+      /* ignore */
+    }
+    return 'full';
+  });
+  const [tocFilter, setTocFilter] = useState('');
+  const [history, setHistory] = useState<ReportHistoryRow[]>([]);
+  const [compare, setCompare] = useState<ReportCompareResponse | null>(null);
+  const [compareError, setCompareError] = useState(false);
+  const [ehrCopyOk, setEhrCopyOk] = useState<boolean | null>(null);
+
+  const setClinicalOnly = (v: boolean) => {
+    setClinicalOnlyState(v);
+    try {
+      localStorage.setItem('ss:report:clinicalOnly', v ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const clinicalOnly = clinicalOnlyState;
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('ss:report:theme', reportTheme);
+    } catch {
+      /* ignore */
+    }
+  }, [reportTheme]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('ss:report:pack', reportPack);
+    } catch {
+      /* ignore */
+    }
+  }, [reportPack]);
+
+  useEffect(() => {
+    if (isPreview || !report?.patientProfileId) return;
+    let cancelled = false;
+    api<ReportHistoryRow[]>(`/reports/history?patientProfileId=${encodeURIComponent(report.patientProfileId)}`)
+      .then((h) => {
+        if (!cancelled) setHistory(h);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isPreview, report?.patientProfileId]);
+
+  useEffect(() => {
+    if (!id || history.length < 2 || isPreview) return;
+    const idx = history.findIndex((h) => h.id === id);
+    if (idx <= 0) return;
+    const prevId = history[idx - 1].id;
+    let cancelled = false;
+    setCompareError(false);
+    api<ReportCompareResponse>(`/reports/compare?ids=${encodeURIComponent(prevId)},${encodeURIComponent(id)}`)
+      .then((c) => {
+        if (!cancelled) setCompare(c);
+      })
+      .catch(() => {
+        if (!cancelled) setCompareError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, history, isPreview]);
 
   const canAddNotes = user?.role === 'THERAPIST' || user?.role === 'ADMIN';
 
@@ -193,6 +351,9 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
     const q = flags.asqPositive ? 'filter=std%3Aasq' : 'filter=std%3Aphq9';
     return `#questionnaire-responses-explorer?${q}`;
   }, [report?.additionalScores?.clinicalFlags]);
+
+  const aceEvidenceHash = '#questionnaire-responses-explorer?filter=std%3Aace';
+  const moodEvidenceHash = '#questionnaire-responses-explorer?filter=mood';
 
   const tocEntries = useMemo(() => {
     if (!report) return [] as { id: string; label: string }[];
@@ -225,6 +386,11 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
     }
     items.push({ id: 'report-limitations', label: t('report.limitationsTitle') });
     items.push({ id: 'at-a-glance', label: t('report.atAGlance') });
+    if (!isPreview && history.length >= 2) {
+      items.push({ id: 'report-trends', label: t('report.trendsTitle') });
+      items.push({ id: 'report-compare', label: t('report.compareTitle') });
+    }
+    items.push({ id: 'ehr-summary', label: t('report.ehrSummaryTitle') });
     if (reportResponseEvidenceHasContent(r.responseEvidence ?? { sensoryByCategory: {}, moodAnswers: [], standardizedByAssessment: {} })) {
       items.push({ id: 'questionnaire-responses-explorer', label: t('report.responsesTrailTitle') });
     }
@@ -269,7 +435,13 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
     }
     items.push({ id: 'report-document-footer', label: t('report.documentFooterTitle') });
     return items;
-  }, [report, isPreview, canAddNotes, t]);
+  }, [report, isPreview, canAddNotes, t, history.length]);
+
+  const tocFiltered = useMemo(() => {
+    const q = tocFilter.trim().toLowerCase();
+    if (!q) return tocEntries;
+    return tocEntries.filter((e) => e.label.toLowerCase().includes(q));
+  }, [tocEntries, tocFilter]);
 
   const topCategoryPatterns = useMemo(() => {
     if (!report) return [] as { cat: string; dist: number; interpretation: string; seekingNormalized: number; avoidanceNormalized: number }[];
@@ -638,8 +810,45 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
     return '#ccfbf1';
   };
 
+  const ehrSummaryText = useMemo(() => {
+    if (!report) return '';
+    const lines: string[] = [];
+    lines.push(`SUBJECTIVE / DATA: Sensory & screening questionnaire — ${report.patientName}`);
+    lines.push(`DATE: ${new Date(report.createdAt).toLocaleDateString()}`);
+    if (report.questionnaireCompletedAt) {
+      lines.push(`QUESTIONNAIRE COMPLETED: ${new Date(report.questionnaireCompletedAt).toLocaleString()}`);
+    }
+    if (report.recommendations?.executiveSummary) {
+      lines.push(`SUMMARY: ${report.recommendations.executiveSummary}`);
+    }
+    if (report.recommendations?.prioritizedRecommendations?.length) {
+      lines.push(`PRIORITIES: ${report.recommendations.prioritizedRecommendations.slice(0, 5).join(' | ')}`);
+    }
+    const flags = report.additionalScores?.clinicalFlags;
+    if (flags && (flags.suicideRisk || flags.highAce || flags.combinedAnxietyDepression)) {
+      const bits: string[] = [];
+      if (flags.suicideRisk) bits.push('suicide screen positive');
+      if (flags.highAce) bits.push('high ACE');
+      if (flags.combinedAnxietyDepression) bits.push('combined anxiety/depression');
+      lines.push(`FLAGS: ${bits.join('; ')}`);
+    }
+    if (report.additionalScores?.phq9) lines.push(`PHQ-9: ${report.additionalScores.phq9.total}/27`);
+    if (report.additionalScores?.gad7) lines.push(`GAD-7: ${report.additionalScores.gad7.total}/21`);
+    if (report.scores.sensoryQuadrants) {
+      lines.push(`SENSORY QUADRANT: ${report.scores.sensoryQuadrants.dominantQuadrant}`);
+    }
+    lines.push(`ASSESSMENT BATTERY: ${(report.assessmentsIncluded ?? []).join(', ')}`);
+    lines.push(`PLAN: [ ] Discuss results; [ ] Safety follow-up if flagged; [ ] Sensory strategies per clinical judgment.`);
+    return lines.join('\n');
+  }, [report]);
+
+  const themeClass =
+    reportTheme === 'dark' ? styles.pageDark : reportTheme === 'highContrast' ? styles.pageHighContrast : '';
+
   return (
-    <div className={`${styles.page} ${clinicalOnly ? styles.pageClinicalOnly : ''}`.trim()}>
+    <div
+      className={`${styles.page} ${clinicalOnly ? styles.pageClinicalOnly : ''} ${themeClass}`.trim()}
+    >
       <a href="#report-main" className={styles.skipLink}>
         {t('report.skipToContent')}
       </a>
@@ -712,7 +921,11 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
             <input
               type="checkbox"
               checked={clinicalOnly}
-              onChange={(e) => setClinicalOnly(e.target.checked)}
+              onChange={(e) => {
+                const v = e.target.checked;
+                setClinicalOnly(v);
+                setReportPack(v ? 'clinical' : 'full');
+              }}
               aria-describedby="report-clinical-only-hint"
             />
             <span>{t('report.clinicalOnlyView')}</span>
@@ -733,6 +946,37 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
           <button type="button" className={styles.stickyBtnSecondary} onClick={downloadPDF} disabled={!!pdfLoading} aria-busy={pdfLoading === 'download'}>
             {pdfLoading === 'download' ? t('report.downloading') : t('report.downloadPdf')}
           </button>
+          <label className={styles.stickySelectLabel}>
+            <span className={styles.srOnly}>{t('report.reportThemeLight')}</span>
+            <select
+              className={styles.stickySelect}
+              value={reportTheme}
+              onChange={(e) => setReportTheme(e.target.value as 'light' | 'dark' | 'highContrast')}
+              aria-label={t('report.reportThemeLight')}
+            >
+              <option value="light">{t('report.reportThemeLight')}</option>
+              <option value="dark">{t('report.reportThemeDark')}</option>
+              <option value="highContrast">{t('report.reportThemeContrast')}</option>
+            </select>
+          </label>
+          <label className={styles.stickySelectLabel}>
+            <span className={styles.srOnly}>{t('report.reportPackLabel')}</span>
+            <select
+              className={styles.stickySelect}
+              value={reportPack}
+              onChange={(e) => {
+                const v = e.target.value as 'full' | 'clinical' | 'education';
+                setReportPack(v);
+                if (v === 'clinical') setClinicalOnly(true);
+                else setClinicalOnly(false);
+              }}
+              aria-label={t('report.reportPackLabel')}
+            >
+              <option value="full">{t('report.reportPackFull')}</option>
+              <option value="clinical">{t('report.reportPackClinical')}</option>
+              <option value="education">{t('report.reportPackEducation')}</option>
+            </select>
+          </label>
         </div>
       )}
 
@@ -767,8 +1011,32 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
                 ) : null}
               </li>
             )}
-            {report.additionalScores.clinicalFlags.highAce && <li>High ACE score — trauma-informed care recommended</li>}
-            {report.additionalScores.clinicalFlags.combinedAnxietyDepression && <li>Combined anxiety and depression</li>}
+            {report.additionalScores.clinicalFlags.highAce && (
+              <li>
+                High ACE score — trauma-informed care recommended
+                {evidenceHasRows ? (
+                  <>
+                    {' '}
+                    <a href={aceEvidenceHash} className={styles.bannerEvidenceLink}>
+                      {t('report.viewAceResponses')}
+                    </a>
+                  </>
+                ) : null}
+              </li>
+            )}
+            {report.additionalScores.clinicalFlags.combinedAnxietyDepression && (
+              <li>
+                Combined anxiety and depression
+                {evidenceHasRows ? (
+                  <>
+                    {' '}
+                    <a href={moodEvidenceHash} className={styles.bannerEvidenceLink}>
+                      {t('report.viewMoodResponses')}
+                    </a>
+                  </>
+                ) : null}
+              </li>
+            )}
           </ul>
         </div>
       )}
@@ -805,8 +1073,16 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         <aside className={styles.reportSidebar}>
           <nav className={styles.toc} aria-label="Report sections">
             <h3 className={styles.tocTitle}>{t('report.contents')}</h3>
+            <input
+              type="search"
+              className={styles.tocSearch}
+              placeholder={t('report.tocSearchPlaceholder')}
+              value={tocFilter}
+              onChange={(e) => setTocFilter(e.target.value)}
+              aria-label={t('report.tocSearchPlaceholder')}
+            />
             <ul className={styles.tocList}>
-              {tocEntries.map((item) => (
+              {tocFiltered.map((item) => (
                 <li key={item.id}>
                   <a href={`#${item.id}`}>{item.label}</a>
                 </li>
@@ -1152,6 +1428,74 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         </div>
       </section>
 
+      {!isPreview && history.length >= 2 ? (
+        <section id="report-trends" className={styles.trendsCard}>
+          <h2>{t('report.trendsTitle')}</h2>
+          <p className={styles.sectionIntro}>{t('report.trendsIntro')}</p>
+          <div className={styles.trendRows}>
+            <TrendRow label={t('report.trendsPhq9')} history={history} accessor={(h) => h.phq9Total} />
+            <TrendRow label={t('report.trendsGad7')} history={history} accessor={(h) => h.gad7Total} />
+            <TrendRow label={t('report.trendsWho5')} history={history} accessor={(h) => h.who5Index} />
+            <TrendRow
+              label={t('report.trendsComposite')}
+              history={history}
+              accessor={(h) => h.compositeMentalHealthIndex}
+            />
+          </div>
+        </section>
+      ) : !isPreview ? (
+        <section id="report-trends" className={styles.trendsCard}>
+          <h2>{t('report.trendsTitle')}</h2>
+          <p className={styles.sectionIntro}>{t('report.trendsNeedHistory')}</p>
+        </section>
+      ) : null}
+
+      {!isPreview && compare && !compareError ? (
+        <section id="report-compare" className={styles.compareCard}>
+          <h2>{t('report.compareTitle')}</h2>
+          <p className={styles.sectionIntro}>{t('report.compareIntro')}</p>
+          <p className={styles.compareMeta}>
+            {t('report.compareBaseline')}: {new Date(compare.baseline.createdAt).toLocaleDateString()} →{' '}
+            {t('report.compareCurrent')}: {new Date(compare.current.createdAt).toLocaleDateString()}
+          </p>
+          <ul className={styles.compareList}>
+            {Object.entries(compare.comparison).map(([key, row]) => (
+              <li key={key}>
+                <strong>{key}</strong>: {String(row.baseline)} → {String(row.current)} ({row.change})
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {!isPreview && compareError ? (
+        <section className={styles.compareCard}>
+          <p className={styles.error} role="alert">
+            {t('report.compareLoadError')}
+          </p>
+        </section>
+      ) : null}
+
+      <section id="ehr-summary" className={styles.ehrCard}>
+        <div className={styles.ehrHeader}>
+          <h2>{t('report.ehrSummaryTitle')}</h2>
+          <button
+            type="button"
+            className={styles.stickyBtnSecondary}
+            onClick={() => {
+              navigator.clipboard.writeText(ehrSummaryText).then(
+                () => setEhrCopyOk(true),
+                () => setEhrCopyOk(false),
+              );
+              setTimeout(() => setEhrCopyOk(null), 2000);
+            }}
+          >
+            {ehrCopyOk === true ? t('report.copied') : ehrCopyOk === false ? t('report.copyFailed') : t('report.copyEhrSummary')}
+          </button>
+        </div>
+        <p className={styles.sectionIntro}>{t('report.ehrSummaryIntro')}</p>
+        <pre className={styles.ehrPre}>{ehrSummaryText}</pre>
+      </section>
+
       {evidenceHasRows ? (
         <section id="questionnaire-responses-explorer" className={styles.recommendationsCard}>
           <QuestionnaireResponsesExplorer evidence={responseEvidence} initialFilter={responsesUrlFilter} />
@@ -1335,8 +1679,32 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
                 ) : null}
               </div>
             )}
-            {report.additionalScores.clinicalFlags.highAce && <div className={styles.flagItem} data-status="high"><span className={styles.flagDot} /> High ACE</div>}
-            {report.additionalScores.clinicalFlags.combinedAnxietyDepression && <div className={styles.flagItem} data-status="moderate"><span className={styles.flagDot} /> Combined anxiety/depression</div>}
+            {report.additionalScores.clinicalFlags.highAce && (
+              <div className={styles.flagItem} data-status="high">
+                <span className={styles.flagDot} /> High ACE
+                {evidenceHasRows ? (
+                  <>
+                    {' '}
+                    <a href={aceEvidenceHash} className={styles.flagEvidenceLink}>
+                      {t('report.viewAceResponses')}
+                    </a>
+                  </>
+                ) : null}
+              </div>
+            )}
+            {report.additionalScores.clinicalFlags.combinedAnxietyDepression && (
+              <div className={styles.flagItem} data-status="moderate">
+                <span className={styles.flagDot} /> Combined anxiety/depression
+                {evidenceHasRows ? (
+                  <>
+                    {' '}
+                    <a href={moodEvidenceHash} className={styles.flagEvidenceLink}>
+                      {t('report.viewMoodResponses')}
+                    </a>
+                  </>
+                ) : null}
+              </div>
+            )}
           </div>
           <ul className={styles.flagsList}>
             {report.additionalScores.clinicalFlags.suicideRisk && (
@@ -1352,8 +1720,32 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
                 ) : null}
               </li>
             )}
-            {report.additionalScores.clinicalFlags.highAce && <li>High ACE score — trauma-informed care may be beneficial</li>}
-            {report.additionalScores.clinicalFlags.combinedAnxietyDepression && <li>Combined anxiety and depression — comprehensive assessment recommended</li>}
+            {report.additionalScores.clinicalFlags.highAce && (
+              <li>
+                High ACE score — trauma-informed care may be beneficial
+                {evidenceHasRows ? (
+                  <>
+                    {' '}
+                    <a href={aceEvidenceHash} className={styles.flagEvidenceLink}>
+                      {t('report.viewAceResponses')}
+                    </a>
+                  </>
+                ) : null}
+              </li>
+            )}
+            {report.additionalScores.clinicalFlags.combinedAnxietyDepression && (
+              <li>
+                Combined anxiety and depression — comprehensive assessment recommended
+                {evidenceHasRows ? (
+                  <>
+                    {' '}
+                    <a href={moodEvidenceHash} className={styles.flagEvidenceLink}>
+                      {t('report.viewMoodResponses')}
+                    </a>
+                  </>
+                ) : null}
+              </li>
+            )}
           </ul>
         </section>
       )}
@@ -1364,6 +1756,7 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
           title={t('report.detailedAssessments')}
           intro={t('report.detailedAssessmentsIntro')}
           sectionClassName={styles.detailedAssessmentsCard}
+          persistNamespace="report"
         >
           {Object.entries(report.additionalScores).filter(([k]) => !['clinicalFlags', 'compositeMentalHealth', 'sensoryMentalHealthCorrelation'].includes(k)).map(([key, score]) => {
             const display = ASSESSMENT_DISPLAY[key];
@@ -1436,6 +1829,7 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         defaultExpanded={false}
         sectionClassName={`${styles.chartsCollapsible} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}
         contentClassName={styles.chartsCollapsibleContent}
+        persistNamespace="report"
       >
         <div className={styles.chartLegend} aria-label={t('report.chartLegendAria')}>
           <span className={styles.chartLegendItem}>
@@ -1620,6 +2014,7 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         title={t('report.categoryBreakdown')}
         intro={t('report.categoryBreakdownIntro')}
         sectionClassName={`${styles.section} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}
+        persistNamespace="report"
       >
         <div className={styles.breakdown}>
           {categories.map((cat) => {
@@ -1671,6 +2066,7 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         intro={t('report.patientFriendlyIntro')}
         defaultExpanded
         sectionClassName={`${styles.patientSummaryCard} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}
+        persistNamespace="report"
       >
         <div className={styles.patientSummaryHeader}>
           <button
@@ -1722,6 +2118,7 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         defaultExpanded={false}
         sectionClassName={`${styles.section} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}
         contentClassName={styles.collapsibleReferenceContent}
+        persistNamespace="report"
       >
         <div className={styles.detailBlock}>
           <h3 className={styles.detailBlockTitle}>{t('report.understandingSeekingTitle')}</h3>
@@ -1746,6 +2143,7 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         defaultExpanded={false}
         sectionClassName={`${styles.communicationCard} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}
         contentClassName={styles.collapsibleReferenceContent}
+        persistNamespace="report"
       >
         <ul className={styles.communicationList}>
           {communicationList.map((line, i) => (
@@ -1761,6 +2159,7 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         defaultExpanded={false}
         sectionClassName={`${styles.section} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}
         contentClassName={styles.collapsibleReferenceContent}
+        persistNamespace="report"
       >
         <ul className={styles.resourcesList}>
           {resourceCitationsList.map((cite, i) => (
@@ -1788,6 +2187,16 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         )}
         <p className={styles.reportDocumentFooterLine}>{t('report.footerDisclaimer')}</p>
         <p className={styles.reportDocumentFooterMuted}>{t('report.footerCutoffs')}</p>
+        {report.auditMeta ? (
+          <p className={styles.reportDocumentFooterMuted}>
+            {t('report.footerAuditLine', {
+              schema: report.auditMeta.questionnaireSchemaVersion,
+              api: report.auditMeta.apiVersion,
+              fp: report.auditMeta.batteryFingerprint,
+              session: report.auditMeta.questionnaireResponseId,
+            })}
+          </p>
+        ) : null}
       </footer>
 
         </main>
