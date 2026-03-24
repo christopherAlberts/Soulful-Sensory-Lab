@@ -34,7 +34,7 @@ export async function gatherReportIntegrationInsights(params: {
             recommendations: params.recommendations,
           },
           { openaiKey: env.openaiKey, openaiModel: env.openaiModel, openaiBaseUrl: env.openaiBaseUrl },
-          14_000
+          18_000
         )
       : Promise.resolve(null),
     env.vendorRelayEnabled && env.vendorWebhooks.length > 0

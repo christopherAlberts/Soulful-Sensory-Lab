@@ -1,6 +1,7 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
+import { useAuth } from '../hooks/useAuth';
 import Toast from '../components/Toast';
 import AssessmentBatteryPicker from '../components/AssessmentBatteryPicker/AssessmentBatteryPicker';
 import Modal from '../components/Modal';
@@ -58,7 +59,43 @@ interface UnassignedPatient {
   _count: { reports: number };
 }
 
+type AdminTodoStatus = 'ASSIGNED' | 'PENDING' | 'REJECTED' | 'COMPLETED' | 'RESOLVED';
+
+interface AdminTodo {
+  id: string;
+  title: string;
+  description: string | null;
+  status: AdminTodoStatus;
+  assignerId: string;
+  assigneeId: string;
+  createdAt: string;
+  updatedAt: string;
+  assigner: { id: string; email: string; firstName: string; lastName: string };
+  assignee: { id: string; email: string; firstName: string; lastName: string };
+}
+
+interface AdminListUser {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: string;
+}
+
+const ADMIN_TODO_COLUMNS: { status: AdminTodoStatus; label: string }[] = [
+  { status: 'ASSIGNED', label: 'Assigned' },
+  { status: 'PENDING', label: 'Pending' },
+  { status: 'REJECTED', label: 'Rejected' },
+  { status: 'COMPLETED', label: 'Completed' },
+  { status: 'RESOLVED', label: 'Resolved' },
+];
+
+function formatAdminName(u: { firstName: string; lastName: string }) {
+  return `${u.firstName} ${u.lastName}`.trim() || '—';
+}
+
 export default function AdminDashboard() {
+  const { user: currentUser } = useAuth();
   const [stats, setStats] = useState<{
     totalUsers: number;
     totalQuestions: number;
@@ -94,7 +131,7 @@ export default function AdminDashboard() {
     showIfValue: 4 as number | null,
   });
   const [questionModalOpen, setQuestionModalOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'settings' | 'therapists' | 'codes' | 'requests' | 'questionnaire'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'settings' | 'therapists' | 'codes' | 'requests' | 'todos' | 'questionnaire'>('overview');
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [codeRequests, setCodeRequests] = useState<any[]>([]);
   const [questionCategoryFilter, setQuestionCategoryFilter] = useState<string>('');
@@ -106,6 +143,17 @@ export default function AdminDashboard() {
   const [moodQuestionModalOpen, setMoodQuestionModalOpen] = useState(false);
   const [editingMoodQuestion, setEditingMoodQuestion] = useState<typeof moodQuestions[0] | null>(null);
   const [newMoodQuestion, setNewMoodQuestion] = useState({ questionText: '', scaleLabels: '', scoringKey: '' as string });
+  const [adminTodos, setAdminTodos] = useState<AdminTodo[]>([]);
+  const [adminUsersForTodos, setAdminUsersForTodos] = useState<AdminListUser[]>([]);
+  const [todoModalOpen, setTodoModalOpen] = useState(false);
+  const [newAdminTodo, setNewAdminTodo] = useState({ title: '', description: '', assigneeId: '' });
+  const draggingTodoIdRef = useRef<string | null>(null);
+
+  const loadAdminTodos = useCallback(() => {
+    api<AdminTodo[]>('/admin/todos')
+      .then(setAdminTodos)
+      .catch(() => setAdminTodos([]));
+  }, []);
 
   const loadTherapistsData = useCallback(() => {
     api<{ therapists: TherapistWithPatients[]; unassigned: UnassignedPatient[] }>('/admin/therapists-with-patients')
@@ -188,7 +236,13 @@ export default function AdminDashboard() {
       loadQuestions();
       loadMoodQuestions();
     }
-  }, [activeTab]);
+    if (activeTab === 'todos') {
+      loadAdminTodos();
+      api<AdminListUser[]>('/admin/users')
+        .then((users) => setAdminUsersForTodos(users.filter((u) => u.role === 'ADMIN')))
+        .catch(() => setAdminUsersForTodos([]));
+    }
+  }, [activeTab, loadAdminTodos]);
 
   const updateSetting = async (key: string, value: string | string[]) => {
     await api('/admin/settings', {
@@ -377,6 +431,86 @@ export default function AdminDashboard() {
     }
   };
 
+  const patchAdminTodoStatus = async (id: string, status: AdminTodoStatus) => {
+    const prev = adminTodos;
+    setAdminTodos((list) => list.map((t) => (t.id === id ? { ...t, status } : t)));
+    try {
+      const updated = await api<AdminTodo>(`/admin/todos/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+      setAdminTodos((list) => list.map((t) => (t.id === id ? updated : t)));
+    } catch (err: any) {
+      setAdminTodos(prev);
+      setToast({ message: err.message || 'Failed to update status', type: 'error' });
+    }
+  };
+
+  const createAdminTodo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const title = newAdminTodo.title.trim();
+    if (!title) {
+      setToast({ message: 'Title is required', type: 'error' });
+      return;
+    }
+    if (!newAdminTodo.assigneeId) {
+      setToast({ message: 'Choose an assignee', type: 'error' });
+      return;
+    }
+    try {
+      const created = await api<AdminTodo>('/admin/todos', {
+        method: 'POST',
+        body: JSON.stringify({
+          title,
+          description: newAdminTodo.description.trim() || null,
+          assigneeId: newAdminTodo.assigneeId,
+        }),
+      });
+      setAdminTodos((list) => [created, ...list]);
+      setTodoModalOpen(false);
+      setNewAdminTodo({ title: '', description: '', assigneeId: '' });
+      setToast({ message: 'Todo assigned', type: 'success' });
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to create todo', type: 'error' });
+    }
+  };
+
+  const deleteAdminTodo = async (id: string) => {
+    if (!confirm('Delete this todo?')) return;
+    try {
+      await api(`/admin/todos/${id}`, { method: 'DELETE' });
+      setAdminTodos((list) => list.filter((t) => t.id !== id));
+      setToast({ message: 'Todo deleted', type: 'success' });
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to delete', type: 'error' });
+    }
+  };
+
+  const onTodoDragStart = (e: React.DragEvent, todoId: string) => {
+    draggingTodoIdRef.current = todoId;
+    e.dataTransfer.setData('text/plain', todoId);
+    e.dataTransfer.effectAllowed = 'move';
+  };
+
+  const onTodoDragEnd = () => {
+    draggingTodoIdRef.current = null;
+  };
+
+  const onTodoColumnDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+  };
+
+  const onTodoColumnDrop = (e: React.DragEvent, status: AdminTodoStatus) => {
+    e.preventDefault();
+    const id = e.dataTransfer.getData('text/plain') || draggingTodoIdRef.current;
+    draggingTodoIdRef.current = null;
+    if (!id) return;
+    const todo = adminTodos.find((t) => t.id === id);
+    if (!todo || todo.status === status) return;
+    void patchAdminTodoStatus(id, status);
+  };
+
   if (loading || !stats) {
     return <div className={styles.loading}>Loading...</div>;
   }
@@ -387,6 +521,7 @@ export default function AdminDashboard() {
     { id: 'therapists' as const, label: 'Therapists' },
     { id: 'codes' as const, label: 'Generate Codes' },
     { id: 'requests' as const, label: stats.pendingCodeRequests ? `Code Requests (${stats.pendingCodeRequests})` : 'Code Requests' },
+    { id: 'todos' as const, label: 'Team todos' },
     { id: 'questionnaire' as const, label: 'Questionnaire' },
   ];
 
@@ -658,6 +793,173 @@ export default function AdminDashboard() {
               </div>
             )}
           </section>
+        </div>
+      )}
+
+      {activeTab === 'todos' && (
+        <div className={styles.tabPanel}>
+          <section className={styles.card}>
+            <div className={styles.todosHeader}>
+              <div>
+                <h2 className={styles.todosTitle}>Admin team todos</h2>
+                <p className={styles.hint}>
+                  Assign work to other admins. Drag cards between columns or use the status menu on each card. Columns: assigned, pending, rejected, completed, resolved.
+                </p>
+              </div>
+              <button
+                type="button"
+                className={styles.addTodoBtn}
+                onClick={() => {
+                  setNewAdminTodo((t) => ({
+                    ...t,
+                    assigneeId: adminUsersForTodos.length === 1 ? adminUsersForTodos[0].id : t.assigneeId,
+                  }));
+                  setTodoModalOpen(true);
+                }}
+              >
+                New todo
+              </button>
+            </div>
+
+            <div className={styles.kanbanBoard}>
+              {ADMIN_TODO_COLUMNS.map((col) => {
+                const columnTodos = adminTodos.filter((t) => t.status === col.status);
+                return (
+                  <div
+                    key={col.status}
+                    className={styles.kanbanColumn}
+                    onDragOver={onTodoColumnDragOver}
+                    onDrop={(e) => onTodoColumnDrop(e, col.status)}
+                  >
+                    <div className={styles.kanbanColumnHeader}>
+                      <span className={styles.kanbanColumnTitle}>{col.label}</span>
+                      <span className={styles.kanbanColumnCount}>{columnTodos.length}</span>
+                    </div>
+                    <div className={styles.kanbanColumnBody}>
+                      {columnTodos.length === 0 ? (
+                        <p className={styles.kanbanEmpty}>Drop cards here</p>
+                      ) : (
+                        columnTodos.map((todo) => (
+                          <div
+                            key={todo.id}
+                            className={styles.kanbanCard}
+                            draggable
+                            onDragStart={(e) => onTodoDragStart(e, todo.id)}
+                            onDragEnd={onTodoDragEnd}
+                          >
+                            <div className={styles.kanbanCardTop}>
+                              <strong className={styles.kanbanCardTitle}>{todo.title}</strong>
+                              <button
+                                type="button"
+                                className={styles.kanbanCardDelete}
+                                aria-label="Delete todo"
+                                onClick={() => deleteAdminTodo(todo.id)}
+                              >
+                                ×
+                              </button>
+                            </div>
+                            {todo.description ? (
+                              <p className={styles.kanbanCardDesc}>{todo.description}</p>
+                            ) : null}
+                            <div className={styles.kanbanCardMeta}>
+                              <span>
+                                To:{' '}
+                                <strong>
+                                  {formatAdminName(todo.assignee)}
+                                  {currentUser?.id === todo.assigneeId ? ' (you)' : ''}
+                                </strong>
+                              </span>
+                              <span>
+                                From: {formatAdminName(todo.assigner)}
+                                {currentUser?.id === todo.assignerId ? ' (you)' : ''}
+                              </span>
+                            </div>
+                            <label className={styles.kanbanStatusLabel}>
+                              <span className={styles.kanbanStatusLabelText}>Status</span>
+                              <select
+                                className={styles.kanbanStatusSelect}
+                                value={todo.status}
+                                onChange={(e) => patchAdminTodoStatus(todo.id, e.target.value as AdminTodoStatus)}
+                                onClick={(ev) => ev.stopPropagation()}
+                              >
+                                {ADMIN_TODO_COLUMNS.map((c) => (
+                                  <option key={c.status} value={c.status}>
+                                    {c.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <Modal
+            isOpen={todoModalOpen}
+            onClose={() => {
+              setTodoModalOpen(false);
+              setNewAdminTodo({ title: '', description: '', assigneeId: '' });
+            }}
+            title="Assign todo to admin"
+          >
+            <form onSubmit={createAdminTodo} className={styles.questionModalForm}>
+              <div className={styles.formGroup}>
+                <label>Title</label>
+                <input
+                  value={newAdminTodo.title}
+                  onChange={(e) => setNewAdminTodo((t) => ({ ...t, title: e.target.value }))}
+                  placeholder="Short summary"
+                  required
+                />
+              </div>
+              <div className={styles.formGroup}>
+                <label>
+                  Details <span className={styles.optional}>(optional)</span>
+                </label>
+                <textarea
+                  rows={4}
+                  value={newAdminTodo.description}
+                  onChange={(e) => setNewAdminTodo((t) => ({ ...t, description: e.target.value }))}
+                  placeholder="Context, links, or acceptance criteria"
+                />
+              </div>
+              <div className={styles.formGroup}>
+                <label>Assign to</label>
+                <select
+                  value={newAdminTodo.assigneeId}
+                  onChange={(e) => setNewAdminTodo((t) => ({ ...t, assigneeId: e.target.value }))}
+                  required
+                >
+                  <option value="">Select admin…</option>
+                  {adminUsersForTodos.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {formatAdminName(u)} ({u.email})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className={styles.formActions}>
+                <button type="submit" className={styles.smallBtn}>
+                  Create
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.smallBtn} ${styles.cancelBtn}`}
+                  onClick={() => {
+                    setTodoModalOpen(false);
+                    setNewAdminTodo({ title: '', description: '', assigneeId: '' });
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </Modal>
         </div>
       )}
 

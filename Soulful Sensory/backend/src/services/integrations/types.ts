@@ -23,6 +23,10 @@ export type ReportIntegrationInsights = {
     patientEducation: string[];
     /** Non-diagnostic narrative linking measures (e.g. sensory load vs mood screens). */
     howMeasuresConnect?: string[];
+    /** Open-ended prompts for the clinical conversation (not a script). */
+    followUpDiscussionPrompts?: string[];
+    /** Multi-sentence paragraphs; citations [1]-[6] must match REPORT_ACADEMIC_REFERENCES. */
+    literatureInformedParagraphs?: string[];
     disclaimer: string;
     error?: string;
   };

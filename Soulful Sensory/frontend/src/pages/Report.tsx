@@ -85,6 +85,11 @@ interface AdditionalScores {
   sensoryMentalHealthCorrelation?: { insights?: string[]; summary: string };
 }
 
+interface BibliographyEntry {
+  id: string;
+  citation: string;
+}
+
 interface ReportRecommendations {
   executiveSummary: string;
   keyStrengths: string[];
@@ -100,6 +105,10 @@ interface ReportRecommendations {
   clinicalSynthesis?: string[];
   functionalImplications?: string[];
   monitoringAndFollowUp?: string[];
+  reportEducationalNotes?: string[];
+  /** In-text citations use [1]…[n] matching academicReferenceList order. */
+  clinicalDiscussionParagraphs?: string[];
+  academicReferenceList?: BibliographyEntry[];
 }
 
 export type ReportIntegrationInsights = {
@@ -112,6 +121,8 @@ export type ReportIntegrationInsights = {
   llm?: {
     patientEducation: string[];
     howMeasuresConnect?: string[];
+    followUpDiscussionPrompts?: string[];
+    literatureInformedParagraphs?: string[];
     disclaimer: string;
     error?: string;
   };
@@ -124,7 +135,11 @@ function hasReportIntegrationContent(ins: ReportIntegrationInsights | null | und
   if (ins.harmony && (ins.harmony.summaryLines?.length || ins.harmony.error)) return true;
   if (
     ins.llm &&
-    (ins.llm.patientEducation?.length || ins.llm.howMeasuresConnect?.length || ins.llm.error)
+    (ins.llm.patientEducation?.length ||
+      ins.llm.howMeasuresConnect?.length ||
+      ins.llm.followUpDiscussionPrompts?.length ||
+      ins.llm.literatureInformedParagraphs?.length ||
+      ins.llm.error)
   )
     return true;
   if (ins.vendorRelay && ins.vendorRelay.targets?.length) return true;
@@ -376,6 +391,15 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
     items.push({ id: 'at-a-glance', label: t('report.atAGlance') });
     if (r.recommendations) {
       items.push({ id: 'executive-summary', label: t('report.executiveSummary') });
+      if (
+        r.recommendations.clinicalDiscussionParagraphs &&
+        r.recommendations.clinicalDiscussionParagraphs.length > 0
+      ) {
+        items.push({ id: 'clinical-discussion', label: t('report.clinicalDiscussionTitle') });
+      }
+      if (r.recommendations.reportEducationalNotes && r.recommendations.reportEducationalNotes.length > 0) {
+        items.push({ id: 'report-how-to-read', label: t('report.howToReadTitle') });
+      }
       const rec = r.recommendations;
       if (rec.sensoryDomainAnalysis?.length) {
         items.push({ id: 'detailed-sensory-domains', label: t('report.detailedSensoryDomainsTitle') });
@@ -498,6 +522,10 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
     }
     if (report.recommendations?.executiveSummary) {
       lines.push('', `${t('report.executiveSummary')}:`, report.recommendations.executiveSummary);
+    }
+    if (report.recommendations?.clinicalDiscussionParagraphs?.length) {
+      lines.push('', `${t('report.clinicalDiscussionTitle')}:`);
+      report.recommendations.clinicalDiscussionParagraphs.forEach((p) => lines.push(p));
     }
     const flags = report.additionalScores?.clinicalFlags;
     if (flags && (flags.suicideRisk || flags.highAce || flags.combinedAnxietyDepression)) {
@@ -1221,6 +1249,45 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
           <h2>{t('report.executiveSummary')}</h2>
           <p className={styles.executiveSummary}>{report.recommendations.executiveSummary}</p>
 
+          {(report.recommendations.clinicalDiscussionParagraphs?.length ?? 0) > 0 && (
+            <div id="clinical-discussion" className={styles.clinicalDiscussionBlock}>
+              <h3>{t('report.clinicalDiscussionTitle')}</h3>
+              <p className={styles.clinicalDiscussionIntro}>{t('report.clinicalDiscussionIntro')}</p>
+              <div className={styles.clinicalProse}>
+                {report.recommendations.clinicalDiscussionParagraphs!.map((p, i) => (
+                  <p key={i} className={styles.clinicalProseParagraph}>
+                    {p}
+                  </p>
+                ))}
+              </div>
+              {(report.recommendations.academicReferenceList?.length ?? 0) > 0 && (
+                <div className={styles.academicReferences}>
+                  <h4 className={styles.academicReferencesHeading}>{t('report.academicReferencesTitle')}</h4>
+                  <ol className={styles.academicReferencesList}>
+                    {report.recommendations.academicReferenceList!.map((r) => (
+                      <li key={r.id}>{r.citation}</li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+            </div>
+          )}
+
+          {report.recommendations.reportEducationalNotes && report.recommendations.reportEducationalNotes.length > 0 ? (
+            <div
+              id="report-how-to-read"
+              className={`${styles.recommendationBlock} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}
+            >
+              <h3>{t('report.howToReadTitle')}</h3>
+              <p className={styles.howToReadIntro}>{t('report.howToReadIntro')}</p>
+              <ul className={styles.howToReadList}>
+                {report.recommendations.reportEducationalNotes.map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
           {(report.recommendations.prioritizedRecommendations?.length ?? 0) > 0 && (
             <div className={styles.recommendationBlock}>
               <h3>{t('report.startHereTitle')}</h3>
@@ -1299,11 +1366,13 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
               className={`${styles.recommendationBlock} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}
             >
               <h3>{t('report.detailedSensoryDomainsTitle')}</h3>
-              <ul className={styles.recommendationList}>
+              <div className={styles.clinicalProse}>
                 {report.recommendations.sensoryDomainAnalysis!.map((s, i) => (
-                  <li key={i}>{s}</li>
+                  <p key={i} className={styles.clinicalProseParagraph}>
+                    {s}
+                  </p>
                 ))}
-              </ul>
+              </div>
             </div>
           )}
 
@@ -1313,11 +1382,13 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
               className={`${styles.recommendationBlock} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}
             >
               <h3>{t('report.detailedMentalHealthNarrativeTitle')}</h3>
-              <ul className={styles.recommendationList}>
+              <div className={styles.clinicalProse}>
                 {report.recommendations.mentalHealthNarrative!.map((s, i) => (
-                  <li key={i}>{s}</li>
+                  <p key={i} className={styles.clinicalProseParagraph}>
+                    {s}
+                  </p>
                 ))}
-              </ul>
+              </div>
             </div>
           )}
 
@@ -1478,6 +1549,39 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
                     ))}
                   </ul>
                 </>
+              )}
+              {(report.integrationInsights.llm.followUpDiscussionPrompts?.length ?? 0) > 0 && (
+                <>
+                  <h4 className={styles.integrationSubheading}>{t('report.integrationLlmDiscussionHeading')}</h4>
+                  <ul className={styles.integrationDiscussionList}>
+                    {report.integrationInsights.llm.followUpDiscussionPrompts!.map((line, i) => (
+                      <li key={i}>{line}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {(report.integrationInsights.llm.literatureInformedParagraphs?.length ?? 0) > 0 && (
+                <div className={styles.literatureInformedBlock}>
+                  <h4 className={styles.integrationSubheading}>{t('report.integrationLlmLiteratureHeading')}</h4>
+                  <p className={styles.graphIntro}>{t('report.integrationLlmLiteratureIntro')}</p>
+                  <div className={styles.clinicalProse}>
+                    {report.integrationInsights.llm.literatureInformedParagraphs!.map((p, i) => (
+                      <p key={i} className={styles.clinicalProseParagraph}>
+                        {p}
+                      </p>
+                    ))}
+                  </div>
+                  {(report.recommendations?.academicReferenceList?.length ?? 0) > 0 && (
+                    <div className={styles.academicReferences}>
+                      <h5 className={styles.academicReferencesHeading}>{t('report.academicReferencesTitle')}</h5>
+                      <ol className={styles.academicReferencesList}>
+                        {report.recommendations!.academicReferenceList!.map((r) => (
+                          <li key={`llm-ref-${r.id}`}>{r.citation}</li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+                </div>
               )}
               {report.integrationInsights.llm.disclaimer && (
                 <p className={styles.graphIntro}>

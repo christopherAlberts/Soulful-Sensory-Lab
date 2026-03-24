@@ -109,6 +109,77 @@
   box-shadow: none;
 }
 
+.clinicalDiscussionBlock {
+  margin: 1.25rem 0 0;
+  padding: 1rem 1.1rem;
+  scroll-margin-top: 5.5rem;
+  background: color-mix(in srgb, var(--primary) 6%, var(--bg-card));
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--border));
+  border-radius: var(--radius-lg);
+}
+
+.clinicalDiscussionBlock h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.clinicalDiscussionIntro {
+  margin: 0 0 0.85rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.clinicalProse {
+  margin: 0;
+}
+
+.clinicalProseParagraph {
+  margin: 0 0 0.85rem;
+  font-size: 0.92rem;
+  line-height: 1.65;
+  text-align: justify;
+  text-wrap: pretty;
+  color: var(--text);
+}
+
+.clinicalProseParagraph:last-child {
+  margin-bottom: 0;
+}
+
+.academicReferences {
+  margin: 1.1rem 0 0;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.academicReferencesHeading {
+  margin: 0 0 0.5rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.academicReferencesList {
+  margin: 0;
+  padding-left: 1.35rem;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.academicReferencesList li {
+  margin-bottom: 0.45rem;
+}
+
+.literatureInformedBlock {
+  margin-top: 1rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--border);
+}
+
 .integrationSubheading {
   margin: 1rem 0 0.4rem;
   font-size: 0.9rem;
@@ -121,6 +192,30 @@
   padding-left: 1.25rem;
   font-size: 0.9rem;
   line-height: 1.5;
+  color: var(--text);
+}
+
+.integrationDiscussionList {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--text);
+  font-style: italic;
+}
+
+.howToReadIntro {
+  margin: 0 0 0.65rem;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.howToReadList {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
   color: var(--text);
 }
 

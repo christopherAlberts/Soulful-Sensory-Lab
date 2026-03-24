@@ -154,6 +154,30 @@ export function generatePDF(
       doc.text(recommendations.executiveSummary, { align: 'justify' });
       doc.moveDown(1);
     }
+    if (recommendations?.clinicalDiscussionParagraphs?.length) {
+      doc.fontSize(11).fillColor(COLORS.secondary).text('Clinical discussion (with references)');
+      doc.fontSize(9).fillColor(COLORS.text);
+      recommendations.clinicalDiscussionParagraphs.forEach((p) => {
+        doc.text(p, { align: 'justify' });
+        doc.moveDown(0.35);
+      });
+      if (recommendations.academicReferenceList?.length) {
+        doc.moveDown(0.25);
+        doc.fontSize(10).fillColor(COLORS.secondary).text('References');
+        doc.fontSize(8).fillColor(COLORS.text);
+        recommendations.academicReferenceList.forEach((r, i) => {
+          doc.text(`${i + 1}. ${r.citation}`, { align: 'left' });
+          doc.moveDown(0.2);
+        });
+      }
+      doc.moveDown(0.5);
+    }
+    if (recommendations?.reportEducationalNotes?.length) {
+      doc.fontSize(11).fillColor(COLORS.secondary).text('How to read this report');
+      doc.fontSize(9).fillColor(COLORS.text);
+      recommendations.reportEducationalNotes.forEach((line) => doc.text(`• ${line}`, { align: 'justify' }));
+      doc.moveDown(0.75);
+    }
 
     // At a glance
     if (scores.sensoryQuadrants || sentimentScores || (additionalScores && (additionalScores.compositeMentalHealth || additionalScores.phq9 || additionalScores.gad7))) {
@@ -398,6 +422,12 @@ export function generatePDF(
       doc.fontSize(10).fillColor(COLORS.text);
       doc.text(recommendations.executiveSummary, { align: 'justify' });
       doc.moveDown(0.5);
+      if (recommendations.reportEducationalNotes?.length) {
+        doc.fontSize(11).fillColor(COLORS.secondary).text('How to read this report');
+        doc.fontSize(9).fillColor(COLORS.text);
+        recommendations.reportEducationalNotes.forEach((line) => doc.text(`• ${line}`, { align: 'justify' }));
+        doc.moveDown(0.5);
+      }
       if (recommendations.prioritizedRecommendations?.length) {
         doc.fontSize(11).fillColor(COLORS.secondary).text('Prioritized Recommendations');
         doc.fontSize(10).fillColor(COLORS.text);
@@ -473,6 +503,9 @@ export function generatePDF(
         (ins.harmony?.summaryLines && ins.harmony.summaryLines.length > 0) ||
         ins.harmony?.error ||
         (ins.llm?.patientEducation && ins.llm.patientEducation.length > 0) ||
+        (ins.llm?.howMeasuresConnect && ins.llm.howMeasuresConnect.length > 0) ||
+        (ins.llm?.followUpDiscussionPrompts && ins.llm.followUpDiscussionPrompts.length > 0) ||
+        (ins.llm?.literatureInformedParagraphs && ins.llm.literatureInformedParagraphs.length > 0) ||
         ins.llm?.error ||
         ins.vendorRelay)
     ) {
@@ -508,7 +541,29 @@ export function generatePDF(
       if (ins.llm) {
         doc.fontSize(11).fillColor(COLORS.secondary).text('LLM educational add-on (not clinical advice)');
         doc.fontSize(10).fillColor(COLORS.text);
-        ins.llm.patientEducation.forEach((l) => doc.text(`• ${l}`, { align: 'justify' }));
+        if (ins.llm.patientEducation.length > 0) {
+          doc.fontSize(10).fillColor(COLORS.secondary).text('Patient / family');
+          ins.llm.patientEducation.forEach((l) => doc.text(`• ${l}`, { align: 'justify' }));
+          doc.moveDown(0.2);
+        }
+        if (ins.llm.howMeasuresConnect && ins.llm.howMeasuresConnect.length > 0) {
+          doc.fontSize(10).fillColor(COLORS.secondary).text('Clinician: how measures may relate');
+          ins.llm.howMeasuresConnect.forEach((l) => doc.text(`• ${l}`, { align: 'justify' }));
+          doc.moveDown(0.2);
+        }
+        if (ins.llm.followUpDiscussionPrompts && ins.llm.followUpDiscussionPrompts.length > 0) {
+          doc.fontSize(10).fillColor(COLORS.secondary).text('Discussion prompts');
+          ins.llm.followUpDiscussionPrompts.forEach((l) => doc.text(`• ${l}`, { align: 'justify' }));
+          doc.moveDown(0.2);
+        }
+        if (ins.llm.literatureInformedParagraphs && ins.llm.literatureInformedParagraphs.length > 0) {
+          doc.fontSize(10).fillColor(COLORS.secondary).text('Additional literature-informed discussion (model-generated)');
+          doc.fontSize(9).fillColor(COLORS.text);
+          ins.llm.literatureInformedParagraphs.forEach((p) => {
+            doc.text(p, { align: 'justify' });
+            doc.moveDown(0.3);
+          });
+        }
         if (ins.llm.disclaimer) doc.fontSize(9).fillColor('#666').text(ins.llm.disclaimer, { align: 'justify' });
         if (ins.llm.error) doc.fillColor('#b91c1c').text(`Error: ${ins.llm.error}`);
         doc.fillColor(COLORS.text);

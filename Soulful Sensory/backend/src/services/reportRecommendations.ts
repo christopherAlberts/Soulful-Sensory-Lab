@@ -5,6 +5,9 @@
 
 import type { ScoringResult } from './scoring';
 import type { SentimentResult } from './pdfReport';
+import type { BibliographyEntry } from './reportBibliography';
+import { REPORT_ACADEMIC_REFERENCES } from './reportBibliography';
+import { buildClinicalDiscussionParagraphs } from './clinicalDiscussionParagraphs';
 
 export interface ReportRecommendations {
   executiveSummary: string;
@@ -26,6 +29,12 @@ export interface ReportRecommendations {
   functionalImplications: string[];
   /** Reassessment windows and what to track */
   monitoringAndFollowUp: string[];
+  /** Session-specific “how to read this report” notes (methodology + context). */
+  reportEducationalNotes: string[];
+  /** Paragraph-form clinical discussion with numbered in-text citations. */
+  clinicalDiscussionParagraphs: string[];
+  /** Numbered references matching [1]…[n] markers in clinicalDiscussionParagraphs. */
+  academicReferenceList: BibliographyEntry[];
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -706,6 +715,41 @@ export function generateReportRecommendations(
       ? summaryParts.join(' ')
       : 'This report summarizes sensory processing patterns and mental health indicators. Review findings and recommendations below.';
 
+  // --- Report reading guide (always present; complements “Understanding scores” on the web) ---
+  const reportEducationalNotes: string[] = [
+    'This document is a structured snapshot from one questionnaire session. It does not replace history, observation, or clinical judgment.',
+    'Sensory seeking and avoidance are each scored 0–100% within this battery. A high score on both in the same category indicates a mixed pattern for that system.',
+    'Dunn-style quadrant scores describe relative emphasis across four patterns (low registration, seeking, sensitivity, avoiding). The dominant quadrant is a summary label; subdominant quadrants still matter for planning.',
+    'Standardized screeners (e.g. PHQ-9, GAD-7) indicate severity ranges for follow-up—they are not diagnoses on their own.',
+    'When a composite mental health index appears, it combines the instruments that were actually completed in this session; missing forms are not assumed to be “normal.”',
+    'Item-level “responses and scoring trail” (when available) is the strongest way to explain why a total score changed or to discuss results with the patient.',
+    'Environmental factors (sleep, illness, new medication, acute stress) can shift both sensory tolerance and mood scores; interpret alongside context.',
+    'If results surprise you, prioritize safety flags first, then re-check data entry, then compare to an earlier report when one exists.',
+  ];
+  if (quadrants) {
+    reportEducationalNotes.push(
+      `This session’s quadrant values: low registration ${quadrants.lowRegistration}, sensation seeking ${quadrants.sensationSeeking}, sensory sensitivity ${quadrants.sensorySensitivity}, sensation avoiding ${quadrants.sensationAvoiding} (0–100 weighting within this report).`
+    );
+  }
+  const nStd = Object.entries(as).filter(
+    ([k, v]) =>
+      !['clinicalFlags', 'compositeMentalHealth', 'sensoryMentalHealthCorrelation'].includes(k) &&
+      v != null &&
+      typeof v === 'object' &&
+      !Array.isArray(v)
+  ).length;
+  if (nStd > 0) {
+    reportEducationalNotes.push(
+      `${nStd} standardized or supplemental scale block(s) contributed to this report. Each has published cutoffs in the detailed assessments section.`
+    );
+  }
+
+  const clinicalDiscussionParagraphs = buildClinicalDiscussionParagraphs({
+    scores,
+    sentimentScores,
+    additionalScores: as,
+  });
+
   return {
     executiveSummary,
     keyStrengths: unique(strengths),
@@ -721,5 +765,8 @@ export function generateReportRecommendations(
     clinicalSynthesis: unique(clinicalSynthesis),
     functionalImplications: unique(functionalImplications),
     monitoringAndFollowUp: unique(monitoringAndFollowUp),
+    reportEducationalNotes,
+    clinicalDiscussionParagraphs,
+    academicReferenceList: REPORT_ACADEMIC_REFERENCES,
   };
 }

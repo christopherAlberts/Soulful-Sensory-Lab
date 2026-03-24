@@ -14,6 +14,14 @@ enum Role {
   ADMIN
 }
 
+enum AdminTodoStatus {
+  ASSIGNED
+  PENDING
+  REJECTED
+  COMPLETED
+  RESOLVED
+}
+
 enum SensoryCategory {
   VISUAL
   AUDITORY
@@ -43,6 +51,8 @@ model User {
   therapistProfile TherapistProfile?
   accessCodes      AccessCode[]     @relation("CodeRedeemer")
   questionnaireResponses QuestionnaireResponse[]
+  adminTodosAssigned AdminTodo[]     @relation("AdminTodoAssignee")
+  adminTodosCreated  AdminTodo[]     @relation("AdminTodoAssigner")
 }
 
 model PatientProfile {
@@ -194,4 +204,20 @@ model SystemSettings {
   key       String   @unique
   value     String
   updatedAt DateTime @updatedAt @map("updated_at")
+}
+
+model AdminTodo {
+  id          String          @id @default(cuid())
+  title       String
+  description String?
+  status      AdminTodoStatus @default(ASSIGNED)
+  assignerId  String          @map("assigner_id")
+  assigner    User            @relation("AdminTodoAssigner", fields: [assignerId], references: [id], onDelete: Cascade)
+  assigneeId  String          @map("assignee_id")
+  assignee    User            @relation("AdminTodoAssignee", fields: [assigneeId], references: [id], onDelete: Cascade)
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@map("admin_todos")
 }
