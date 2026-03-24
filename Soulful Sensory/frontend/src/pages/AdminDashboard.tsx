@@ -518,10 +518,10 @@ export default function AdminDashboard() {
   const tabs = [
     { id: 'overview' as const, label: 'Overview' },
     { id: 'settings' as const, label: 'Settings' },
+    { id: 'todos' as const, label: 'Admin todos' },
     { id: 'therapists' as const, label: 'Therapists' },
     { id: 'codes' as const, label: 'Generate Codes' },
     { id: 'requests' as const, label: stats.pendingCodeRequests ? `Code Requests (${stats.pendingCodeRequests})` : 'Code Requests' },
-    { id: 'todos' as const, label: 'Team todos' },
     { id: 'questionnaire' as const, label: 'Questionnaire' },
   ];
 

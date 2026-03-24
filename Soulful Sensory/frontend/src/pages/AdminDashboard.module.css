@@ -19,15 +19,17 @@
 
 .tabs {
   display: flex;
-  gap: 0.25rem;
+  flex-wrap: wrap;
+  gap: 0.35rem;
   margin-bottom: 1.5rem;
   border-bottom: 2px solid var(--border);
   padding-bottom: 0;
+  row-gap: 0.5rem;
 }
 
 .tab {
-  padding: 0.6rem 1.25rem;
-  font-size: 0.95rem;
+  padding: 0.55rem 1rem;
+  font-size: 0.9rem;
   font-weight: 600;
   color: var(--text-muted);
   background: none;
