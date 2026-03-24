@@ -109,7 +109,12 @@ export type ReportIntegrationInsights = {
     gad7?: { ours: number; awell: number | null; match: boolean | null; interpretation?: string | null; note?: string };
   };
   harmony?: { summaryLines: string[]; error?: string };
-  llm?: { patientEducation: string[]; disclaimer: string; error?: string };
+  llm?: {
+    patientEducation: string[];
+    howMeasuresConnect?: string[];
+    disclaimer: string;
+    error?: string;
+  };
   vendorRelay?: { targets: string[]; allAccepted: boolean; errors?: string[] };
 };
 
@@ -117,7 +122,11 @@ function hasReportIntegrationContent(ins: ReportIntegrationInsights | null | und
   if (!ins) return false;
   if (ins.awellCrossCheck?.phq9 || ins.awellCrossCheck?.gad7) return true;
   if (ins.harmony && (ins.harmony.summaryLines?.length || ins.harmony.error)) return true;
-  if (ins.llm && (ins.llm.patientEducation?.length || ins.llm.error)) return true;
+  if (
+    ins.llm &&
+    (ins.llm.patientEducation?.length || ins.llm.howMeasuresConnect?.length || ins.llm.error)
+  )
+    return true;
   if (ins.vendorRelay && ins.vendorRelay.targets?.length) return true;
   return false;
 }
@@ -359,9 +368,12 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
     if (!report) return [] as { id: string; label: string }[];
     const r = report;
     const items: { id: string; label: string }[] = [];
+    items.push({ id: 'report-journey', label: t('report.reportJourneyTitle') });
+    items.push({ id: 'assessment-battery', label: t('report.assessmentBatteryTitle') });
     if (r.recommendations?.clinicalPriority != null) {
       items.push({ id: 'clinical-priority', label: t('report.clinicalPriority') });
     }
+    items.push({ id: 'at-a-glance', label: t('report.atAGlance') });
     if (r.recommendations) {
       items.push({ id: 'executive-summary', label: t('report.executiveSummary') });
       const rec = r.recommendations;
@@ -384,23 +396,14 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
     if (hasReportIntegrationContent(r.integrationInsights)) {
       items.push({ id: 'integration-enrichment', label: t('report.integrationEnrichmentTitle') });
     }
-    items.push({ id: 'report-limitations', label: t('report.limitationsTitle') });
-    items.push({ id: 'at-a-glance', label: t('report.atAGlance') });
-    if (!isPreview && history.length >= 2) {
-      items.push({ id: 'report-trends', label: t('report.trendsTitle') });
-      items.push({ id: 'report-compare', label: t('report.compareTitle') });
-    }
-    items.push({ id: 'ehr-summary', label: t('report.ehrSummaryTitle') });
-    if (reportResponseEvidenceHasContent(r.responseEvidence ?? { sensoryByCategory: {}, moodAnswers: [], standardizedByAssessment: {} })) {
-      items.push({ id: 'questionnaire-responses-explorer', label: t('report.responsesTrailTitle') });
-    }
+    items.push({ id: 'chapter-sensory', label: t('report.chapterSensoryTitle') });
     items.push({ id: 'profile-summary', label: t('report.profileSummary') });
     if (r.scores.sensoryQuadrants) {
       items.push({ id: 'sensory-quadrant', label: t('report.sensoryQuadrant') });
     }
-    if (r.additionalScores?.sensoryMentalHealthCorrelation) {
-      items.push({ id: 'sensory-mental-health', label: t('report.sensoryMentalHealth') });
-    }
+    items.push({ id: 'charts', label: t('report.charts') });
+    items.push({ id: 'category-breakdown', label: t('report.categoryBreakdown') });
+    items.push({ id: 'chapter-wellbeing', label: t('report.chapterWellbeingTitle') });
     if (r.sentimentScores) {
       items.push({ id: 'mood-assessment', label: t('report.moodAssessment') });
     }
@@ -421,15 +424,27 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
     ) {
       items.push({ id: 'detailed-assessments', label: t('report.detailedAssessments') });
     }
-    items.push({ id: 'charts', label: t('report.charts') });
-    items.push({ id: 'category-breakdown', label: t('report.categoryBreakdown') });
+    if (r.additionalScores?.sensoryMentalHealthCorrelation) {
+      items.push({ id: 'sensory-mental-health', label: t('report.sensoryMentalHealth') });
+    }
+    items.push({ id: 'chapter-evidence', label: t('report.chapterEvidenceTitle') });
+    items.push({ id: 'questionnaire-responses-explorer', label: t('report.responsesTrailTitle') });
+    items.push({ id: 'chapter-records', label: t('report.chapterRecordsTitle') });
+    if (!isPreview && history.length >= 2) {
+      items.push({ id: 'report-trends', label: t('report.trendsTitle') });
+      items.push({ id: 'report-compare', label: t('report.compareTitle') });
+    }
+    items.push({ id: 'ehr-summary', label: t('report.ehrSummaryTitle') });
+    items.push({ id: 'chapter-sharing', label: t('report.chapterSharingTitle') });
     if (r.followUpResponses && r.followUpResponses.length > 0) {
       items.push({ id: 'patient-context', label: t('report.patientContext') });
     }
     items.push({ id: 'patient-summary', label: t('report.patientSummary') });
-    items.push({ id: 'understanding-scores', label: t('report.understandingScores') });
     items.push({ id: 'communication', label: t('report.communicationPageTitle') });
     items.push({ id: 'resources', label: t('report.resources') });
+    items.push({ id: 'chapter-reference', label: t('report.chapterReferenceTitle') });
+    items.push({ id: 'understanding-scores', label: t('report.understandingScores') });
+    items.push({ id: 'report-limitations', label: t('report.limitationsTitle') });
     if (!isPreview && (r.therapistNotes?.length || canAddNotes)) {
       items.push({ id: 'therapist-notes', label: t('report.therapistNotes') });
     }
@@ -1041,34 +1056,6 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         </div>
       )}
 
-      <section
-        id="report-limitations"
-        className={`${styles.limitationsCard} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}
-      >
-        <h2 className={styles.limitationsTitle}>{t('report.limitationsTitle')}</h2>
-        <p className={styles.limitationsIntro}>{t('report.limitationsIntro')}</p>
-        {report.assessmentsIncluded && report.assessmentsIncluded.length > 0 ? (
-          notMeasuredAssessments.length > 0 ? (
-            <>
-              <h3 className={styles.limitationsSub}>{t('report.notMeasuredTitle')}</h3>
-              <p className={styles.limitationsMuted}>{t('report.notMeasuredIntro')}</p>
-              <ul className={styles.notMeasuredList}>
-                {notMeasuredAssessments.slice(0, 18).map((label) => (
-                  <li key={label}>{label}</li>
-                ))}
-              </ul>
-              {notMeasuredAssessments.length > 18 ? (
-                <p className={styles.limitationsMuted}>
-                  {t('report.notMeasuredTruncated', { count: notMeasuredAssessments.length - 18 })}
-                </p>
-              ) : null}
-            </>
-          ) : (
-            <p className={styles.limitationsMuted}>{t('report.notMeasuredNone')}</p>
-          )
-        ) : null}
-      </section>
-
       <div className={styles.reportLayout}>
         <aside className={styles.reportSidebar}>
           <nav className={styles.toc} aria-label="Report sections">
@@ -1092,7 +1079,91 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         </aside>
 
         <main id="report-main" className={styles.reportMain} tabIndex={-1}>
-      {/* Executive Summary & Clinical Priority first for quick clinician review */}
+      <section
+        id="report-journey"
+        className={`${styles.reportJourneyCard} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}
+      >
+        <h2 className={styles.reportJourneyHeading}>{t('report.reportJourneyTitle')}</h2>
+        <p className={styles.sectionIntro}>{t('report.reportJourneyIntro')}</p>
+        <ol className={styles.reportJourneyList}>
+          <li>
+            <a href="#at-a-glance">{t('report.reportJourneyStep1Link')}</a>
+            {' — '}
+            {t('report.reportJourneyStep1Body')}
+          </li>
+          <li>
+            <a href="#executive-summary">{t('report.reportJourneyStep2Link')}</a>
+            {' — '}
+            {t('report.reportJourneyStep2Body')}
+          </li>
+          <li>
+            <a href="#chapter-sensory">{t('report.reportJourneyStep3Link')}</a>
+            {' — '}
+            {t('report.reportJourneyStep3Body')}
+          </li>
+          <li>
+            <a href="#chapter-wellbeing">{t('report.reportJourneyStep4Link')}</a>
+            {' — '}
+            {t('report.reportJourneyStep4Body')}
+          </li>
+          <li>
+            <a href="#questionnaire-responses-explorer">{t('report.reportJourneyStep5Link')}</a>
+            {' — '}
+            {t('report.reportJourneyStep5Body')}
+          </li>
+          <li>
+            <a href="#chapter-records">{t('report.reportJourneyStep6Link')}</a>
+            {' — '}
+            {t('report.reportJourneyStep6Body')}
+          </li>
+        </ol>
+        <p className={styles.reportJourneyFootnote}>{t('report.reportJourneyFootnote')}</p>
+      </section>
+
+      <section id="assessment-battery" className={styles.reportBatteryCard}>
+        <h2 className={styles.reportBatteryHeading}>{t('report.assessmentBatteryTitle')}</h2>
+        <p className={styles.sectionIntro}>{t('report.assessmentBatteryIntro')}</p>
+        {assessmentBatteryLine ? (
+          <p className={styles.reportBatterySummary}>
+            <strong>{t('report.footerBattery')}:</strong> {assessmentBatteryLine}
+          </p>
+        ) : null}
+        <ul className={styles.batteryLinkList}>
+          <li>
+            <a href="#profile-summary">{t('report.batterySensoryTitle')}</a>
+            <span className={styles.batteryLinkHint}> — {t('report.batterySensoryHint')}</span>
+          </li>
+          {report.sentimentScores ? (
+            <li>
+              <a href="#mood-assessment">{t('report.batteryMoodTitle')}</a>
+              <span className={styles.batteryLinkHint}> — {t('report.batteryMoodHint')}</span>
+            </li>
+          ) : null}
+          {(report.assessmentsIncluded ?? []).map((aid) => {
+            const label = (ASSESSMENT_TYPES as Record<string, { label: string }>)[aid]?.label ?? aid;
+            const hasDetail = ASSESSMENT_DISPLAY[aid] != null;
+            return (
+              <li key={aid}>
+                {hasDetail ? (
+                  <a href={`#std-assess-${aid}`}>{label}</a>
+                ) : (
+                  <span>{label}</span>
+                )}
+                <span className={styles.batteryLinkHint}>
+                  {' — '}
+                  {hasDetail ? t('report.batteryStandardHint') : t('report.batteryNoDetailHint')}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        {evidenceHasRows ? (
+          <p className={styles.evidenceHint}>
+            <a href="#questionnaire-responses-explorer">{t('report.batteryEvidenceCta')}</a>
+          </p>
+        ) : null}
+      </section>
+
       {report.recommendations?.clinicalPriority != null && (
         <section id="clinical-priority" className={styles.priorityCard}>
           <h2>{t('report.clinicalPriority')}</h2>
@@ -1101,6 +1172,49 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
           </div>
         </section>
       )}
+
+      <section id="at-a-glance" className={`${styles.atGlanceCard} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}>
+        <h2>{t('report.atAGlance')}</h2>
+        <p className={styles.atGlanceIntro}>{t('report.atGlanceIntro')}</p>
+        <div className={styles.atGlanceGrid}>
+          {report.scores.sensoryQuadrants && (
+            <div className={styles.atGlanceItem}>
+              <span className={styles.atGlanceLabel}>{t('report.atGlanceSensoryProfile')}</span>
+              <span className={styles.atGlanceValue}>{report.scores.sensoryQuadrants.dominantQuadrant.replace(/([A-Z])/g, ' $1').trim()}</span>
+            </div>
+          )}
+          {report.sentimentScores && (
+            <div className={styles.atGlanceItem}>
+              <span className={styles.atGlanceLabel}>{t('report.atGlanceMood')}</span>
+              <span className={styles.atGlanceValue}>{report.sentimentScores.moodLabel.charAt(0).toUpperCase() + report.sentimentScores.moodLabel.slice(1)}</span>
+            </div>
+          )}
+          {report.additionalScores?.compositeMentalHealth && (
+            <div className={styles.atGlanceItem}>
+              <span className={styles.atGlanceLabel}>{t('report.atGlanceMentalHealthIndex')}</span>
+              <span className={styles.atGlanceValue}>{report.additionalScores.compositeMentalHealth.index}/100</span>
+            </div>
+          )}
+          {report.additionalScores?.phq9 && (
+            <div className={styles.atGlanceItem}>
+              <span className={styles.atGlanceLabel}>{t('report.atGlancePhq9')}</span>
+              <span className={styles.atGlanceValue}>{report.additionalScores.phq9.total}/27</span>
+            </div>
+          )}
+          {report.additionalScores?.gad7 && (
+            <div className={styles.atGlanceItem}>
+              <span className={styles.atGlanceLabel}>{t('report.atGlanceGad7')}</span>
+              <span className={styles.atGlanceValue}>{report.additionalScores.gad7.total}/21</span>
+            </div>
+          )}
+          {report.additionalScores?.clinicalFlags && (report.additionalScores.clinicalFlags.suicideRisk || report.additionalScores.clinicalFlags.highAce) && (
+            <div className={styles.atGlanceItem}>
+              <span className={styles.atGlanceLabel}>{t('report.atGlanceClinicalFlags')}</span>
+              <span className={styles.atGlanceValue}>{t('report.atGlanceSeeBelow')}</span>
+            </div>
+          )}
+        </div>
+      </section>
 
       {report.recommendations && (
         <section id="executive-summary" className={styles.recommendationsCard}>
@@ -1274,6 +1388,7 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         >
           <h2>{t('report.integrationEnrichmentTitle')}</h2>
           <p className={styles.graphIntro}>{t('report.integrationEnrichmentIntro')}</p>
+          <p className={styles.graphIntro}>{t('report.integrationDsmNote')}</p>
           <p className={styles.graphIntro}>
             <small>{t('report.integrationGeneratedAt', { date: new Date(report.integrationInsights.generatedAt).toLocaleString() })}</small>
           </p>
@@ -1345,11 +1460,24 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
               <h3>{t('report.integrationLlmTitle')}</h3>
               <p className={styles.graphIntro}>{t('report.integrationLlmBody')}</p>
               {report.integrationInsights.llm.patientEducation.length > 0 && (
-                <ul className={styles.recommendationList}>
-                  {report.integrationInsights.llm.patientEducation.map((line, i) => (
-                    <li key={i}>{line}</li>
-                  ))}
-                </ul>
+                <>
+                  <h4 className={styles.integrationSubheading}>{t('report.integrationLlmPatientHeading')}</h4>
+                  <ul className={styles.recommendationList}>
+                    {report.integrationInsights.llm.patientEducation.map((line, i) => (
+                      <li key={i}>{line}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {(report.integrationInsights.llm.howMeasuresConnect?.length ?? 0) > 0 && (
+                <>
+                  <h4 className={styles.integrationSubheading}>{t('report.integrationLlmClinicianHeading')}</h4>
+                  <ul className={styles.integrationClinicianList}>
+                    {report.integrationInsights.llm.howMeasuresConnect!.map((line, i) => (
+                      <li key={i}>{line}</li>
+                    ))}
+                  </ul>
+                </>
               )}
               {report.integrationInsights.llm.disclaimer && (
                 <p className={styles.graphIntro}>
@@ -1386,122 +1514,9 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         </section>
       )}
 
-      <section id="at-a-glance" className={`${styles.atGlanceCard} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}>
-        <h2>{t('report.atAGlance')}</h2>
-        <div className={styles.atGlanceGrid}>
-          {report.scores.sensoryQuadrants && (
-            <div className={styles.atGlanceItem}>
-              <span className={styles.atGlanceLabel}>{t('report.atGlanceSensoryProfile')}</span>
-              <span className={styles.atGlanceValue}>{report.scores.sensoryQuadrants.dominantQuadrant.replace(/([A-Z])/g, ' $1').trim()}</span>
-            </div>
-          )}
-          {report.sentimentScores && (
-            <div className={styles.atGlanceItem}>
-              <span className={styles.atGlanceLabel}>{t('report.atGlanceMood')}</span>
-              <span className={styles.atGlanceValue}>{report.sentimentScores.moodLabel.charAt(0).toUpperCase() + report.sentimentScores.moodLabel.slice(1)}</span>
-            </div>
-          )}
-          {report.additionalScores?.compositeMentalHealth && (
-            <div className={styles.atGlanceItem}>
-              <span className={styles.atGlanceLabel}>{t('report.atGlanceMentalHealthIndex')}</span>
-              <span className={styles.atGlanceValue}>{report.additionalScores.compositeMentalHealth.index}/100</span>
-            </div>
-          )}
-          {report.additionalScores?.phq9 && (
-            <div className={styles.atGlanceItem}>
-              <span className={styles.atGlanceLabel}>{t('report.atGlancePhq9')}</span>
-              <span className={styles.atGlanceValue}>{report.additionalScores.phq9.total}/27</span>
-            </div>
-          )}
-          {report.additionalScores?.gad7 && (
-            <div className={styles.atGlanceItem}>
-              <span className={styles.atGlanceLabel}>{t('report.atGlanceGad7')}</span>
-              <span className={styles.atGlanceValue}>{report.additionalScores.gad7.total}/21</span>
-            </div>
-          )}
-          {report.additionalScores?.clinicalFlags && (report.additionalScores.clinicalFlags.suicideRisk || report.additionalScores.clinicalFlags.highAce) && (
-            <div className={styles.atGlanceItem}>
-              <span className={styles.atGlanceLabel}>{t('report.atGlanceClinicalFlags')}</span>
-              <span className={styles.atGlanceValue}>{t('report.atGlanceSeeBelow')}</span>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {!isPreview && history.length >= 2 ? (
-        <section id="report-trends" className={styles.trendsCard}>
-          <h2>{t('report.trendsTitle')}</h2>
-          <p className={styles.sectionIntro}>{t('report.trendsIntro')}</p>
-          <div className={styles.trendRows}>
-            <TrendRow label={t('report.trendsPhq9')} history={history} accessor={(h) => h.phq9Total} />
-            <TrendRow label={t('report.trendsGad7')} history={history} accessor={(h) => h.gad7Total} />
-            <TrendRow label={t('report.trendsWho5')} history={history} accessor={(h) => h.who5Index} />
-            <TrendRow
-              label={t('report.trendsComposite')}
-              history={history}
-              accessor={(h) => h.compositeMentalHealthIndex}
-            />
-          </div>
-        </section>
-      ) : !isPreview ? (
-        <section id="report-trends" className={styles.trendsCard}>
-          <h2>{t('report.trendsTitle')}</h2>
-          <p className={styles.sectionIntro}>{t('report.trendsNeedHistory')}</p>
-        </section>
-      ) : null}
-
-      {!isPreview && compare && !compareError ? (
-        <section id="report-compare" className={styles.compareCard}>
-          <h2>{t('report.compareTitle')}</h2>
-          <p className={styles.sectionIntro}>{t('report.compareIntro')}</p>
-          <p className={styles.compareMeta}>
-            {t('report.compareBaseline')}: {new Date(compare.baseline.createdAt).toLocaleDateString()} →{' '}
-            {t('report.compareCurrent')}: {new Date(compare.current.createdAt).toLocaleDateString()}
-          </p>
-          <ul className={styles.compareList}>
-            {Object.entries(compare.comparison).map(([key, row]) => (
-              <li key={key}>
-                <strong>{key}</strong>: {String(row.baseline)} → {String(row.current)} ({row.change})
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      {!isPreview && compareError ? (
-        <section className={styles.compareCard}>
-          <p className={styles.error} role="alert">
-            {t('report.compareLoadError')}
-          </p>
-        </section>
-      ) : null}
-
-      <section id="ehr-summary" className={styles.ehrCard}>
-        <div className={styles.ehrHeader}>
-          <h2>{t('report.ehrSummaryTitle')}</h2>
-          <button
-            type="button"
-            className={styles.stickyBtnSecondary}
-            onClick={() => {
-              navigator.clipboard.writeText(ehrSummaryText).then(
-                () => setEhrCopyOk(true),
-                () => setEhrCopyOk(false),
-              );
-              setTimeout(() => setEhrCopyOk(null), 2000);
-            }}
-          >
-            {ehrCopyOk === true ? t('report.copied') : ehrCopyOk === false ? t('report.copyFailed') : t('report.copyEhrSummary')}
-          </button>
-        </div>
-        <p className={styles.sectionIntro}>{t('report.ehrSummaryIntro')}</p>
-        <pre className={styles.ehrPre}>{ehrSummaryText}</pre>
-      </section>
-
-      {evidenceHasRows ? (
-        <section id="questionnaire-responses-explorer" className={styles.recommendationsCard}>
-          <QuestionnaireResponsesExplorer evidence={responseEvidence} initialFilter={responsesUrlFilter} />
-        </section>
-      ) : null}
-
+      <div id="chapter-sensory" className={styles.reportChapter}>
+        <p className={styles.reportChapterKicker}>{t('report.chapterSensoryTitle')}</p>
+        <p className={styles.chapterBridgeText}>{t('report.chapterSensoryBridge')}</p>
       <section id="profile-summary" className={`${styles.summaryCard} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}>
         <h2>{t('report.profileSummary')}</h2>
         <p className={styles.summaryInterpretation}>{primaryInterpretation}</p>
@@ -1587,239 +1602,6 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
             </p>
           ) : null}
         </section>
-      )}
-
-      {report.additionalScores?.sensoryMentalHealthCorrelation && (
-        <section id="sensory-mental-health" className={`${styles.sentimentCard} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}>
-          <h2>{t('report.sensoryMentalHealthCorrelationTitle')}</h2>
-          <p className={styles.sentimentInterpretation}>{report.additionalScores.sensoryMentalHealthCorrelation.summary}</p>
-          {report.additionalScores.sensoryMentalHealthCorrelation.insights &&
-            report.additionalScores.sensoryMentalHealthCorrelation.insights.length > 0 && (
-              <div className={styles.correlationInsights}>
-                <h3 className={styles.correlationInsightsTitle}>{t('report.sensoryMentalHealthInsights')}</h3>
-                <ul className={styles.correlationInsightsList}>
-                  {report.additionalScores.sensoryMentalHealthCorrelation.insights.map((line, i) => (
-                    <li key={i}>{line}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          {evidenceHasRows ? (
-            <p className={styles.evidenceHint}>
-              <a href="#questionnaire-responses-explorer">{t('report.evidenceSeeResponsesTrail')}</a>
-            </p>
-          ) : null}
-        </section>
-      )}
-
-      {report.sentimentScores && (
-        <section id="mood-assessment" className={`${styles.sentimentCard} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}>
-          <h2>{t('report.moodAssessment')}</h2>
-          <p className={styles.sentimentLabel}>
-            Overall mood: <strong>{report.sentimentScores.moodLabel.charAt(0).toUpperCase() + report.sentimentScores.moodLabel.slice(1)}</strong>
-          </p>
-          <p className={styles.sentimentInterpretation}>Interpretation: {report.sentimentScores.interpretation}</p>
-          <p className={styles.summaryHint}>{report.sentimentScores.summary}</p>
-          <SupportingAnswers
-            rows={responseEvidence.moodAnswers.map((m) => ({
-              questionText: m.questionText,
-              answerLabel: m.valueLabel,
-              rationale: m.rationale,
-            }))}
-          />
-        </section>
-      )}
-
-      {report.additionalScores?.compositeMentalHealth && (
-        <section id="composite-mental-health" className={`${styles.compositeCard} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}>
-          <h2>{t('report.compositeMentalHealthTitle')}</h2>
-          <div className={styles.gaugeContainer}>
-            <div className={styles.gaugeTrack}>
-              <div
-                className={styles.gaugeFill}
-                style={{
-                  width: `${report.additionalScores.compositeMentalHealth.index}%`,
-                  backgroundColor: report.additionalScores.compositeMentalHealth.index >= 70 ? '#0d9488' : report.additionalScores.compositeMentalHealth.index < 40 ? '#dc2626' : '#f59e0b',
-                }}
-              />
-            </div>
-            <p className={styles.gaugeLabel}>{report.additionalScores.compositeMentalHealth.index} / 100</p>
-          </div>
-          <p className={styles.sentimentInterpretation}>{report.additionalScores.compositeMentalHealth.interpretation}</p>
-          <p className={styles.summaryHint}>Based on: {report.additionalScores.compositeMentalHealth.components.join(', ')}</p>
-          <SupportingAnswers
-            rows={report.additionalScores.compositeMentalHealth.components.flatMap((comp) => {
-              const aid = comp.toLowerCase();
-              const items = responseEvidence.standardizedByAssessment[aid] ?? [];
-              return items.map((e) => ({
-                questionText: e.questionText,
-                answerLabel: e.valueLabel,
-                meta: `${comp}: ${t('report.rawValue')} ${e.value}`,
-                rationale: e.rationale,
-              }));
-            })}
-          />
-        </section>
-      )}
-
-      {report.additionalScores?.clinicalFlags && (report.additionalScores.clinicalFlags.suicideRisk || report.additionalScores.clinicalFlags.highAce || report.additionalScores.clinicalFlags.combinedAnxietyDepression) && (
-        <section id="clinical-flags" className={styles.flagsCard}>
-          <h2>{t('report.clinicalFlagsDashboardTitle')}</h2>
-          <div className={styles.flagsDashboard}>
-            {report.additionalScores.clinicalFlags.suicideRisk && (
-              <div className={styles.flagItem} data-status="critical">
-                <span className={styles.flagDot} /> Suicide risk
-                {evidenceHasRows ? (
-                  <>
-                    {' '}
-                    <a href={suicideEvidenceHash} className={styles.flagEvidenceLink}>
-                      {t('report.viewSupportingResponses')}
-                    </a>
-                  </>
-                ) : null}
-              </div>
-            )}
-            {report.additionalScores.clinicalFlags.highAce && (
-              <div className={styles.flagItem} data-status="high">
-                <span className={styles.flagDot} /> High ACE
-                {evidenceHasRows ? (
-                  <>
-                    {' '}
-                    <a href={aceEvidenceHash} className={styles.flagEvidenceLink}>
-                      {t('report.viewAceResponses')}
-                    </a>
-                  </>
-                ) : null}
-              </div>
-            )}
-            {report.additionalScores.clinicalFlags.combinedAnxietyDepression && (
-              <div className={styles.flagItem} data-status="moderate">
-                <span className={styles.flagDot} /> Combined anxiety/depression
-                {evidenceHasRows ? (
-                  <>
-                    {' '}
-                    <a href={moodEvidenceHash} className={styles.flagEvidenceLink}>
-                      {t('report.viewMoodResponses')}
-                    </a>
-                  </>
-                ) : null}
-              </div>
-            )}
-          </div>
-          <ul className={styles.flagsList}>
-            {report.additionalScores.clinicalFlags.suicideRisk && (
-              <li>
-                {(report.additionalScores.clinicalFlags as { asqPositive?: boolean }).asqPositive ? 'ASQ' : 'PHQ-9 item 9'} positive — assess suicide risk
-                {evidenceHasRows ? (
-                  <>
-                    {' '}
-                    <a href={suicideEvidenceHash} className={styles.flagEvidenceLink}>
-                      {t('report.viewSupportingResponses')}
-                    </a>
-                  </>
-                ) : null}
-              </li>
-            )}
-            {report.additionalScores.clinicalFlags.highAce && (
-              <li>
-                High ACE score — trauma-informed care may be beneficial
-                {evidenceHasRows ? (
-                  <>
-                    {' '}
-                    <a href={aceEvidenceHash} className={styles.flagEvidenceLink}>
-                      {t('report.viewAceResponses')}
-                    </a>
-                  </>
-                ) : null}
-              </li>
-            )}
-            {report.additionalScores.clinicalFlags.combinedAnxietyDepression && (
-              <li>
-                Combined anxiety and depression — comprehensive assessment recommended
-                {evidenceHasRows ? (
-                  <>
-                    {' '}
-                    <a href={moodEvidenceHash} className={styles.flagEvidenceLink}>
-                      {t('report.viewMoodResponses')}
-                    </a>
-                  </>
-                ) : null}
-              </li>
-            )}
-          </ul>
-        </section>
-      )}
-
-      {report.additionalScores && Object.keys(report.additionalScores).filter((k) => !['clinicalFlags', 'compositeMentalHealth', 'sensoryMentalHealthCorrelation'].includes(k)).length > 0 && (
-        <CollapsibleSection
-          id="detailed-assessments"
-          title={t('report.detailedAssessments')}
-          intro={t('report.detailedAssessmentsIntro')}
-          sectionClassName={styles.detailedAssessmentsCard}
-          persistNamespace="report"
-        >
-          {Object.entries(report.additionalScores).filter(([k]) => !['clinicalFlags', 'compositeMentalHealth', 'sensoryMentalHealthCorrelation'].includes(k)).map(([key, score]) => {
-            const display = ASSESSMENT_DISPLAY[key];
-            if (!display || !score || typeof score !== 'object') return null;
-            const s = score as Record<string, unknown>;
-            return (
-              <div key={key} className={styles.detailedAssessmentBlock}>
-                <h3>{display.label}</h3>
-                <p className={styles.assessmentScore}>{display.format(score)}</p>
-                <p className={styles.assessmentInterpretation}>{String(s.interpretationText || s.interpretation || '')}</p>
-                {key === 'phq9' && (
-                  <p className={styles.assessmentCutoffs}>Cutoffs: 0–4 minimal, 5–9 mild, 10–14 moderate, 15–19 moderately severe, 20–27 severe. Item 9 screens suicidal ideation.</p>
-                )}
-                {key === 'gad7' && (
-                  <p className={styles.assessmentCutoffs}>Cutoffs: 0–4 minimal, 5–9 mild, 10–14 moderate, 15–21 severe.</p>
-                )}
-                {key === 'ace' && (
-                  <p className={styles.assessmentCutoffs}>ACE ≥4 associated with increased health risks. Trauma-informed care recommended.</p>
-                )}
-                {key === 'k10' && (
-                  <p className={styles.assessmentCutoffs}>Cutoffs: 10–19 low, 20–24 moderate, 25–29 high, 30–50 very high distress.</p>
-                )}
-                {key === 'cdrisc10' && (
-                  <p className={styles.assessmentCutoffs}>Higher scores indicate greater resilience. &lt;24 may benefit from resilience-building.</p>
-                )}
-                {key === 'who5' && (
-                  <p className={styles.assessmentCutoffs}>Index 0–100. &lt;28 indicates poor well-being; ≥52 good.</p>
-                )}
-                {key === 'aq10' && (
-                  <p className={styles.assessmentCutoffs}>Score ≥6 suggests referral for specialist autism assessment (NICE guideline). Screening tool only; not diagnostic.</p>
-                )}
-                {key === 'isi' && (
-                  <p className={styles.assessmentCutoffs}>0–7 none; 8–14 subthreshold; 15–21 clinical (moderate); 22–28 clinical (severe).</p>
-                )}
-                {key === 'phq2' && (
-                  <p className={styles.assessmentCutoffs}>≥3 suggests follow-up with full PHQ-9.</p>
-                )}
-                {key === 'gad2' && (
-                  <p className={styles.assessmentCutoffs}>≥3 suggests follow-up with full GAD-7.</p>
-                )}
-                {key === 'catq' && (
-                  <p className={styles.assessmentCutoffs}>≥100 suggests significant camouflaging. Complements AQ-10.</p>
-                )}
-                {key === 'raads14' && (
-                  <p className={styles.assessmentCutoffs}>≥14 suggests referral for autism assessment. 97% sensitivity.</p>
-                )}
-                {Array.isArray(s.clinicalFlags) && (s.clinicalFlags as string[]).length > 0 && (
-                  <ul className={styles.clinicalFlagsInline}>
-                    {(s.clinicalFlags as string[]).map((f, i) => <li key={i}>{String(f)}</li>)}
-                  </ul>
-                )}
-                <SupportingAnswers
-                  rows={(responseEvidence.standardizedByAssessment[key] ?? []).map((e) => ({
-                    questionText: e.questionText,
-                    answerLabel: e.valueLabel,
-                    meta: `${t('report.rawValue')}: ${e.value}`,
-                    rationale: e.rationale,
-                  }))}
-                />
-              </div>
-            );
-          })}
-        </CollapsibleSection>
       )}
 
       <CollapsibleSection
@@ -1995,20 +1777,6 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         </div>
       </CollapsibleSection>
 
-      {report.followUpResponses && report.followUpResponses.length > 0 && (
-        <section id="patient-context" className={`${styles.section} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}>
-          <h2>{t('report.patientCommentsTitle')}</h2>
-          <div className={styles.followUpList}>
-            {report.followUpResponses.map((r, i) => (
-              <div key={i} className={styles.followUpItem}>
-                <p className={styles.followUpQuestion}>{r.questionText}</p>
-                <p className={styles.followUpText}>{r.followUpText}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
       <CollapsibleSection
         id="category-breakdown"
         title={t('report.categoryBreakdown')}
@@ -2059,6 +1827,349 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
           })}
         </div>
       </CollapsibleSection>
+      </div>
+
+      <div id="chapter-wellbeing" className={styles.reportChapter}>
+        <p className={styles.reportChapterKicker}>{t('report.chapterWellbeingTitle')}</p>
+        <p className={styles.chapterBridgeText}>{t('report.chapterWellbeingBridge')}</p>
+
+      {report.sentimentScores && (
+        <section id="mood-assessment" className={`${styles.sentimentCard} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}>
+          <h2>{t('report.moodAssessment')}</h2>
+          <p className={styles.sentimentLabel}>
+            Overall mood: <strong>{report.sentimentScores.moodLabel.charAt(0).toUpperCase() + report.sentimentScores.moodLabel.slice(1)}</strong>
+          </p>
+          <p className={styles.sentimentInterpretation}>Interpretation: {report.sentimentScores.interpretation}</p>
+          <p className={styles.summaryHint}>{report.sentimentScores.summary}</p>
+          <SupportingAnswers
+            rows={responseEvidence.moodAnswers.map((m) => ({
+              questionText: m.questionText,
+              answerLabel: m.valueLabel,
+              rationale: m.rationale,
+            }))}
+          />
+        </section>
+      )}
+
+      {report.additionalScores?.compositeMentalHealth && (
+        <section id="composite-mental-health" className={`${styles.compositeCard} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}>
+          <h2>{t('report.compositeMentalHealthTitle')}</h2>
+          <div className={styles.gaugeContainer}>
+            <div className={styles.gaugeTrack}>
+              <div
+                className={styles.gaugeFill}
+                style={{
+                  width: `${report.additionalScores.compositeMentalHealth.index}%`,
+                  backgroundColor: report.additionalScores.compositeMentalHealth.index >= 70 ? '#0d9488' : report.additionalScores.compositeMentalHealth.index < 40 ? '#dc2626' : '#f59e0b',
+                }}
+              />
+            </div>
+            <p className={styles.gaugeLabel}>{report.additionalScores.compositeMentalHealth.index} / 100</p>
+          </div>
+          <p className={styles.sentimentInterpretation}>{report.additionalScores.compositeMentalHealth.interpretation}</p>
+          <p className={styles.summaryHint}>Based on: {report.additionalScores.compositeMentalHealth.components.join(', ')}</p>
+          <SupportingAnswers
+            rows={report.additionalScores.compositeMentalHealth.components.flatMap((comp) => {
+              const aid = comp.toLowerCase();
+              const items = responseEvidence.standardizedByAssessment[aid] ?? [];
+              return items.map((e) => ({
+                questionText: e.questionText,
+                answerLabel: e.valueLabel,
+                meta: `${comp}: ${t('report.rawValue')} ${e.value}`,
+                rationale: e.rationale,
+              }));
+            })}
+          />
+        </section>
+      )}
+
+      {report.additionalScores?.clinicalFlags && (report.additionalScores.clinicalFlags.suicideRisk || report.additionalScores.clinicalFlags.highAce || report.additionalScores.clinicalFlags.combinedAnxietyDepression) && (
+        <section id="clinical-flags" className={styles.flagsCard}>
+          <h2>{t('report.clinicalFlagsDashboardTitle')}</h2>
+          <div className={styles.flagsDashboard}>
+            {report.additionalScores.clinicalFlags.suicideRisk && (
+              <div className={styles.flagItem} data-status="critical">
+                <span className={styles.flagDot} /> Suicide risk
+                {evidenceHasRows ? (
+                  <>
+                    {' '}
+                    <a href={suicideEvidenceHash} className={styles.flagEvidenceLink}>
+                      {t('report.viewSupportingResponses')}
+                    </a>
+                  </>
+                ) : null}
+              </div>
+            )}
+            {report.additionalScores.clinicalFlags.highAce && (
+              <div className={styles.flagItem} data-status="high">
+                <span className={styles.flagDot} /> High ACE
+                {evidenceHasRows ? (
+                  <>
+                    {' '}
+                    <a href={aceEvidenceHash} className={styles.flagEvidenceLink}>
+                      {t('report.viewAceResponses')}
+                    </a>
+                  </>
+                ) : null}
+              </div>
+            )}
+            {report.additionalScores.clinicalFlags.combinedAnxietyDepression && (
+              <div className={styles.flagItem} data-status="moderate">
+                <span className={styles.flagDot} /> Combined anxiety/depression
+                {evidenceHasRows ? (
+                  <>
+                    {' '}
+                    <a href={moodEvidenceHash} className={styles.flagEvidenceLink}>
+                      {t('report.viewMoodResponses')}
+                    </a>
+                  </>
+                ) : null}
+              </div>
+            )}
+          </div>
+          <ul className={styles.flagsList}>
+            {report.additionalScores.clinicalFlags.suicideRisk && (
+              <li>
+                {(report.additionalScores.clinicalFlags as { asqPositive?: boolean }).asqPositive ? 'ASQ' : 'PHQ-9 item 9'} positive — assess suicide risk
+                {evidenceHasRows ? (
+                  <>
+                    {' '}
+                    <a href={suicideEvidenceHash} className={styles.flagEvidenceLink}>
+                      {t('report.viewSupportingResponses')}
+                    </a>
+                  </>
+                ) : null}
+              </li>
+            )}
+            {report.additionalScores.clinicalFlags.highAce && (
+              <li>
+                High ACE score — trauma-informed care may be beneficial
+                {evidenceHasRows ? (
+                  <>
+                    {' '}
+                    <a href={aceEvidenceHash} className={styles.flagEvidenceLink}>
+                      {t('report.viewAceResponses')}
+                    </a>
+                  </>
+                ) : null}
+              </li>
+            )}
+            {report.additionalScores.clinicalFlags.combinedAnxietyDepression && (
+              <li>
+                Combined anxiety and depression — comprehensive assessment recommended
+                {evidenceHasRows ? (
+                  <>
+                    {' '}
+                    <a href={moodEvidenceHash} className={styles.flagEvidenceLink}>
+                      {t('report.viewMoodResponses')}
+                    </a>
+                  </>
+                ) : null}
+              </li>
+            )}
+          </ul>
+        </section>
+      )}
+
+      {report.additionalScores && Object.keys(report.additionalScores).filter((k) => !['clinicalFlags', 'compositeMentalHealth', 'sensoryMentalHealthCorrelation'].includes(k)).length > 0 && (
+        <CollapsibleSection
+          id="detailed-assessments"
+          title={t('report.detailedAssessments')}
+          intro={t('report.detailedAssessmentsIntro')}
+          sectionClassName={styles.detailedAssessmentsCard}
+          persistNamespace="report"
+        >
+          {Object.entries(report.additionalScores).filter(([k]) => !['clinicalFlags', 'compositeMentalHealth', 'sensoryMentalHealthCorrelation'].includes(k)).map(([key, score]) => {
+            const display = ASSESSMENT_DISPLAY[key];
+            if (!display || !score || typeof score !== 'object') return null;
+            const s = score as Record<string, unknown>;
+            return (
+              <div key={key} id={`std-assess-${key}`} className={styles.detailedAssessmentBlock}>
+                <h3>{display.label}</h3>
+                <p className={styles.assessmentScore}>{display.format(score)}</p>
+                <p className={styles.assessmentInterpretation}>{String(s.interpretationText || s.interpretation || '')}</p>
+                {key === 'phq9' && (
+                  <p className={styles.assessmentCutoffs}>Cutoffs: 0–4 minimal, 5–9 mild, 10–14 moderate, 15–19 moderately severe, 20–27 severe. Item 9 screens suicidal ideation.</p>
+                )}
+                {key === 'gad7' && (
+                  <p className={styles.assessmentCutoffs}>Cutoffs: 0–4 minimal, 5–9 mild, 10–14 moderate, 15–21 severe.</p>
+                )}
+                {key === 'ace' && (
+                  <p className={styles.assessmentCutoffs}>ACE ≥4 associated with increased health risks. Trauma-informed care recommended.</p>
+                )}
+                {key === 'k10' && (
+                  <p className={styles.assessmentCutoffs}>Cutoffs: 10–19 low, 20–24 moderate, 25–29 high, 30–50 very high distress.</p>
+                )}
+                {key === 'cdrisc10' && (
+                  <p className={styles.assessmentCutoffs}>Higher scores indicate greater resilience. &lt;24 may benefit from resilience-building.</p>
+                )}
+                {key === 'who5' && (
+                  <p className={styles.assessmentCutoffs}>Index 0–100. &lt;28 indicates poor well-being; ≥52 good.</p>
+                )}
+                {key === 'aq10' && (
+                  <p className={styles.assessmentCutoffs}>Score ≥6 suggests referral for specialist autism assessment (NICE guideline). Screening tool only; not diagnostic.</p>
+                )}
+                {key === 'isi' && (
+                  <p className={styles.assessmentCutoffs}>0–7 none; 8–14 subthreshold; 15–21 clinical (moderate); 22–28 clinical (severe).</p>
+                )}
+                {key === 'phq2' && (
+                  <p className={styles.assessmentCutoffs}>≥3 suggests follow-up with full PHQ-9.</p>
+                )}
+                {key === 'gad2' && (
+                  <p className={styles.assessmentCutoffs}>≥3 suggests follow-up with full GAD-7.</p>
+                )}
+                {key === 'catq' && (
+                  <p className={styles.assessmentCutoffs}>≥100 suggests significant camouflaging. Complements AQ-10.</p>
+                )}
+                {key === 'raads14' && (
+                  <p className={styles.assessmentCutoffs}>≥14 suggests referral for autism assessment. 97% sensitivity.</p>
+                )}
+                {Array.isArray(s.clinicalFlags) && (s.clinicalFlags as string[]).length > 0 && (
+                  <ul className={styles.clinicalFlagsInline}>
+                    {(s.clinicalFlags as string[]).map((f, i) => <li key={i}>{String(f)}</li>)}
+                  </ul>
+                )}
+                <SupportingAnswers
+                  rows={(responseEvidence.standardizedByAssessment[key] ?? []).map((e) => ({
+                    questionText: e.questionText,
+                    answerLabel: e.valueLabel,
+                    meta: `${t('report.rawValue')}: ${e.value}`,
+                    rationale: e.rationale,
+                  }))}
+                />
+              </div>
+            );
+          })}
+        </CollapsibleSection>
+      )}
+
+      {report.additionalScores?.sensoryMentalHealthCorrelation && (
+        <section id="sensory-mental-health" className={`${styles.sentimentCard} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}>
+          <h2>{t('report.sensoryMentalHealthCorrelationTitle')}</h2>
+          <p className={styles.sentimentInterpretation}>{report.additionalScores.sensoryMentalHealthCorrelation.summary}</p>
+          {report.additionalScores.sensoryMentalHealthCorrelation.insights &&
+            report.additionalScores.sensoryMentalHealthCorrelation.insights.length > 0 && (
+              <div className={styles.correlationInsights}>
+                <h3 className={styles.correlationInsightsTitle}>{t('report.sensoryMentalHealthInsights')}</h3>
+                <ul className={styles.correlationInsightsList}>
+                  {report.additionalScores.sensoryMentalHealthCorrelation.insights.map((line, i) => (
+                    <li key={i}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          {evidenceHasRows ? (
+            <p className={styles.evidenceHint}>
+              <a href="#questionnaire-responses-explorer">{t('report.evidenceSeeResponsesTrail')}</a>
+            </p>
+          ) : null}
+        </section>
+      )}
+      </div>
+
+      <div id="chapter-evidence" className={styles.reportChapter}>
+        <p className={styles.reportChapterKicker}>{t('report.chapterEvidenceTitle')}</p>
+        <p className={styles.chapterBridgeText}>{t('report.chapterEvidenceBridge')}</p>
+        <section
+          id="questionnaire-responses-explorer"
+          className={evidenceHasRows ? styles.reportCard : `${styles.reportCardMuted} ${styles.reportCard}`.trim()}
+        >
+          {evidenceHasRows ? (
+            <QuestionnaireResponsesExplorer evidence={responseEvidence} initialFilter={responsesUrlFilter} />
+          ) : (
+            <p className={styles.sectionIntro}>{t('report.chapterEvidenceEmpty')}</p>
+          )}
+        </section>
+      </div>
+
+      <div id="chapter-records" className={styles.reportChapter}>
+        <p className={styles.reportChapterKicker}>{t('report.chapterRecordsTitle')}</p>
+        <p className={styles.chapterBridgeText}>{t('report.chapterRecordsBridge')}</p>
+        {!isPreview && history.length >= 2 ? (
+          <section id="report-trends" className={styles.trendsCard}>
+            <h2>{t('report.trendsTitle')}</h2>
+            <p className={styles.sectionIntro}>{t('report.trendsIntro')}</p>
+            <div className={styles.trendRows}>
+              <TrendRow label={t('report.trendsPhq9')} history={history} accessor={(h) => h.phq9Total} />
+              <TrendRow label={t('report.trendsGad7')} history={history} accessor={(h) => h.gad7Total} />
+              <TrendRow label={t('report.trendsWho5')} history={history} accessor={(h) => h.who5Index} />
+              <TrendRow
+                label={t('report.trendsComposite')}
+                history={history}
+                accessor={(h) => h.compositeMentalHealthIndex}
+              />
+            </div>
+          </section>
+        ) : !isPreview ? (
+          <section id="report-trends" className={styles.trendsCard}>
+            <h2>{t('report.trendsTitle')}</h2>
+            <p className={styles.sectionIntro}>{t('report.trendsNeedHistory')}</p>
+          </section>
+        ) : null}
+
+        {!isPreview && compare && !compareError ? (
+          <section id="report-compare" className={styles.compareCard}>
+            <h2>{t('report.compareTitle')}</h2>
+            <p className={styles.sectionIntro}>{t('report.compareIntro')}</p>
+            <p className={styles.compareMeta}>
+              {t('report.compareBaseline')}: {new Date(compare.baseline.createdAt).toLocaleDateString()} →{' '}
+              {t('report.compareCurrent')}: {new Date(compare.current.createdAt).toLocaleDateString()}
+            </p>
+            <ul className={styles.compareList}>
+              {Object.entries(compare.comparison).map(([key, row]) => (
+                <li key={key}>
+                  <strong>{key}</strong>: {String(row.baseline)} → {String(row.current)} ({row.change})
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {!isPreview && compareError ? (
+          <section className={styles.compareCard}>
+            <p className={styles.error} role="alert">
+              {t('report.compareLoadError')}
+            </p>
+          </section>
+        ) : null}
+
+        <section id="ehr-summary" className={styles.ehrCard}>
+          <div className={styles.ehrHeader}>
+            <h2>{t('report.ehrSummaryTitle')}</h2>
+            <button
+              type="button"
+              className={styles.stickyBtnSecondary}
+              onClick={() => {
+                navigator.clipboard.writeText(ehrSummaryText).then(
+                  () => setEhrCopyOk(true),
+                  () => setEhrCopyOk(false),
+                );
+                setTimeout(() => setEhrCopyOk(null), 2000);
+              }}
+            >
+              {ehrCopyOk === true ? t('report.copied') : ehrCopyOk === false ? t('report.copyFailed') : t('report.copyEhrSummary')}
+            </button>
+          </div>
+          <p className={styles.sectionIntro}>{t('report.ehrSummaryIntro')}</p>
+          <pre className={styles.ehrPre}>{ehrSummaryText}</pre>
+        </section>
+      </div>
+
+      <div id="chapter-sharing" className={styles.reportChapter}>
+        <p className={styles.reportChapterKicker}>{t('report.chapterSharingTitle')}</p>
+        <p className={styles.chapterBridgeText}>{t('report.chapterSharingBridge')}</p>
+        {report.followUpResponses && report.followUpResponses.length > 0 && (
+          <section id="patient-context" className={`${styles.section} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}>
+            <h2>{t('report.patientCommentsTitle')}</h2>
+            <div className={styles.followUpList}>
+              {report.followUpResponses.map((r, i) => (
+                <div key={i} className={styles.followUpItem}>
+                  <p className={styles.followUpQuestion}>{r.questionText}</p>
+                  <p className={styles.followUpText}>{r.followUpText}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
       <CollapsibleSection
         id="patient-summary"
@@ -2112,31 +2223,6 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
       </CollapsibleSection>
 
       <CollapsibleSection
-        id="understanding-scores"
-        title={t('report.understandingScores')}
-        intro={t('report.understandingScoresIntro')}
-        defaultExpanded={false}
-        sectionClassName={`${styles.section} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}
-        contentClassName={styles.collapsibleReferenceContent}
-        persistNamespace="report"
-      >
-        <div className={styles.detailBlock}>
-          <h3 className={styles.detailBlockTitle}>{t('report.understandingSeekingTitle')}</h3>
-          <p>{t('report.understandingSeekingBody')}</p>
-        </div>
-        <div className={styles.detailBlock}>
-          <h3 className={styles.detailBlockTitle}>{t('report.understandingDunnTitle')}</h3>
-          <p>{t('report.understandingDunnBody')}</p>
-        </div>
-        {showMentalHealthUnderstanding ? (
-          <div className={styles.detailBlock}>
-            <h3 className={styles.detailBlockTitle}>{t('report.understandingMentalHealthTitle')}</h3>
-            <p>{t('report.understandingMentalHealthBody')}</p>
-          </div>
-        ) : null}
-      </CollapsibleSection>
-
-      <CollapsibleSection
         id="communication"
         title={t('report.communicationPageTitle')}
         intro={t('report.communicationIntro')}
@@ -2167,6 +2253,95 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
           ))}
         </ul>
       </CollapsibleSection>
+      </div>
+
+      <div id="chapter-reference" className={styles.reportChapter}>
+        <p className={styles.reportChapterKicker}>{t('report.chapterReferenceTitle')}</p>
+
+      <CollapsibleSection
+        id="understanding-scores"
+        title={t('report.understandingScores')}
+        intro={t('report.understandingScoresIntro')}
+        defaultExpanded={false}
+        sectionClassName={`${styles.section} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}
+        contentClassName={styles.collapsibleReferenceContent}
+        persistNamespace="report"
+      >
+        <div className={styles.detailBlock}>
+          <h3 className={styles.detailBlockTitle}>{t('report.understandingSeekingTitle')}</h3>
+          <p>{t('report.understandingSeekingBody')}</p>
+        </div>
+        <div className={styles.detailBlock}>
+          <h3 className={styles.detailBlockTitle}>{t('report.understandingDunnTitle')}</h3>
+          <p>{t('report.understandingDunnBody')}</p>
+        </div>
+        {showMentalHealthUnderstanding ? (
+          <div className={styles.detailBlock}>
+            <h3 className={styles.detailBlockTitle}>{t('report.understandingMentalHealthTitle')}</h3>
+            <p>{t('report.understandingMentalHealthBody')}</p>
+          </div>
+        ) : null}
+      </CollapsibleSection>
+
+      <section
+        id="report-limitations"
+        className={`${styles.limitationsCard} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}
+      >
+        <h2 className={styles.limitationsTitle}>{t('report.limitationsTitle')}</h2>
+        <p className={styles.limitationsIntro}>{t('report.limitationsIntro')}</p>
+        <p className={styles.limitationsMuted}>{t('report.dsmNotApiBody')}</p>
+        {report.assessmentsIncluded && report.assessmentsIncluded.length > 0 ? (
+          notMeasuredAssessments.length > 0 ? (
+            <>
+              <h3 className={styles.limitationsSub}>{t('report.notMeasuredTitle')}</h3>
+              <p className={styles.limitationsMuted}>{t('report.notMeasuredIntro')}</p>
+              <ul className={styles.notMeasuredList}>
+                {notMeasuredAssessments.slice(0, 18).map((label) => (
+                  <li key={label}>{label}</li>
+                ))}
+              </ul>
+              {notMeasuredAssessments.length > 18 ? (
+                <p className={styles.limitationsMuted}>
+                  {t('report.notMeasuredTruncated', { count: notMeasuredAssessments.length - 18 })}
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <p className={styles.limitationsMuted}>{t('report.notMeasuredNone')}</p>
+          )
+        ) : null}
+      </section>
+
+      {!isPreview && (report.therapistNotes?.length || canAddNotes) && (
+        <section id="therapist-notes" className={styles.section}>
+          <h2>{t('report.therapistNotes')}</h2>
+          {report.therapistNotes && report.therapistNotes.length > 0 && (
+            <div className={styles.notesList}>
+              {report.therapistNotes.map((n) => (
+                <div key={n.id} className={styles.noteItem}>
+                  <p>{n.content}</p>
+                  <span className={styles.noteDate}>{new Date(n.createdAt).toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {canAddNotes && (
+            <form onSubmit={addNote} className={styles.noteForm}>
+              <textarea
+                placeholder={t('report.notePlaceholder')}
+                value={newNote}
+                onChange={(e) => setNewNote(e.target.value)}
+                rows={3}
+                className={styles.noteInput}
+              />
+              <button type="submit" disabled={addingNote || !newNote.trim()}>
+                {addingNote ? t('report.addingNote') : t('report.addNote')}
+              </button>
+            </form>
+          )}
+        </section>
+      )}
+      </div>
 
       <footer id="report-document-footer" className={styles.reportDocumentFooter}>
         <h2 className={styles.reportDocumentFooterTitle}>{t('report.documentFooterTitle')}</h2>
@@ -2205,35 +2380,6 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         </>
       )}
 
-      {!isPreview && (report.therapistNotes?.length || canAddNotes) && (
-        <section id="therapist-notes" className={styles.section}>
-          <h2>{t('report.therapistNotes')}</h2>
-          {report.therapistNotes && report.therapistNotes.length > 0 && (
-            <div className={styles.notesList}>
-              {report.therapistNotes.map((n) => (
-                <div key={n.id} className={styles.noteItem}>
-                  <p>{n.content}</p>
-                  <span className={styles.noteDate}>{new Date(n.createdAt).toLocaleString()}</span>
-                </div>
-              ))}
-            </div>
-          )}
-          {canAddNotes && (
-            <form onSubmit={addNote} className={styles.noteForm}>
-              <textarea
-                placeholder={t('report.notePlaceholder')}
-                value={newNote}
-                onChange={(e) => setNewNote(e.target.value)}
-                rows={3}
-                className={styles.noteInput}
-              />
-              <button type="submit" disabled={addingNote || !newNote.trim()}>
-                {addingNote ? t('report.addingNote') : t('report.addNote')}
-              </button>
-            </form>
-          )}
-        </section>
-      )}
       {showBackToTop ? (
         <button
           type="button"

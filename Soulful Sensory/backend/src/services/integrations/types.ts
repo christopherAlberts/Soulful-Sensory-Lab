@@ -21,6 +21,8 @@ export type ReportIntegrationInsights = {
   /** OpenAI-compatible API — educational only; not a clinical engine. */
   llm?: {
     patientEducation: string[];
+    /** Non-diagnostic narrative linking measures (e.g. sensory load vs mood screens). */
+    howMeasuresConnect?: string[];
     disclaimer: string;
     error?: string;
   };

@@ -2,6 +2,133 @@
   max-width: 900px;
   margin: 0 auto;
   padding: 0 1rem;
+  --report-accent: var(--primary);
+  --report-accent-muted: color-mix(in srgb, var(--primary) 18%, var(--bg-card));
+  --report-warn-bg: color-mix(in srgb, #b91c1c 8%, var(--bg-card));
+  --report-warn-border: color-mix(in srgb, #b91c1c 35%, var(--border));
+}
+
+.reportChapter {
+  margin-bottom: 2rem;
+  scroll-margin-top: 5.5rem;
+}
+
+.reportChapterKicker {
+  margin: 0 0 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.chapterBridgeText {
+  margin: 0 0 1.25rem;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.reportJourneyCard,
+.reportBatteryCard,
+.reportCard,
+.reportCardMuted {
+  margin-bottom: 1.5rem;
+  padding: 1.25rem 1.35rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.reportJourneyHeading,
+.reportBatteryHeading {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.reportJourneyList {
+  margin: 0.5rem 0 0;
+  padding-left: 1.35rem;
+  font-size: 0.92rem;
+  line-height: 1.65;
+  color: var(--text);
+}
+
+.reportJourneyList a {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.reportJourneyList a:hover {
+  text-decoration: underline;
+}
+
+.reportJourneyFootnote {
+  margin: 1rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.batteryLinkList {
+  margin: 0.75rem 0 0;
+  padding-left: 1.25rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.batteryLinkList a {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.batteryLinkList a:hover {
+  text-decoration: underline;
+}
+
+.batteryLinkHint {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.reportBatterySummary {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.reportCardMuted {
+  background: var(--bg);
+  box-shadow: none;
+}
+
+.integrationSubheading {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--primary-dark);
+}
+
+.integrationClinicianList {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.atGlanceIntro {
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--text-muted);
 }
 
 .pageClinicalOnly {
@@ -574,20 +701,20 @@
 }
 
 .atGlanceCard {
-  background: linear-gradient(135deg, #f0fdfa 0%, #ccfbf1 100%);
+  background: var(--bg-card);
   border-radius: var(--radius-lg);
-  padding: 1.25rem;
+  padding: 1.25rem 1.35rem;
   margin-bottom: 1.5rem;
-  border: 1px solid #5eead4;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  border-left: 4px solid var(--report-accent);
 }
 
 .atGlanceCard h2 {
   margin: 0 0 0.75rem;
   font-size: 1rem;
-  color: #0f766e;
+  color: var(--text);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .atGlanceGrid {
@@ -610,7 +737,7 @@
 .atGlanceValue {
   font-size: 1.1rem;
   font-weight: 600;
-  color: #0f766e;
+  color: var(--text);
 }
 
 .summaryCard {
@@ -685,20 +812,19 @@
 }
 
 .sentimentCard {
-  background: linear-gradient(135deg, #fef3c7 0%, #fef9c3 50%, #fefce8 100%);
+  background: var(--bg-card);
   border-radius: var(--radius-lg);
   padding: 1.5rem;
   margin-bottom: 1.5rem;
-  border: 1px solid #fcd34d;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
 }
 
 .sentimentCard h2 {
   margin: 0 0 0.75rem;
   font-size: 1rem;
-  color: #92400e;
+  color: var(--text);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .sentimentLabel {
@@ -726,7 +852,7 @@
   margin: 0 0 0.5rem;
   font-size: 1rem;
   font-weight: 600;
-  color: #92400e;
+  color: var(--primary-dark);
 }
 
 .clinicalFlagsInline {
@@ -737,20 +863,19 @@
 }
 
 .compositeCard {
-  background: linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%);
+  background: var(--bg-card);
   border-radius: var(--radius-lg);
   padding: 1.5rem;
   margin-bottom: 1.5rem;
-  border: 1px solid #93c5fd;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
 }
 
 .compositeCard h2 {
   margin: 0 0 0.75rem;
   font-size: 1rem;
-  color: #1e40af;
+  color: var(--text);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .gaugeContainer {
@@ -774,15 +899,16 @@
   margin: 0.5rem 0 0;
   font-size: 1.1rem;
   font-weight: 600;
-  color: #1e40af;
+  color: var(--text);
 }
 
 .patientSummaryCard {
-  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  background: var(--bg-card);
   border-radius: var(--radius-lg);
   padding: 1.5rem;
   margin-bottom: 1.5rem;
-  border: 1px solid #6ee7b7;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
 }
 
 .patientSummaryHeader {
@@ -797,16 +923,14 @@
 .patientSummaryCard h2 {
   margin: 0;
   font-size: 1rem;
-  color: #065f46;
+  color: var(--text);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .copyBtn {
   padding: 0.4rem 0.8rem;
   font-size: 0.85rem;
-  background: #065f46;
+  background: var(--primary);
   color: white;
   border: none;
   border-radius: var(--radius);
@@ -815,7 +939,7 @@
 }
 
 .copyBtn:hover {
-  background: #047857;
+  background: var(--primary-dark);
 }
 
 .patientSummaryContent p {
@@ -828,20 +952,19 @@
 }
 
 .communicationCard {
-  background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
+  background: var(--bg-card);
   border-radius: var(--radius-lg);
   padding: 1.5rem;
   margin-bottom: 1.5rem;
-  border: 1px solid #c4b5fd;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
 }
 
 .communicationCard h2 {
   margin: 0 0 0.75rem;
   font-size: 1rem;
-  color: #5b21b6;
+  color: var(--text);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .communicationList {
@@ -951,20 +1074,20 @@
 }
 
 .recommendationsCard {
-  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 50%, #a7f3d0 100%);
+  background: var(--bg-card);
   border-radius: var(--radius-lg);
   padding: 1.5rem;
   margin-bottom: 1.5rem;
-  border: 1px solid #6ee7b7;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  border-left: 4px solid var(--report-accent);
 }
 
 .recommendationsCard h2 {
   margin: 0 0 0.75rem;
   font-size: 1rem;
-  color: #065f46;
+  color: var(--text);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .executiveSummary {
@@ -986,7 +1109,7 @@
   margin: 0 0 0.5rem;
   font-size: 0.95rem;
   font-weight: 600;
-  color: #047857;
+  color: var(--primary-dark);
 }
 
 .recommendationList {
@@ -1008,7 +1131,7 @@
 .strengthsList {
   margin: 0;
   padding-left: 1.25rem;
-  color: #047857;
+  color: var(--text);
 }
 
 .strengthsList li {
@@ -1089,20 +1212,19 @@
 }
 
 .detailedAssessmentsCard {
-  background: linear-gradient(135deg, #fef3c7 0%, #fef9c3 50%, #fefce8 100%);
+  background: var(--bg-card);
   border-radius: var(--radius-lg);
   padding: 1.5rem;
   margin-bottom: 1.5rem;
-  border: 1px solid #fcd34d;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
 }
 
 .detailedAssessmentsCard h2 {
   margin: 0 0 0.5rem;
   font-size: 1rem;
-  color: #92400e;
+  color: var(--text);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .detailedAssessmentBlock {
@@ -1119,7 +1241,7 @@
   margin: 0 0 0.5rem;
   font-size: 1rem;
   font-weight: 600;
-  color: #92400e;
+  color: var(--text);
 }
 
 .assessmentScore {
