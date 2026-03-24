@@ -53,6 +53,7 @@ model User {
   questionnaireResponses QuestionnaireResponse[]
   adminTodosAssigned AdminTodo[]     @relation("AdminTodoAssignee")
   adminTodosCreated  AdminTodo[]     @relation("AdminTodoAssigner")
+  adminTodoMessages  AdminTodoMessage[]
 }
 
 model PatientProfile {
@@ -207,17 +208,32 @@ model SystemSettings {
 }
 
 model AdminTodo {
-  id          String          @id @default(cuid())
-  title       String
-  description String?
-  status      AdminTodoStatus @default(ASSIGNED)
+  id            String          @id @default(cuid())
+  displayNumber Int             @unique @default(autoincrement()) @map("display_number")
+  title         String
+  description   String?
+  status        AdminTodoStatus @default(ASSIGNED)
   assignerId  String          @map("assigner_id")
   assigner    User            @relation("AdminTodoAssigner", fields: [assignerId], references: [id], onDelete: Cascade)
   assigneeId  String          @map("assignee_id")
   assignee    User            @relation("AdminTodoAssignee", fields: [assigneeId], references: [id], onDelete: Cascade)
   createdAt   DateTime        @default(now()) @map("created_at")
   updatedAt   DateTime        @updatedAt @map("updated_at")
+  messages    AdminTodoMessage[]
 
   @@index([status])
   @@map("admin_todos")
+}
+
+model AdminTodoMessage {
+  id        String    @id @default(cuid())
+  todoId    String    @map("todo_id")
+  todo      AdminTodo @relation(fields: [todoId], references: [id], onDelete: Cascade)
+  authorId  String    @map("author_id")
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  content   String
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([todoId])
+  @@map("admin_todo_messages")
 }

@@ -63,6 +63,7 @@ type AdminTodoStatus = 'ASSIGNED' | 'PENDING' | 'REJECTED' | 'COMPLETED' | 'RESO
 
 interface AdminTodo {
   id: string;
+  displayNumber: number;
   title: string;
   description: string | null;
   status: AdminTodoStatus;
@@ -72,6 +73,15 @@ interface AdminTodo {
   updatedAt: string;
   assigner: { id: string; email: string; firstName: string; lastName: string };
   assignee: { id: string; email: string; firstName: string; lastName: string };
+}
+
+interface AdminTodoMessage {
+  id: string;
+  todoId: string;
+  authorId: string;
+  content: string;
+  createdAt: string;
+  author: { id: string; email: string; firstName: string; lastName: string };
 }
 
 interface AdminListUser {
@@ -92,6 +102,52 @@ const ADMIN_TODO_COLUMNS: { status: AdminTodoStatus; label: string }[] = [
 
 function formatAdminName(u: { firstName: string; lastName: string }) {
   return `${u.firstName} ${u.lastName}`.trim() || '—';
+}
+
+function hashString(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) {
+    h = (Math.imul(31, h) + s.charCodeAt(i)) | 0;
+  }
+  return Math.abs(h);
+}
+
+const CHAT_PEER_BUBBLES: { bg: string; color: string }[] = [
+  { bg: '#ffffff', color: '#111b21' },
+  { bg: '#fff4e6', color: '#3d2800' },
+  { bg: '#e0f2fe', color: '#0c2a3d' },
+  { bg: '#fce7f3', color: '#4a0d2e' },
+  { bg: '#dcfce7', color: '#14532d' },
+  { bg: '#f3e8ff', color: '#3b0764' },
+  { bg: '#fef9c3', color: '#422006' },
+  { bg: '#cffafe', color: '#164e63' },
+];
+
+const KANBAN_COLUMN_SURFACE: Record<AdminTodoStatus, string> = {
+  ASSIGNED: styles.kanbanColAssigned,
+  PENDING: styles.kanbanColPending,
+  REJECTED: styles.kanbanColRejected,
+  COMPLETED: styles.kanbanColCompleted,
+  RESOLVED: styles.kanbanColResolved,
+};
+
+function truncateKanbanTitle(title: string, max = 56) {
+  const t = title.trim();
+  if (t.length <= max) return t;
+  return `${t.slice(0, max - 1)}…`;
+}
+
+function chatBubbleColorsForUser(userId: string): { bg: string; color: string } {
+  return CHAT_PEER_BUBBLES[hashString(userId) % CHAT_PEER_BUBBLES.length];
+}
+
+function formatChatTime(iso: string) {
+  try {
+    const d = new Date(iso);
+    return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return '';
+  }
 }
 
 export default function AdminDashboard() {
@@ -148,9 +204,20 @@ export default function AdminDashboard() {
   const [todoModalOpen, setTodoModalOpen] = useState(false);
   const [newAdminTodo, setNewAdminTodo] = useState({ title: '', description: '', assigneeId: '' });
   const draggingTodoIdRef = useRef<string | null>(null);
+  const [todoDetailId, setTodoDetailId] = useState<string | null>(null);
+  const [detailForm, setDetailForm] = useState<{
+    title: string;
+    description: string;
+    assigneeId: string;
+    status: AdminTodoStatus;
+  } | null>(null);
+  const [todoMessages, setTodoMessages] = useState<Record<string, AdminTodoMessage[]>>({});
+  const [todoChatLoading, setTodoChatLoading] = useState<Record<string, boolean>>({});
+  const [todoChatDraft, setTodoChatDraft] = useState<Record<string, string>>({});
+  const todoChatThreadRef = useRef<HTMLDivElement | null>(null);
 
   const loadAdminTodos = useCallback(() => {
-    api<AdminTodo[]>('/admin/todos')
+    api<AdminTodo[]>('/staff/todos')
       .then(setAdminTodos)
       .catch(() => setAdminTodos([]));
   }, []);
@@ -243,6 +310,49 @@ export default function AdminDashboard() {
         .catch(() => setAdminUsersForTodos([]));
     }
   }, [activeTab, loadAdminTodos]);
+
+  useEffect(() => {
+    if (!todoDetailId) return;
+    if (todoMessages[todoDetailId] !== undefined) return;
+    if (todoChatLoading[todoDetailId]) return;
+    setTodoChatLoading((l) => ({ ...l, [todoDetailId]: true }));
+    api<AdminTodoMessage[]>(`/staff/todos/${todoDetailId}/messages`)
+      .then((list) => setTodoMessages((m) => ({ ...m, [todoDetailId]: list })))
+      .catch(() => {
+        setToast({ message: 'Could not load chat', type: 'error' });
+        setTodoMessages((m) => ({ ...m, [todoDetailId]: [] }));
+      })
+      .finally(() => setTodoChatLoading((l) => ({ ...l, [todoDetailId]: false })));
+  }, [todoDetailId, todoMessages, todoChatLoading]);
+
+  useEffect(() => {
+    if (!todoDetailId) return;
+    const el = todoChatThreadRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [todoMessages, todoDetailId]);
+
+  useEffect(() => {
+    if (!todoDetailId) {
+      setDetailForm(null);
+      return;
+    }
+    const t = adminTodos.find((x) => x.id === todoDetailId);
+    if (t) {
+      setDetailForm({
+        title: t.title,
+        description: t.description ?? '',
+        assigneeId: t.assigneeId,
+        status: t.status,
+      });
+    }
+  }, [todoDetailId]);
+
+  useEffect(() => {
+    if (!todoDetailId) return;
+    if (!adminTodos.some((x) => x.id === todoDetailId)) {
+      setTodoDetailId(null);
+    }
+  }, [todoDetailId, adminTodos]);
 
   const updateSetting = async (key: string, value: string | string[]) => {
     await api('/admin/settings', {
@@ -435,11 +545,14 @@ export default function AdminDashboard() {
     const prev = adminTodos;
     setAdminTodos((list) => list.map((t) => (t.id === id ? { ...t, status } : t)));
     try {
-      const updated = await api<AdminTodo>(`/admin/todos/${id}`, {
+      const updated = await api<AdminTodo>(`/staff/todos/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({ status }),
       });
       setAdminTodos((list) => list.map((t) => (t.id === id ? updated : t)));
+      if (todoDetailId === id) {
+        setDetailForm((f) => (f ? { ...f, status: updated.status } : f));
+      }
     } catch (err: any) {
       setAdminTodos(prev);
       setToast({ message: err.message || 'Failed to update status', type: 'error' });
@@ -458,7 +571,7 @@ export default function AdminDashboard() {
       return;
     }
     try {
-      const created = await api<AdminTodo>('/admin/todos', {
+      const created = await api<AdminTodo>('/staff/todos', {
         method: 'POST',
         body: JSON.stringify({
           title,
@@ -478,8 +591,19 @@ export default function AdminDashboard() {
   const deleteAdminTodo = async (id: string) => {
     if (!confirm('Delete this todo?')) return;
     try {
-      await api(`/admin/todos/${id}`, { method: 'DELETE' });
+      await api(`/staff/todos/${id}`, { method: 'DELETE' });
       setAdminTodos((list) => list.filter((t) => t.id !== id));
+      if (todoDetailId === id) setTodoDetailId(null);
+      setTodoMessages((m) => {
+        const next = { ...m };
+        delete next[id];
+        return next;
+      });
+      setTodoChatDraft((d) => {
+        const next = { ...d };
+        delete next[id];
+        return next;
+      });
       setToast({ message: 'Todo deleted', type: 'success' });
     } catch (err: any) {
       setToast({ message: err.message || 'Failed to delete', type: 'error' });
@@ -511,18 +635,72 @@ export default function AdminDashboard() {
     void patchAdminTodoStatus(id, status);
   };
 
+  const sendTodoChatMessage = async (todoId: string) => {
+    const text = (todoChatDraft[todoId] || '').trim();
+    if (!text) return;
+    try {
+      const msg = await api<AdminTodoMessage>(`/staff/todos/${todoId}/messages`, {
+        method: 'POST',
+        body: JSON.stringify({ content: text }),
+      });
+      setTodoMessages((m) => ({ ...m, [todoId]: [...(m[todoId] || []), msg] }));
+      setTodoChatDraft((d) => ({ ...d, [todoId]: '' }));
+    } catch (err: any) {
+      setToast({ message: err.message || 'Could not send message', type: 'error' });
+    }
+  };
+
+  const saveTodoDetail = async () => {
+    if (!todoDetailId || !detailForm) return;
+    const title = detailForm.title.trim();
+    if (!title) {
+      setToast({ message: 'Title is required', type: 'error' });
+      return;
+    }
+    if (!detailForm.assigneeId) {
+      setToast({ message: 'Choose an assignee', type: 'error' });
+      return;
+    }
+    try {
+      const updated = await api<AdminTodo>(`/staff/todos/${todoDetailId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          title,
+          description: detailForm.description.trim() || null,
+          assigneeId: detailForm.assigneeId,
+          status: detailForm.status,
+        }),
+      });
+      setAdminTodos((list) => list.map((t) => (t.id === todoDetailId ? updated : t)));
+      setDetailForm({
+        title: updated.title,
+        description: updated.description ?? '',
+        assigneeId: updated.assigneeId,
+        status: updated.status,
+      });
+      setToast({ message: 'Todo saved', type: 'success' });
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to save todo', type: 'error' });
+    }
+  };
+
   if (loading || !stats) {
     return <div className={styles.loading}>Loading...</div>;
   }
 
-  const tabs = [
-    { id: 'overview' as const, label: 'Overview' },
-    { id: 'settings' as const, label: 'Settings' },
-    { id: 'todos' as const, label: 'Admin todos' },
-    { id: 'therapists' as const, label: 'Therapists' },
-    { id: 'codes' as const, label: 'Generate Codes' },
-    { id: 'requests' as const, label: stats.pendingCodeRequests ? `Code Requests (${stats.pendingCodeRequests})` : 'Code Requests' },
-    { id: 'questionnaire' as const, label: 'Questionnaire' },
+  const detailTodo = todoDetailId ? adminTodos.find((t) => t.id === todoDetailId) ?? null : null;
+
+  const tabs: {
+    id: 'overview' | 'settings' | 'therapists' | 'codes' | 'requests' | 'todos' | 'questionnaire';
+    label: string;
+  }[] = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'settings', label: 'Settings' },
+    { id: 'therapists', label: 'Therapists' },
+    { id: 'codes', label: 'Generate Codes' },
+    { id: 'requests', label: stats.pendingCodeRequests ? `Code Requests (${stats.pendingCodeRequests})` : 'Code Requests' },
+    { id: 'questionnaire', label: 'Questionnaire' },
+    { id: 'todos', label: 'Todo' },
   ];
 
   const standardizedIds = ['phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'ace', 'aq10', 'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'intero', 'burnout', 'asrs', 'tas20', 'ders16', 'minispin', 'asq', 'sheehan', 'dest', 'epworth', 'bps', 'rrs10', 'swls', 'dass21', 'scoff', 'auditc', 'cage', 'stopbang'] as const;
@@ -798,12 +976,12 @@ export default function AdminDashboard() {
 
       {activeTab === 'todos' && (
         <div className={styles.tabPanel}>
-          <section className={styles.card}>
+          <section className={`${styles.card} ${styles.todosKanbanCard}`}>
             <div className={styles.todosHeader}>
               <div>
-                <h2 className={styles.todosTitle}>Admin team todos</h2>
+                <h2 className={styles.todosTitle}>Team todos</h2>
                 <p className={styles.hint}>
-                  Assign work to other admins. Drag cards between columns or use the status menu on each card. Columns: assigned, pending, rejected, completed, resolved.
+                  Columns are color-coded by status. Swipe horizontally on small screens for each status. Tap a card to edit, change status, and chat. Use the <strong>⋮⋮</strong> handle to drag between columns.
                 </p>
               </div>
               <button
@@ -821,13 +999,14 @@ export default function AdminDashboard() {
               </button>
             </div>
 
-            <div className={styles.kanbanBoard}>
+            <div className={`${styles.kanbanBoard} ${styles.kanbanBoardScroll}`}>
               {ADMIN_TODO_COLUMNS.map((col) => {
                 const columnTodos = adminTodos.filter((t) => t.status === col.status);
+                const colSurface = KANBAN_COLUMN_SURFACE[col.status];
                 return (
                   <div
                     key={col.status}
-                    className={styles.kanbanColumn}
+                    className={`${styles.kanbanColumn} ${colSurface}`}
                     onDragOver={onTodoColumnDragOver}
                     onDrop={(e) => onTodoColumnDrop(e, col.status)}
                   >
@@ -842,53 +1021,33 @@ export default function AdminDashboard() {
                         columnTodos.map((todo) => (
                           <div
                             key={todo.id}
-                            className={styles.kanbanCard}
-                            draggable
-                            onDragStart={(e) => onTodoDragStart(e, todo.id)}
-                            onDragEnd={onTodoDragEnd}
+                            className={styles.kanbanCardMinimal}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => setTodoDetailId(todo.id)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setTodoDetailId(todo.id);
+                              }
+                            }}
                           >
-                            <div className={styles.kanbanCardTop}>
-                              <strong className={styles.kanbanCardTitle}>{todo.title}</strong>
-                              <button
-                                type="button"
-                                className={styles.kanbanCardDelete}
-                                aria-label="Delete todo"
-                                onClick={() => deleteAdminTodo(todo.id)}
-                              >
-                                ×
-                              </button>
+                            <div
+                              className={styles.kanbanDragHandleOnly}
+                              draggable
+                              onClick={(e) => e.stopPropagation()}
+                              onDragStart={(e) => onTodoDragStart(e, todo.id)}
+                              onDragEnd={onTodoDragEnd}
+                              title="Drag to another column"
+                            >
+                              <span className={styles.kanbanDragGrip} aria-hidden>⋮⋮</span>
                             </div>
-                            {todo.description ? (
-                              <p className={styles.kanbanCardDesc}>{todo.description}</p>
-                            ) : null}
-                            <div className={styles.kanbanCardMeta}>
-                              <span>
-                                To:{' '}
-                                <strong>
-                                  {formatAdminName(todo.assignee)}
-                                  {currentUser?.id === todo.assigneeId ? ' (you)' : ''}
-                                </strong>
-                              </span>
-                              <span>
-                                From: {formatAdminName(todo.assigner)}
-                                {currentUser?.id === todo.assignerId ? ' (you)' : ''}
+                            <div className={styles.kanbanCardSummary}>
+                              <span className={styles.kanbanTodoNumber}>#{todo.displayNumber}</span>
+                              <span className={styles.kanbanCardTitleMinimal}>
+                                {truncateKanbanTitle(todo.title)}
                               </span>
                             </div>
-                            <label className={styles.kanbanStatusLabel}>
-                              <span className={styles.kanbanStatusLabelText}>Status</span>
-                              <select
-                                className={styles.kanbanStatusSelect}
-                                value={todo.status}
-                                onChange={(e) => patchAdminTodoStatus(todo.id, e.target.value as AdminTodoStatus)}
-                                onClick={(ev) => ev.stopPropagation()}
-                              >
-                                {ADMIN_TODO_COLUMNS.map((c) => (
-                                  <option key={c.status} value={c.status}>
-                                    {c.label}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
                           </div>
                         ))
                       )}
@@ -898,6 +1057,164 @@ export default function AdminDashboard() {
               })}
             </div>
           </section>
+
+          <Modal
+            isOpen={!!todoDetailId}
+            wide
+            onClose={() => setTodoDetailId(null)}
+            title={detailTodo ? `Todo #${detailTodo.displayNumber}` : 'Todo'}
+          >
+            <div className={`${styles.todoDetailModal} ${styles.questionModalForm}`}>
+              {!detailTodo || !detailForm ? (
+                <p className={styles.todoDetailLoading}>Loading…</p>
+              ) : (
+                <>
+                  <p className={styles.todoDetailMeta}>
+                    From <strong>{formatAdminName(detailTodo.assigner)}</strong>
+                    {currentUser?.id === detailTodo.assignerId ? ' (you)' : ''}
+                    {' · '}
+                    Last updated {new Date(detailTodo.updatedAt).toLocaleString()}
+                  </p>
+                  <div className={styles.formGroup}>
+                    <label>Title</label>
+                    <input
+                      value={detailForm.title}
+                      onChange={(e) => setDetailForm((f) => (f ? { ...f, title: e.target.value } : f))}
+                    />
+                  </div>
+                  <div className={styles.formGroup}>
+                    <label>Details</label>
+                    <textarea
+                      rows={4}
+                      value={detailForm.description}
+                      onChange={(e) =>
+                        setDetailForm((f) => (f ? { ...f, description: e.target.value } : f))
+                      }
+                      placeholder="Optional context or acceptance criteria"
+                    />
+                  </div>
+                  <div className={styles.todoDetailRow}>
+                    <div className={styles.formGroup}>
+                      <label>Assign to</label>
+                      <select
+                        value={detailForm.assigneeId}
+                        onChange={(e) =>
+                          setDetailForm((f) => (f ? { ...f, assigneeId: e.target.value } : f))
+                        }
+                      >
+                        {adminUsersForTodos.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {formatAdminName(u)} ({u.email})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className={styles.formGroup}>
+                      <label>Status</label>
+                      <select
+                        value={detailForm.status}
+                        onChange={(e) =>
+                          setDetailForm((f) =>
+                            f ? { ...f, status: e.target.value as AdminTodoStatus } : f
+                          )
+                        }
+                      >
+                        {ADMIN_TODO_COLUMNS.map((c) => (
+                          <option key={c.status} value={c.status}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div className={styles.todoDetailActions}>
+                    <button type="button" className={styles.smallBtn} onClick={() => void saveTodoDetail()}>
+                      Save changes
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.smallBtn} ${styles.cancelBtn}`}
+                      onClick={() => setTodoDetailId(null)}
+                    >
+                      Close
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.dangerBtn}
+                      onClick={() => void deleteAdminTodo(todoDetailId!)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                  <div className={styles.todoDetailChat}>
+                    <h3 className={styles.todoDetailChatTitle}>Chat</h3>
+                    <div className={styles.todoChatPanel}>
+                      <div
+                        className={styles.todoChatThread}
+                        ref={(el) => {
+                          todoChatThreadRef.current = el;
+                        }}
+                      >
+                        {todoChatLoading[todoDetailId!] && todoMessages[todoDetailId!] === undefined ? (
+                          <p className={styles.todoChatLoading}>Loading…</p>
+                        ) : null}
+                        {(todoMessages[todoDetailId!] || []).map((m) => {
+                          const mine = currentUser?.id === m.authorId;
+                          const peer = mine ? null : chatBubbleColorsForUser(m.authorId);
+                          return (
+                            <div
+                              key={m.id}
+                              className={mine ? styles.todoChatRowMine : styles.todoChatRowOther}
+                            >
+                              <div
+                                className={`${styles.todoChatBubble} ${mine ? styles.todoChatBubbleMine : ''}`}
+                                style={peer ? { background: peer.bg, color: peer.color } : undefined}
+                              >
+                                {!mine ? (
+                                  <span className={styles.todoChatAuthor}>
+                                    {formatAdminName(m.author)}
+                                  </span>
+                                ) : null}
+                                <p className={styles.todoChatText}>{m.content}</p>
+                                <span className={styles.todoChatTime}>{formatChatTime(m.createdAt)}</span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <div className={styles.todoChatComposer}>
+                        <input
+                          type="text"
+                          className={styles.todoChatInput}
+                          placeholder="Type a message…"
+                          value={todoChatDraft[todoDetailId!] || ''}
+                          onChange={(e) =>
+                            setTodoChatDraft((d) => ({
+                              ...d,
+                              [todoDetailId!]: e.target.value,
+                            }))
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && !e.shiftKey) {
+                              e.preventDefault();
+                              void sendTodoChatMessage(todoDetailId!);
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className={styles.todoChatSend}
+                          onClick={() => void sendTodoChatMessage(todoDetailId!)}
+                        >
+                          Send
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </Modal>
 
           <Modal
             isOpen={todoModalOpen}

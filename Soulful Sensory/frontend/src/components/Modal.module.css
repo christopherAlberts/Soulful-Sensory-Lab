@@ -28,6 +28,10 @@
   animation: slideUp 0.25s ease;
 }
 
+.modalWide {
+  max-width: min(720px, 100vw - 2rem);
+}
+
 @keyframes slideUp {
   from {
     opacity: 0;
@@ -77,15 +81,27 @@
   overflow-y: auto;
 }
 
-@media (max-width: 480px) {
+@keyframes modalFadeInMobile {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 1024px) {
   .overlay {
     padding: 0.5rem;
     align-items: flex-end;
   }
 
+  /* Opacity-only animation: transform on the modal breaks native <select> on iOS */
   .modal {
     max-height: 85vh;
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    transform: none;
+    animation: modalFadeInMobile 0.25s ease;
   }
 
   .header {

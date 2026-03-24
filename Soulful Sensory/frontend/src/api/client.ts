@@ -47,7 +47,11 @@ export async function api<T>(
     try {
       if (text && text.trim().startsWith('{')) {
         const err = JSON.parse(text);
-        errMsg = err.error || err.message || errMsg;
+        const validation =
+          Array.isArray(err.errors) && err.errors.length > 0
+            ? err.errors.map((e: { msg?: string; path?: string }) => e.msg || String(e.path || '')).join('; ')
+            : '';
+        errMsg = err.error || err.message || validation || errMsg;
       }
     } catch {
       if (text && text.includes('<!DOCTYPE')) errMsg = `Request failed (${res.status})`;

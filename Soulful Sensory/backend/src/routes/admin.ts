@@ -2,23 +2,10 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { body, validationResult } from 'express-validator';
-import { AdminTodoStatus, PrismaClient, Role } from '@prisma/client';
+import { PrismaClient, Role } from '@prisma/client';
 import { authenticate, requireRole } from '../middleware/auth';
 const router = Router();
 const prisma = new PrismaClient();
-
-const ADMIN_TODO_STATUSES: AdminTodoStatus[] = [
-  AdminTodoStatus.ASSIGNED,
-  AdminTodoStatus.PENDING,
-  AdminTodoStatus.REJECTED,
-  AdminTodoStatus.COMPLETED,
-  AdminTodoStatus.RESOLVED,
-];
-
-async function assertUserIsAdmin(userId: string): Promise<boolean> {
-  const u = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
-  return u?.role === Role.ADMIN;
-}
 
 function generateCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -263,126 +250,6 @@ router.post('/code-requests/:id/fulfill', async (req, res) => {
   });
 
   res.json({ success: true, codes, message: `Generated ${codes.length} codes` });
-});
-
-router.get('/todos', async (_req, res) => {
-  const todos = await prisma.adminTodo.findMany({
-    orderBy: { updatedAt: 'desc' },
-    include: {
-      assigner: { select: { id: true, email: true, firstName: true, lastName: true } },
-      assignee: { select: { id: true, email: true, firstName: true, lastName: true } },
-    },
-  });
-  res.json(todos);
-});
-
-router.post('/todos',
-  body('title').trim().notEmpty(),
-  body('assigneeId').trim().notEmpty(),
-  body('description').optional().isString(),
-  body('status').optional().isIn(ADMIN_TODO_STATUSES),
-  async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ errors: errors.array() });
-    }
-    const assignerId = req.user!.userId;
-    const { title, description, assigneeId, status } = req.body as {
-      title: string;
-      description?: string | null;
-      assigneeId: string;
-      status?: AdminTodoStatus;
-    };
-
-    if (!(await assertUserIsAdmin(assignerId)) || !(await assertUserIsAdmin(assigneeId))) {
-      return res.status(400).json({ error: 'Assigner and assignee must be admin users' });
-    }
-
-    const todo = await prisma.adminTodo.create({
-      data: {
-        title: title.trim(),
-        description: description?.trim() || null,
-        assignerId,
-        assigneeId,
-        status: status && ADMIN_TODO_STATUSES.includes(status) ? status : AdminTodoStatus.ASSIGNED,
-      },
-      include: {
-        assigner: { select: { id: true, email: true, firstName: true, lastName: true } },
-        assignee: { select: { id: true, email: true, firstName: true, lastName: true } },
-      },
-    });
-    res.status(201).json(todo);
-  });
-
-router.patch('/todos/:id',
-  body('title').optional().trim().notEmpty(),
-  body('description').optional({ nullable: true }).isString(),
-  body('status').optional().isIn(ADMIN_TODO_STATUSES),
-  body('assigneeId').optional().trim().notEmpty(),
-  async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ errors: errors.array() });
-    }
-
-    const todoId = req.params?.id;
-    if (!todoId) {
-      return res.status(400).json({ error: 'Missing todo id' });
-    }
-
-    const existing = await prisma.adminTodo.findUnique({ where: { id: todoId } });
-    if (!existing) {
-      return res.status(404).json({ error: 'Todo not found' });
-    }
-
-    const { title, description, status, assigneeId } = req.body as {
-      title?: string;
-      description?: string | null;
-      status?: AdminTodoStatus;
-      assigneeId?: string;
-    };
-
-    if (assigneeId != null && !(await assertUserIsAdmin(assigneeId))) {
-      return res.status(400).json({ error: 'Assignee must be an admin user' });
-    }
-
-    const data: {
-      title?: string;
-      description?: string | null;
-      status?: AdminTodoStatus;
-      assigneeId?: string;
-    } = {};
-    if (title != null) data.title = title.trim();
-    if (description !== undefined) data.description = description?.trim() || null;
-    if (status != null && ADMIN_TODO_STATUSES.includes(status)) data.status = status;
-    if (assigneeId != null) data.assigneeId = assigneeId;
-
-    if (Object.keys(data).length === 0) {
-      return res.status(400).json({ error: 'No valid fields to update' });
-    }
-
-    const todo = await prisma.adminTodo.update({
-      where: { id: existing.id },
-      data,
-      include: {
-        assigner: { select: { id: true, email: true, firstName: true, lastName: true } },
-        assignee: { select: { id: true, email: true, firstName: true, lastName: true } },
-      },
-    });
-    res.json(todo);
-  });
-
-router.delete('/todos/:id', async (req, res) => {
-  const todoId = req.params?.id;
-  if (!todoId) {
-    return res.status(400).json({ error: 'Missing todo id' });
-  }
-  const existing = await prisma.adminTodo.findUnique({ where: { id: todoId } });
-  if (!existing) {
-    return res.status(404).json({ error: 'Todo not found' });
-  }
-  await prisma.adminTodo.delete({ where: { id: existing.id } });
-  res.json({ success: true });
 });
 
 router.post('/assign-patient', async (req, res) => {

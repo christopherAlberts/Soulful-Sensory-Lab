@@ -9,6 +9,7 @@ import { questionnaireRouter } from './routes/questionnaire';
 import { reportsRouter } from './routes/reports';
 import { paymentsRouter, webhookHandler } from './routes/payments';
 import { adminRouter } from './routes/admin';
+import { staffTodosRouter } from './routes/staffTodos';
 import { therapistRouter } from './routes/therapist';
 import { moodQuestionsRouter } from './routes/moodQuestions';
 import { errorHandler } from './middleware/errorHandler';
@@ -146,6 +147,7 @@ app.use('/api/questionnaire', questionnaireRouter);
 app.use('/api/reports', reportsRouter);
 app.use('/api/payments', paymentsRouter);
 app.use('/api/admin', adminRouter);
+app.use('/api/staff', authenticate, requireRole(Role.ADMIN), staffTodosRouter);
 app.use('/api/therapist', therapistRouter);
 app.use('/api/mood-questions', moodQuestionsRouter);
 

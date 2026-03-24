@@ -25,6 +25,7 @@
   border-bottom: 2px solid var(--border);
   padding-bottom: 0;
   row-gap: 0.5rem;
+  width: 100%;
 }
 
 .tab {
@@ -992,17 +993,18 @@
     width: 100%;
   }
 
-  .kanbanBoard {
-    flex-direction: column;
-  }
-
-  .kanbanColumn {
-    min-width: 0;
-    width: 100%;
+  .todoDetailRow {
+    grid-template-columns: 1fr;
   }
 }
 
 /* Admin team todos (Kanban) */
+.todosKanbanCard {
+  overflow-x: hidden;
+  max-width: 100%;
+  min-width: 0;
+}
+
 .todosHeader {
   display: flex;
   flex-wrap: wrap;
@@ -1037,9 +1039,50 @@
   display: flex;
   gap: 0.75rem;
   align-items: flex-start;
-  overflow-x: auto;
   padding-bottom: 0.5rem;
+}
+
+/*
+ * Todo board only uses .kanbanBoard + .kanbanBoardScroll together.
+ * Stacked columns are the default so layout works on real phones even when
+ * the viewport is wide (e.g. “Request Desktop Website” or landscape).
+ * Horizontal Kanban only from 1100px up.
+ */
+.kanbanBoard.kanbanBoardScroll {
+  flex-direction: column;
+  align-items: stretch;
+  overflow-x: hidden;
+  overflow-y: visible;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   -webkit-overflow-scrolling: touch;
+}
+
+.kanbanBoardScroll .kanbanColumn {
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+@media (min-width: 1100px) {
+  .kanbanBoard.kanbanBoardScroll {
+    flex-direction: row;
+    align-items: flex-start;
+    overflow-x: auto;
+    overflow-y: visible;
+  }
+
+  .kanbanBoardScroll .kanbanColumn {
+    flex: 1;
+    min-width: 200px;
+    max-width: 280px;
+    width: auto;
+    align-self: flex-start;
+  }
 }
 
 .kanbanColumn {
@@ -1052,6 +1095,57 @@
   display: flex;
   flex-direction: column;
   min-height: 200px;
+}
+
+/* Whole-column tints (not per-card) */
+.kanbanColAssigned {
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(59, 130, 246, 0.42);
+}
+
+.kanbanColAssigned .kanbanColumnHeader {
+  background: rgba(59, 130, 246, 0.24);
+  border-bottom-color: rgba(59, 130, 246, 0.35);
+}
+
+.kanbanColPending {
+  background: rgba(234, 179, 8, 0.16);
+  border-color: rgba(202, 138, 4, 0.45);
+}
+
+.kanbanColPending .kanbanColumnHeader {
+  background: rgba(234, 179, 8, 0.26);
+  border-bottom-color: rgba(202, 138, 4, 0.38);
+}
+
+.kanbanColRejected {
+  background: rgba(244, 63, 94, 0.12);
+  border-color: rgba(225, 29, 72, 0.4);
+}
+
+.kanbanColRejected .kanbanColumnHeader {
+  background: rgba(244, 63, 94, 0.2);
+  border-bottom-color: rgba(225, 29, 72, 0.32);
+}
+
+.kanbanColCompleted {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(22, 163, 74, 0.42);
+}
+
+.kanbanColCompleted .kanbanColumnHeader {
+  background: rgba(34, 197, 94, 0.22);
+  border-bottom-color: rgba(22, 163, 74, 0.35);
+}
+
+.kanbanColResolved {
+  background: rgba(100, 116, 139, 0.14);
+  border-color: rgba(71, 85, 105, 0.4);
+}
+
+.kanbanColResolved .kanbanColumnHeader {
+  background: rgba(100, 116, 139, 0.22);
+  border-bottom-color: rgba(71, 85, 105, 0.32);
 }
 
 .kanbanColumnHeader {
@@ -1097,22 +1191,186 @@
   padding: 1rem 0.5rem;
 }
 
+.kanbanCardMinimal {
+  display: flex;
+  align-items: stretch;
+  gap: 0.35rem;
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.12s;
+}
+
+.kanbanCardMinimal:hover {
+  border-color: var(--primary);
+  box-shadow: var(--shadow);
+}
+
+.kanbanCardMinimal:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.kanbanDragHandleOnly {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem 0.25rem;
+  cursor: grab;
+  border-right: 1px solid var(--border);
+  border-radius: var(--radius) 0 0 var(--radius);
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.kanbanDragHandleOnly:active {
+  cursor: grabbing;
+}
+
+.kanbanCardSummary {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.5rem 0.5rem 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.kanbanCardTitleMinimal {
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.todoDetailModal {
+  max-width: 100%;
+}
+
+.todoDetailModal.questionModalForm select,
+.todoDetailModal select {
+  font-size: 16px;
+  min-height: 48px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0.55rem 2.25rem 0.55rem 0.75rem;
+  -webkit-appearance: none;
+  appearance: none;
+  background-color: var(--bg);
+  color: var(--text);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  position: relative;
+  z-index: 2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.65rem center;
+  background-size: 1rem 1rem;
+}
+
+.todoDetailModal .formGroup {
+  position: relative;
+  z-index: 1;
+}
+
+.todoDetailModal .formGroup:focus-within {
+  z-index: 5;
+}
+
+.todoDetailLoading {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.todoDetailMeta {
+  margin: 0 0 1rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.todoDetailRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.todoDetailActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.25rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.todoDetailChat {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.todoDetailChatTitle {
+  margin: 0 0 0.65rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--primary-dark, #0f766e);
+}
+
 .kanbanCard {
   background: var(--bg-card);
   border-radius: var(--radius);
   border: 1px solid var(--border);
   padding: 0.75rem;
   box-shadow: var(--shadow);
-  cursor: grab;
   transition: border-color 0.15s, box-shadow 0.15s;
-}
-
-.kanbanCard:active {
-  cursor: grabbing;
 }
 
 .kanbanCard:hover {
   border-color: var(--primary);
+}
+
+.kanbanDragHandle {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  cursor: grab;
+  padding: 0.15rem 0;
+  margin: -0.15rem 0 0.25rem;
+  border-radius: var(--radius);
+}
+
+.kanbanDragHandle:active {
+  cursor: grabbing;
+}
+
+.kanbanDragGrip {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  letter-spacing: -0.05em;
+  user-select: none;
+}
+
+.kanbanTodoNumber {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary-dark, #0f766e);
+  background: var(--accent-soft);
+  padding: 0.2rem 0.45rem;
+  border-radius: 6px;
+  line-height: 1.2;
+  align-self: flex-start;
+  margin-top: 0.1rem;
 }
 
 .kanbanCardTop {
@@ -1123,6 +1381,7 @@
 }
 
 .kanbanCardTitle {
+  flex: 1;
   font-size: 0.95rem;
   line-height: 1.35;
   color: var(--text);
@@ -1201,4 +1460,147 @@
 .kanbanStatusSelect:focus {
   outline: none;
   border-color: var(--primary);
+}
+
+/* Todo chat (WhatsApp-inspired) */
+.todoChatSection {
+  margin-top: 0.65rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border);
+}
+
+.todoChatToggle {
+  width: 100%;
+  text-align: left;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--primary-dark, #0f766e);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.todoChatToggle:hover {
+  background: var(--accent-soft);
+}
+
+.todoChatPanel {
+  margin-top: 0.5rem;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.todoChatThread {
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 0.65rem 0.5rem;
+  background: #e5ddd5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.todoChatLoading {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #54656f;
+  text-align: center;
+  padding: 0.5rem;
+}
+
+.todoChatRowOther {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.todoChatRowMine {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.todoChatBubble {
+  max-width: 92%;
+  padding: 0.35rem 0.55rem 0.45rem;
+  border-radius: 8px;
+  box-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.todoChatBubbleMine {
+  background: #d9fdd3;
+  color: #111b21;
+  border-radius: 8px 8px 2px 8px;
+}
+
+.todoChatRowOther .todoChatBubble {
+  border-radius: 8px 8px 8px 2px;
+}
+
+.todoChatAuthor {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  margin-bottom: 0.15rem;
+  opacity: 0.85;
+}
+
+.todoChatText {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.todoChatTime {
+  display: block;
+  font-size: 0.62rem;
+  margin-top: 0.2rem;
+  opacity: 0.55;
+  text-align: right;
+}
+
+.todoChatComposer {
+  display: flex;
+  gap: 0.35rem;
+  padding: 0.45rem;
+  background: #f0f2f5;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  align-items: center;
+}
+
+.todoChatInput {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.82rem;
+  border: none;
+  border-radius: 20px;
+  background: #fff;
+  color: var(--text);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
+}
+
+.todoChatInput:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(37, 211, 102, 0.25);
+}
+
+.todoChatSend {
+  flex-shrink: 0;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #fff;
+  background: #25d366;
+  border: none;
+  border-radius: 20px;
+  cursor: pointer;
+}
+
+.todoChatSend:hover {
+  filter: brightness(1.05);
 }
