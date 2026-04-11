@@ -1,4 +1,6 @@
 import express from 'express';
+import path from 'path';
+import fs from 'fs';
 import cors from 'cors';
 import { Role } from '@prisma/client';
 import { authRouter } from './routes/auth';
@@ -21,6 +23,10 @@ import { generateReportRecommendations } from './services/reportRecommendations'
 import { ASSESSMENT_IDS } from './config/assessments';
 import { buildSampleResponseEvidence } from './services/reportEvidence';
 import { PrismaClient } from '@prisma/client';
+import {
+  computeAdminReportPreview,
+  buildWizardState,
+} from './services/adminReportPreviewCompute';
 
 const prisma = new PrismaClient();
 const app = express();
@@ -35,6 +41,10 @@ app.use(cors({
 app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), webhookHandler);
 
 app.use(express.json());
+
+const uploadsRoot = path.join(process.cwd(), 'uploads');
+fs.mkdirSync(path.join(uploadsRoot, 'profiles'), { recursive: true });
+app.use('/api/uploads', express.static(uploadsRoot));
 
 // Default assessments - paths avoid /admin (Cloudflare WAF may block /api/admin/*)
 app.get('/api/settings/default-assessments', authenticate, requireRole(Role.ADMIN), async (_req, res) => {
@@ -96,6 +106,44 @@ app.get('/api/report-preview', authenticate, requireRole(Role.ADMIN), async (req
     responseEvidence,
     integrationInsights,
   });
+});
+
+app.post('/api/report-preview', authenticate, requireRole(Role.ADMIN), async (req, res) => {
+  try {
+    const payload = await computeAdminReportPreview(prisma, req.body);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json(payload);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'Preview failed';
+    res.status(400).json({ error: msg });
+  }
+});
+
+app.post('/api/report-preview/wizard-state', authenticate, requireRole(Role.ADMIN), async (req, res) => {
+  try {
+    const { assessments, answeredMap, deferredSensoryQuestionIds } = req.body as {
+      assessments?: unknown;
+      answeredMap?: unknown;
+      deferredSensoryQuestionIds?: unknown;
+    };
+    const map =
+      answeredMap && typeof answeredMap === 'object' && !Array.isArray(answeredMap)
+        ? (answeredMap as Record<string, number>)
+        : {};
+    for (const k of Object.keys(map)) {
+      if (typeof map[k] !== 'number') delete map[k];
+    }
+    const deferred =
+      Array.isArray(deferredSensoryQuestionIds) && deferredSensoryQuestionIds.length > 0
+        ? deferredSensoryQuestionIds.map((s) => String(s)).filter((s) => s.length > 0)
+        : [];
+    const state = await buildWizardState(prisma, assessments, map, deferred);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json(state);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'Failed to load wizard state';
+    res.status(400).json({ error: msg });
+  }
 });
 
 // PDF preview - path avoids /admin (Cloudflare WAF may block paths containing "admin")

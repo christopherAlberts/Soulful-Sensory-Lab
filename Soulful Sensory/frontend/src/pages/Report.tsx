@@ -283,15 +283,6 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
       return false;
     }
   });
-  const [reportTheme, setReportTheme] = useState<'light' | 'dark' | 'highContrast'>(() => {
-    try {
-      const v = localStorage.getItem('ss:report:theme');
-      if (v === 'dark' || v === 'highContrast') return v;
-    } catch {
-      /* ignore */
-    }
-    return 'light';
-  });
   const [reportPack, setReportPack] = useState<'full' | 'clinical' | 'education'>(() => {
     try {
       const v = localStorage.getItem('ss:report:pack');
@@ -317,14 +308,6 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
   };
 
   const clinicalOnly = clinicalOnlyState;
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('ss:report:theme', reportTheme);
-    } catch {
-      /* ignore */
-    }
-  }, [reportTheme]);
 
   useEffect(() => {
     try {
@@ -886,12 +869,9 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
     return lines.join('\n');
   }, [report]);
 
-  const themeClass =
-    reportTheme === 'dark' ? styles.pageDark : reportTheme === 'highContrast' ? styles.pageHighContrast : '';
-
   return (
     <div
-      className={`${styles.page} ${clinicalOnly ? styles.pageClinicalOnly : ''} ${themeClass}`.trim()}
+      className={`${styles.page} ${clinicalOnly ? styles.pageClinicalOnly : ''}`.trim()}
     >
       <a href="#report-main" className={styles.skipLink}>
         {t('report.skipToContent')}
@@ -990,19 +970,6 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
           <button type="button" className={styles.stickyBtnSecondary} onClick={downloadPDF} disabled={!!pdfLoading} aria-busy={pdfLoading === 'download'}>
             {pdfLoading === 'download' ? t('report.downloading') : t('report.downloadPdf')}
           </button>
-          <label className={styles.stickySelectLabel}>
-            <span className={styles.srOnly}>{t('report.reportThemeLight')}</span>
-            <select
-              className={styles.stickySelect}
-              value={reportTheme}
-              onChange={(e) => setReportTheme(e.target.value as 'light' | 'dark' | 'highContrast')}
-              aria-label={t('report.reportThemeLight')}
-            >
-              <option value="light">{t('report.reportThemeLight')}</option>
-              <option value="dark">{t('report.reportThemeDark')}</option>
-              <option value="highContrast">{t('report.reportThemeContrast')}</option>
-            </select>
-          </label>
           <label className={styles.stickySelectLabel}>
             <span className={styles.srOnly}>{t('report.reportPackLabel')}</span>
             <select

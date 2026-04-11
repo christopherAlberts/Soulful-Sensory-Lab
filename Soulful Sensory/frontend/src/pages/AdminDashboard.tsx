@@ -1,7 +1,9 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
+import { sensoryCategoryDisplayLabel } from '../config/sensoryCategoryLabels';
 import Toast from '../components/Toast';
 import AssessmentBatteryPicker from '../components/AssessmentBatteryPicker/AssessmentBatteryPicker';
 import Modal from '../components/Modal';
@@ -11,6 +13,20 @@ import { PATIENT_LIFE_STAGE_OPTIONS, type PatientLifeStageValue } from '../confi
 import { toDateInputValue } from '../utils/patientDemographics';
 import { STANDARDIZED_QUESTIONS, getQuestionCountForAssessment } from '../config/standardizedAssessments';
 import styles from './AdminDashboard.module.css';
+
+const ADMIN_PREVIEW_RESUME_KEY = 'ss:admin-preview-resume';
+
+function readAdminPreviewResume(): { returnPath: string } | null {
+  try {
+    const raw = localStorage.getItem(ADMIN_PREVIEW_RESUME_KEY);
+    if (!raw) return null;
+    const o = JSON.parse(raw) as { flagged?: boolean; returnPath?: string };
+    if (o.flagged === true && typeof o.returnPath === 'string') return { returnPath: o.returnPath };
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 const CATEGORIES = ['VISUAL', 'AUDITORY', 'TACTILE', 'PROPRIOCEPTIVE', 'VESTIBULAR', 'OLFACTORY', 'GUSTATORY'];
 const SCORING_TYPE_OPTIONS = [
@@ -167,6 +183,9 @@ const ADMIN_TODO_COLUMNS: { status: AdminTodoStatus; label: string }[] = [
   { status: 'RESOLVED', label: 'Resolved' },
 ];
 
+const ADMIN_TODO_MAIN_COLUMNS = ADMIN_TODO_COLUMNS.filter((c) => c.status !== 'RESOLVED');
+const ADMIN_TODO_RESOLVED_COLUMN = ADMIN_TODO_COLUMNS.find((c) => c.status === 'RESOLVED')!;
+
 function formatAdminName(u: { firstName: string; lastName: string }) {
   return `${u.firstName} ${u.lastName}`.trim() || '—';
 }
@@ -218,6 +237,7 @@ function formatChatTime(iso: string) {
 }
 
 export default function AdminDashboard() {
+  const { t } = useTranslation();
   const { user: currentUser } = useAuth();
   const [stats, setStats] = useState<{
     totalUsers: number;
@@ -269,6 +289,7 @@ export default function AdminDashboard() {
   const [questionCategoryFilter, setQuestionCategoryFilter] = useState<string>('');
   const [questionStatusFilter, setQuestionStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [defaultAssessments, setDefaultAssessments] = useState<AssessmentId[]>(['sensory', 'sentiment']);
+  const [previewRandomLoading, setPreviewRandomLoading] = useState(false);
   const [questionnaireOrder, setQuestionnaireOrder] = useState<'specific' | 'random'>('specific');
   const [questionOrderMenuOpen, setQuestionOrderMenuOpen] = useState(false);
   const questionOrderMenuRef = useRef<HTMLDivElement>(null);
@@ -311,6 +332,9 @@ export default function AdminDashboard() {
     dateOfBirth: '',
     lifeStage: '' as PatientLifeStageValue | '',
   });
+  const [previewWizardResume, setPreviewWizardResume] = useState<{ returnPath: string } | null>(() =>
+    readAdminPreviewResume()
+  );
 
   const loadAdminTodos = useCallback(() => {
     api<AdminTodo[]>('/staff/todos')
@@ -401,6 +425,10 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (activeTab !== 'demoTest') setQuestionOrderMenuOpen(false);
+  }, [activeTab]);
+
+  useEffect(() => {
+    setPreviewWizardResume(readAdminPreviewResume());
   }, [activeTab]);
 
   useEffect(() => {
@@ -1001,6 +1029,31 @@ export default function AdminDashboard() {
       )}
       <h1>Admin Dashboard</h1>
 
+      {previewWizardResume ? (
+        <div className={styles.previewWizardResumeBanner} role="status">
+          <p className={styles.previewWizardResumeText}>{t('questionnaire.previewResumePrompt')}</p>
+          <div className={styles.previewWizardResumeActions}>
+            <Link to={previewWizardResume.returnPath} className={styles.previewWizardResumeLink}>
+              {t('questionnaire.previewResumeContinue')}
+            </Link>
+            <button
+              type="button"
+              className={styles.previewWizardResumeDismiss}
+              onClick={() => {
+                try {
+                  localStorage.removeItem(ADMIN_PREVIEW_RESUME_KEY);
+                } catch {
+                  /* ignore */
+                }
+                setPreviewWizardResume(null);
+              }}
+            >
+              {t('questionnaire.previewResumeDismiss')}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {/* Mobile: dropdown */}
       <div className={styles.tabDropdown}>
         <select
@@ -1525,8 +1578,8 @@ export default function AdminDashboard() {
               </button>
             </div>
 
-            <div className={`${styles.kanbanBoard} ${styles.kanbanBoardScroll}`}>
-              {ADMIN_TODO_COLUMNS.map((col) => {
+            <div className={styles.kanbanBoardWrap}>
+              {ADMIN_TODO_MAIN_COLUMNS.map((col) => {
                 const columnTodos = adminTodos.filter((t) => t.status === col.status);
                 const colSurface = KANBAN_COLUMN_SURFACE[col.status];
                 return (
@@ -1584,6 +1637,65 @@ export default function AdminDashboard() {
                   </div>
                 );
               })}
+              {(() => {
+                const col = ADMIN_TODO_RESOLVED_COLUMN;
+                const columnTodos = adminTodos.filter((t) => t.status === col.status);
+                const colSurface = KANBAN_COLUMN_SURFACE[col.status];
+                return (
+                  <div
+                    key={col.status}
+                    className={`${styles.kanbanColumn} ${colSurface} ${styles.kanbanColumnResolved}`}
+                    onDragOver={onTodoColumnDragOver}
+                    onDrop={(e) => onTodoColumnDrop(e, col.status)}
+                  >
+                      <div className={styles.kanbanColumnHeader}>
+                        <span className={styles.kanbanColumnTitle}>{col.label}</span>
+                        <span className={styles.kanbanColumnCount}>{columnTodos.length}</span>
+                      </div>
+                      <div className={styles.kanbanColumnBody}>
+                        {columnTodos.length === 0 ? (
+                          <p className={styles.kanbanEmpty}>Drop cards here</p>
+                        ) : (
+                          columnTodos.map((todo) => (
+                            <div
+                              key={todo.id}
+                              className={styles.kanbanCardMinimal}
+                              role="button"
+                              tabIndex={0}
+                              onClick={() => setTodoDetailId(todo.id)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  setTodoDetailId(todo.id);
+                                }
+                              }}
+                            >
+                              <div
+                                className={styles.kanbanDragHandleOnly}
+                                draggable
+                                onClick={(e) => e.stopPropagation()}
+                                onDragStart={(e) => onTodoDragStart(e, todo.id)}
+                                onDragEnd={onTodoDragEnd}
+                                title="Drag to another column"
+                              >
+                                <span className={styles.kanbanDragGrip} aria-hidden>⋮⋮</span>
+                              </div>
+                              <div className={styles.kanbanCardSummary}>
+                                <span className={styles.kanbanTodoNumber}>#{todo.displayNumber}</span>
+                                <span className={styles.kanbanCardTitleMinimal}>
+                                  {truncateKanbanTitle(todo.title)}
+                                </span>
+                                <span className={styles.kanbanTodoCategory}>
+                                  {formatAdminTodoCategory(normalizeAdminTodoCategory(todo.category))}
+                                </span>
+                              </div>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                );
+              })()}
             </div>
           </section>
 
@@ -1955,7 +2067,9 @@ export default function AdminDashboard() {
                 >
                   <option value="">All categories</option>
                   {CATEGORIES.map((c) => (
-                    <option key={c} value={c}>{c}</option>
+                    <option key={c} value={c}>
+                      {sensoryCategoryDisplayLabel(t, c)}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -2031,7 +2145,9 @@ export default function AdminDashboard() {
                       }
                     >
                       {CATEGORIES.map((c) => (
-                        <option key={c} value={c}>{c}</option>
+                        <option key={c} value={c}>
+                          {sensoryCategoryDisplayLabel(t, c)}
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -2260,7 +2376,9 @@ export default function AdminDashboard() {
                   return (
                     <details key={cat} className={styles.questionCategory}>
                       <summary className={styles.categorySummary}>
-                        <span className={styles.categorySummaryLabel}>{cat}</span>
+                        <span className={styles.categorySummaryLabel}>
+                          {sensoryCategoryDisplayLabel(t, cat)}
+                        </span>
                         <span className={styles.categorySummaryCount}>{list.length}</span>
                       </summary>
                       <div className={styles.categoryQuestionBody}>
@@ -2510,15 +2628,60 @@ export default function AdminDashboard() {
                   moodCount={moodQuestions.length}
                 />
                 <div className={styles.previewReportRow}>
-                  <Link
-                    to={`/report/preview?assessments=${defaultAssessments.join(',')}`}
-                    className={styles.previewReportBtn}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Preview Report
-                  </Link>
-                  <span className={styles.previewReportHint}>See how a report will look with the selected assessments (opens in new tab)</span>
+                  <p className={styles.previewReportLead}>Preview reports for the assessment selection above (each option opens in a new tab).</p>
+                  <div className={styles.previewReportActions}>
+                    <Link
+                      to={`/report/preview?assessments=${encodeURIComponent(defaultAssessments.join(','))}`}
+                      className={styles.previewReportBtn}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Static sample report
+                    </Link>
+                    <Link
+                      to={`/report/preview/wizard?assessments=${encodeURIComponent(defaultAssessments.join(','))}`}
+                      className={`${styles.previewReportBtn} ${styles.previewReportBtnSecondary}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Fill questionnaire &amp; preview
+                    </Link>
+                    <button
+                      type="button"
+                      className={`${styles.previewReportBtn} ${styles.previewReportBtnSecondary}`}
+                      disabled={previewRandomLoading}
+                      onClick={async () => {
+                        setPreviewRandomLoading(true);
+                        try {
+                          const data = await api<Record<string, unknown>>('/report-preview', {
+                            method: 'POST',
+                            body: JSON.stringify({
+                              assessments: defaultAssessments,
+                              randomize: true,
+                            }),
+                          });
+                          localStorage.setItem('ss:admin-report-preview', JSON.stringify(data));
+                          window.open(
+                            `/report/preview?assessments=${encodeURIComponent(defaultAssessments.join(','))}&source=session`,
+                            '_blank',
+                            'noopener,noreferrer'
+                          );
+                        } catch (err) {
+                          setToast({
+                            message: err instanceof Error ? err.message : 'Could not build random preview',
+                            type: 'error',
+                          });
+                        } finally {
+                          setPreviewRandomLoading(false);
+                        }
+                      }}
+                    >
+                      {previewRandomLoading ? 'Building…' : 'Random answers &amp; preview'}
+                    </button>
+                  </div>
+                  <span className={styles.previewReportHint}>
+                    The static sample uses fixed demo scores. Use fill or random to run real scoring on your current questions and mood items.
+                  </span>
                 </div>
               </div>
             </div>

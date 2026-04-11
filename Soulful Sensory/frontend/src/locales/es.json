@@ -6,6 +6,10 @@
     "logout": "Cerrar sesión",
     "logo": "Soulful Sensory Lab"
   },
+  "theme": {
+    "useDark": "Activar modo oscuro",
+    "useLight": "Activar modo claro"
+  },
   "questionnaire": {
     "sectionSensory": "Perfil sensorial",
     "sectionMood": "Estado de ánimo",
@@ -19,6 +23,21 @@
     "standardizedHelp": "Elija la opción que mejor describa cómo se ha sentido recientemente.",
     "plainLanguageToggle": "Explicación en lenguaje sencillo (opcional)",
     "offlineBanner": "Parece que no hay conexión. Las respuestas pueden no guardarse hasta que vuelva la red—permanezca en esta página y reintente si falla el guardado.",
+    "leaveNav": "Salir del cuestionario",
+    "backToDashboard": "Volver al panel",
+    "comeBackLater": "Volver más tarde",
+    "previewBackToAdmin": "Volver al panel de administración",
+    "previewLeaveNav": "Salir del cuestionario de demostración",
+    "previewResumePrompt": "Tiene un cuestionario de demostración sin terminar. Continúe donde lo dejó en este dispositivo.",
+    "previewResumeContinue": "Continuar cuestionario de demostración",
+    "previewResumeDismiss": "Descartar",
+    "flagForReview": "Marcar para revisar",
+    "flaggedForReview": "Marcado para revisar",
+    "flaggedReviewTitle": "Preguntas marcadas",
+    "flaggedReviewIntro": "Marcó {{count}} ítem(s) para revisar. Puede abrir el primero ahora, continuar para terminar o quitar las marcas.",
+    "flaggedReviewReview": "Ir a marcadas",
+    "flaggedReviewContinue": "Continuar para terminar",
+    "flaggedReviewClear": "Quitar marcas y terminar",
     "back": "Atrás",
     "next": "Siguiente",
     "complete": "Finalizar",
@@ -35,7 +54,16 @@
     "feedbackSectionPlaceholder": "Elija una sección (opcional)",
     "feedbackSkip": "Omitir y terminar",
     "feedbackSubmit": "Enviar y ver informe",
-    "loading": "Cargando cuestionario…"
+    "loading": "Cargando cuestionario…",
+    "sensoryCategory": {
+      "VISUAL": "Visual",
+      "AUDITORY": "Auditivo",
+      "TACTILE": "Táctil",
+      "PROPRIOCEPTIVE": "Propioceptivo",
+      "VESTIBULAR": "Vestibular",
+      "OLFACTORY": "Olfato",
+      "GUSTATORY": "Gusto"
+    }
   },
   "dashboard": {
     "welcome": "Bienvenido, {{name}}",
@@ -48,7 +76,10 @@
     "available": "Disponible",
     "used": "Usado",
     "viewProgress": "Ver progreso e historial",
-    "paymentSuccess": "¡Pago exitoso! Tu(s) código(s) de acceso han sido enviados a tu correo."
+    "paymentSuccess": "¡Pago exitoso! Tu(s) código(s) de acceso han sido enviados a tu correo.",
+    "questionnaireResumePrompt": "Marcó un cuestionario para terminar más tarde. Su progreso está guardado en este dispositivo.",
+    "questionnaireResumeContinue": "Continuar cuestionario",
+    "questionnaireResumeDismiss": "Descartar"
   },
   "progress": {
     "title": "Progreso e historial",
@@ -226,9 +257,6 @@
     "chartTableNormalized": "Puntuación normalizada (0–100%)",
     "backToTop": "Volver arriba",
     "tocSearchPlaceholder": "Filtrar contenido…",
-    "reportThemeLight": "Claro",
-    "reportThemeDark": "Oscuro",
-    "reportThemeContrast": "Alto contraste",
     "reportPackLabel": "Vista predefinida",
     "reportPackFull": "Informe completo",
     "reportPackClinical": "Prioridad clínica",

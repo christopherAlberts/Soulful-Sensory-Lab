@@ -82,6 +82,8 @@ router.post('/register',
         firstName: true,
         lastName: true,
         role: true,
+        profileImageUrl: true,
+        updatedAt: true,
         patientProfile: {
           select: {
             id: true,
@@ -132,6 +134,8 @@ router.post('/login',
         firstName: true,
         lastName: true,
         role: true,
+        profileImageUrl: true,
+        updatedAt: true,
         patientProfile: {
           select: {
             id: true,
@@ -161,6 +165,8 @@ router.get('/me', authenticate, async (req, res) => {
       firstName: true,
       lastName: true,
       role: true,
+      profileImageUrl: true,
+      updatedAt: true,
       patientProfile: {
         select: {
           id: true,

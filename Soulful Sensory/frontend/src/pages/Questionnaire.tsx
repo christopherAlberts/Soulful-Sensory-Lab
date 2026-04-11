@@ -1,10 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import { ASSESSMENT_TYPES } from '../config/assessments';
 import { hintForStandardizedItem } from '../config/questionnaireItemHints';
-import { CompletionFeedbackModal, RiskAcknowledgmentModal } from '../components/Questionnaire/QuestionnaireGates';
+import {
+  CompletionFeedbackModal,
+  FlaggedReviewModal,
+  RiskAcknowledgmentModal,
+} from '../components/Questionnaire/QuestionnaireGates';
+import { FlagIcon } from '../components/Questionnaire/FlagIcon';
+import { sensoryCategoryDisplayLabel } from '../config/sensoryCategoryLabels';
 import { SENSORY_SCALE_PRESET_LABELS } from '../config/sensoryScalePresets';
 import styles from './Questionnaire.module.css';
 
@@ -13,6 +19,45 @@ function isHighRiskStandardized(aid: string, qid: string, value: number | null):
   if (aid === 'phq9' && qid === 'phq9_q9' && value > 0) return true;
   if (aid === 'asq' && qid.startsWith('asq_') && value >= 1) return true;
   return false;
+}
+
+/** API / localStorage may provide string numbers; radios need strict match to option indices. */
+function normalizeScaleValue(v: unknown): number | null {
+  if (v === null || v === undefined) return null;
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function scaleOptionChecked(response: number | null, option: number): boolean {
+  const r = normalizeScaleValue(response);
+  if (r === null) return false;
+  return r === option;
+}
+
+function normalizeAnsweredMap(raw: Record<string, unknown>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    const r = normalizeScaleValue(v);
+    if (r !== null) out[k] = r;
+  }
+  return out;
+}
+
+function normalizeSentimentMap(raw: Record<string, unknown>): Record<string, number> {
+  return normalizeAnsweredMap(raw);
+}
+
+function normalizeStandardizedMap(raw: Record<string, Record<string, unknown>>): Record<string, Record<string, number>> {
+  const out: Record<string, Record<string, number>> = {};
+  for (const [aid, inner] of Object.entries(raw)) {
+    const layer: Record<string, number> = {};
+    for (const [qid, v] of Object.entries(inner)) {
+      const r = normalizeScaleValue(v);
+      if (r !== null) layer[qid] = r;
+    }
+    if (Object.keys(layer).length > 0) out[aid] = layer;
+  }
+  return out;
 }
 
 const STANDARDIZED_IDS = ['phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'ace', 'aq10', 'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'intero', 'burnout', 'asrs', 'tas20', 'ders16', 'minispin', 'asq', 'sheehan', 'dest', 'epworth', 'bps', 'rrs10', 'swls', 'dass21', 'scoff', 'auditc', 'cage', 'stopbang'] as const;
@@ -45,6 +90,115 @@ interface Question {
   allowFollowUp?: boolean;
 }
 
+type ResumeHint =
+  | { phase: 'sensory'; questionId: string }
+  | { phase: 'sentiment'; questionId: string }
+  | { phase: 'standardized'; assessmentId: string; questionId: string };
+
+interface DraftPayload {
+  standardizedMap?: Record<string, Record<string, number>>;
+  sentimentMap?: Record<string, number>;
+  answeredMap?: Record<string, number>;
+  followUpMap?: Record<string, string>;
+  resumeHint?: ResumeHint;
+  flaggedForReview?: ResumeHint[];
+  ts?: number;
+}
+
+function resumeHintKey(h: ResumeHint): string {
+  if (h.phase === 'sensory') return `s:${h.questionId}`;
+  if (h.phase === 'sentiment') return `m:${h.questionId}`;
+  return `t:${h.assessmentId}:${h.questionId}`;
+}
+
+function parseResumeHint(raw: unknown): ResumeHint | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as Record<string, unknown>;
+  if (o.phase === 'sensory' && typeof o.questionId === 'string') {
+    return { phase: 'sensory', questionId: o.questionId };
+  }
+  if (o.phase === 'sentiment' && typeof o.questionId === 'string') {
+    return { phase: 'sentiment', questionId: o.questionId };
+  }
+  if (
+    o.phase === 'standardized' &&
+    typeof o.questionId === 'string' &&
+    typeof o.assessmentId === 'string'
+  ) {
+    return { phase: 'standardized', assessmentId: o.assessmentId, questionId: o.questionId };
+  }
+  return null;
+}
+
+interface AppliedResume {
+  sectionIndex: number;
+  sensoryIndex?: number;
+  sentimentIndex?: number;
+  standardizedIdx?: number;
+  response: number | null;
+  followUpText: string;
+}
+
+function applyResumeHint(
+  hint: ResumeHint,
+  order: string[],
+  sensoryQs: Question[],
+  moodQs: SentimentQuestion[] | null | undefined,
+  stdMeta: Record<string, StandardizedQuestion[]>,
+  answeredMap: Record<string, number>,
+  followUps: Record<string, string>,
+  sentimentMap: Record<string, number>,
+  standardizedMap: Record<string, Record<string, number>>
+): AppliedResume | null {
+  const sectionIndex = order.findIndex((s) => {
+    if (hint.phase === 'sensory') return s === 'sensory';
+    if (hint.phase === 'sentiment') return s === 'sentiment';
+    return s === hint.assessmentId;
+  });
+  if (sectionIndex < 0) return null;
+
+  if (hint.phase === 'sensory') {
+    if (sensoryQs.length === 0) return null;
+    const idx = sensoryQs.findIndex((q) => q.id === hint.questionId);
+    if (idx < 0) return null;
+    const q = sensoryQs[idx];
+    return {
+      sectionIndex,
+      sensoryIndex: idx,
+      response: answeredMap[q.id] ?? null,
+      followUpText: q.allowFollowUp ? (followUps[q.id] ?? '') : '',
+    };
+  }
+
+  if (hint.phase === 'sentiment') {
+    const m = moodQs || [];
+    if (m.length === 0) return null;
+    const idx = m.findIndex((q) => q.id === hint.questionId);
+    if (idx < 0) return null;
+    const q = m[idx];
+    return {
+      sectionIndex,
+      sentimentIndex: idx,
+      response: sentimentMap[q.id] ?? null,
+      followUpText: '',
+    };
+  }
+
+  const list = stdMeta[hint.assessmentId];
+  if (!list?.length) return null;
+  const idx = list.findIndex((q) => q.id === hint.questionId);
+  if (idx < 0) return null;
+  const q = list[idx];
+  const inner = standardizedMap[hint.assessmentId] || {};
+  const v = inner[q.id];
+  return {
+    sectionIndex,
+    standardizedIdx: idx,
+    response: v === undefined ? null : v,
+    followUpText: '',
+  };
+}
+
 export default function Questionnaire() {
   const { responseId } = useParams<{ responseId: string }>();
   const navigate = useNavigate();
@@ -69,6 +223,8 @@ export default function Questionnaire() {
   const [error, setError] = useState<string | null>(null);
   const [riskGate, setRiskGate] = useState<{ riskKey: string; onConfirm: () => void } | null>(null);
   const [completionOpen, setCompletionOpen] = useState(false);
+  const [flaggedReviewOpen, setFlaggedReviewOpen] = useState(false);
+  const [flaggedForReview, setFlaggedForReview] = useState<ResumeHint[]>([]);
   const [sectionAnnounce, setSectionAnnounce] = useState('');
   const [hintOpenId, setHintOpenId] = useState<string | null>(null);
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
@@ -106,76 +262,140 @@ export default function Questionnaire() {
         const ans: Record<string, number> = {};
         const followUps: Record<string, string> = {};
         (data.answered || []).forEach((a: { questionId: string; response: number; followUpText?: string }) => {
-          ans[a.questionId] = a.response;
+          const r = normalizeScaleValue(a.response);
+          if (r !== null) ans[a.questionId] = r;
           if (a.followUpText) followUps[a.questionId] = a.followUpText;
         });
-        setAnsweredMap(ans);
-        setFollowUpMap(followUps);
         setAllQuestions(qs);
         setSectionOrder(data.sectionOrder || DEFAULT_SECTION_ORDER);
         setSentimentQuestions(data.sentimentQuestions || null);
         setStandardizedQuestions(data.standardizedQuestions || {});
-        setStandardizedMap(data.standardizedAnswers || {});
-        if (qs.length > 0 && qs[0].allowFollowUp) {
-          setFollowUpText(followUps[qs[0].id] ?? '');
-        }
+
+        const order = data.sectionOrder || DEFAULT_SECTION_ORDER;
+        const stdAnswers = (data.standardizedAnswers || {}) as Record<string, Record<string, number>>;
+        const stdQuestions = (data.standardizedQuestions || {}) as Record<
+          string,
+          { id: string; questionText: string; scale: string[]; min: number; max: number }[]
+        >;
+
+        let draftParsed: DraftPayload | null = null;
         try {
           const draftRaw = responseId ? localStorage.getItem(`ss:qq-draft:${responseId}`) : null;
-          if (draftRaw) {
-            const d = JSON.parse(draftRaw) as {
-              standardizedMap?: Record<string, Record<string, number>>;
-              sentimentMap?: Record<string, number>;
-              answeredMap?: Record<string, number>;
-            };
-            if (d.standardizedMap && typeof d.standardizedMap === 'object') {
-              setStandardizedMap((m) => {
-                const next = { ...m };
-                for (const [aid, inner] of Object.entries(d.standardizedMap!)) {
-                  next[aid] = { ...next[aid], ...inner };
-                }
-                return next;
-              });
-            }
-            if (d.sentimentMap && typeof d.sentimentMap === 'object') {
-              setSentimentMap((m) => ({ ...m, ...d.sentimentMap }));
-            }
-            if (d.answeredMap && typeof d.answeredMap === 'object') {
-              setAnsweredMap((m) => ({ ...m, ...d.answeredMap }));
-            }
-          }
+          if (draftRaw) draftParsed = JSON.parse(draftRaw) as DraftPayload;
         } catch {
           /* ignore corrupt draft */
         }
-        // Resume / initial section: find first section with work to do
-        const order = data.sectionOrder || DEFAULT_SECTION_ORDER;
-        const stdAnswers = (data.standardizedAnswers || {}) as Record<string, Record<string, number>>;
-        const stdQuestions = (data.standardizedQuestions || {}) as Record<string, { id: string; questionText: string; scale: string[]; min: number; max: number }[]>;
-        for (let i = 0; i < order.length; i++) {
-          const sec = order[i];
-          if (sec === 'sensory' && qs.length > 0) {
-            setCurrentSectionIndex(i);
-            setCurrentIndex(0);
-            setResponse(ans[qs[0].id] ?? null);
-            setFollowUpText(followUps[qs[0].id] ?? '');
-            break;
+
+        const mergedAns = {
+          ...ans,
+          ...(draftParsed?.answeredMap && typeof draftParsed.answeredMap === 'object'
+            ? normalizeAnsweredMap(draftParsed.answeredMap as Record<string, unknown>)
+            : {}),
+        };
+        const mergedFollowUps = {
+          ...followUps,
+          ...(draftParsed?.followUpMap && typeof draftParsed.followUpMap === 'object' ? draftParsed.followUpMap : {}),
+        };
+        const mergedSentiment = {
+          ...(draftParsed?.sentimentMap && typeof draftParsed.sentimentMap === 'object'
+            ? normalizeSentimentMap(draftParsed.sentimentMap as Record<string, unknown>)
+            : {}),
+        };
+        let mergedStd = normalizeStandardizedMap(stdAnswers as Record<string, Record<string, unknown>>);
+        if (draftParsed?.standardizedMap && typeof draftParsed.standardizedMap === 'object') {
+          const draftStd = normalizeStandardizedMap(draftParsed.standardizedMap as Record<string, Record<string, unknown>>);
+          for (const [aid, inner] of Object.entries(draftStd)) {
+            mergedStd = { ...mergedStd, [aid]: { ...(mergedStd[aid] || {}), ...inner } };
           }
-          if (sec === 'sentiment' && (data.sentimentQuestions || []).length > 0 && qs.length === 0) {
-            setCurrentSectionIndex(i);
+        }
+
+        setAnsweredMap(mergedAns);
+        setFollowUpMap(mergedFollowUps);
+        setSentimentMap(mergedSentiment);
+        setStandardizedMap(mergedStd);
+
+        if (draftParsed?.flaggedForReview && Array.isArray(draftParsed.flaggedForReview)) {
+          const flags: ResumeHint[] = [];
+          for (const raw of draftParsed.flaggedForReview) {
+            const fh = parseResumeHint(raw);
+            if (fh) flags.push(fh);
+          }
+          setFlaggedForReview(flags);
+        }
+
+        const hint = parseResumeHint(draftParsed?.resumeHint);
+        const draftResume = hint
+          ? applyResumeHint(
+              hint,
+              order,
+              qs,
+              data.sentimentQuestions,
+              stdQuestions as Record<string, StandardizedQuestion[]>,
+              mergedAns,
+              mergedFollowUps,
+              mergedSentiment,
+              mergedStd
+            )
+          : null;
+
+        if (draftResume) {
+          setCurrentSectionIndex(draftResume.sectionIndex);
+          if (draftResume.sensoryIndex !== undefined) {
+            setCurrentIndex(draftResume.sensoryIndex);
             setSentimentIndex(0);
-            setResponse(null);
-            break;
+            setStandardizedQuestionIdx(0);
+            setResponse(draftResume.response);
+            setFollowUpText(draftResume.followUpText);
+          } else if (draftResume.sentimentIndex !== undefined) {
+            setCurrentIndex(0);
+            setSentimentIndex(draftResume.sentimentIndex);
+            setStandardizedQuestionIdx(0);
+            setResponse(draftResume.response);
+            setFollowUpText('');
+          } else if (draftResume.standardizedIdx !== undefined) {
+            setCurrentIndex(0);
+            setSentimentIndex(0);
+            setStandardizedQuestionIdx(draftResume.standardizedIdx);
+            setResponse(draftResume.response);
+            setFollowUpText('');
           }
-          if (STANDARDIZED_IDS.includes(sec as typeof STANDARDIZED_IDS[number])) {
-            const qsList = stdQuestions[sec] || [];
-            const ansMap = stdAnswers[sec] || {};
-            const firstUnanswered = qsList.findIndex((q) => ansMap[q.id] === undefined);
-            if (qsList.length > 0) {
+        } else {
+          const mood = data.sentimentQuestions || [];
+          for (let i = 0; i < order.length; i++) {
+            const sec = order[i];
+            if (sec === 'sensory' && qs.length > 0) {
               setCurrentSectionIndex(i);
-              const qIdx = firstUnanswered >= 0 ? firstUnanswered : qsList.length - 1;
-              setStandardizedQuestionIdx(qIdx);
-              const currentQ = qsList[qIdx];
-              setResponse(currentQ ? (ansMap[currentQ.id] ?? null) : null);
+              setCurrentIndex(0);
+              setSentimentIndex(0);
+              setStandardizedQuestionIdx(0);
+              setResponse(mergedAns[qs[0].id] ?? null);
+              setFollowUpText(qs[0].allowFollowUp ? (mergedFollowUps[qs[0].id] ?? '') : '');
               break;
+            }
+            if (sec === 'sentiment' && mood.length > 0 && qs.length === 0) {
+              setCurrentSectionIndex(i);
+              setCurrentIndex(0);
+              setSentimentIndex(0);
+              setStandardizedQuestionIdx(0);
+              setResponse(mergedSentiment[mood[0].id] ?? null);
+              setFollowUpText('');
+              break;
+            }
+            if (STANDARDIZED_IDS.includes(sec as typeof STANDARDIZED_IDS[number])) {
+              const qsList = stdQuestions[sec] || [];
+              const ansMap = mergedStd[sec] || {};
+              const firstUnanswered = qsList.findIndex((q) => ansMap[q.id] === undefined);
+              if (qsList.length > 0) {
+                setCurrentSectionIndex(i);
+                setCurrentIndex(0);
+                setSentimentIndex(0);
+                const qIdx = firstUnanswered >= 0 ? firstUnanswered : qsList.length - 1;
+                setStandardizedQuestionIdx(qIdx);
+                const currentQ = qsList[qIdx];
+                setResponse(currentQ ? (ansMap[currentQ.id] ?? null) : null);
+                setFollowUpText('');
+                break;
+              }
             }
           }
         }
@@ -185,26 +405,6 @@ export default function Questionnaire() {
       })
       .finally(() => setLoading(false));
   }, [responseId, navigate]);
-
-  useEffect(() => {
-    if (!responseId || loading || completed) return;
-    const tmr = window.setTimeout(() => {
-      try {
-        localStorage.setItem(
-          `ss:qq-draft:${responseId}`,
-          JSON.stringify({
-            standardizedMap,
-            sentimentMap,
-            answeredMap,
-            ts: Date.now(),
-          })
-        );
-      } catch {
-        /* quota */
-      }
-    }, 900);
-    return () => window.clearTimeout(tmr);
-  }, [responseId, loading, completed, standardizedMap, sentimentMap, answeredMap]);
 
   useEffect(() => {
     if (loading) return;
@@ -230,10 +430,151 @@ export default function Questionnaire() {
     };
   }, []);
 
+  const buildDraftPayload = useCallback((): string => {
+    if (!responseId) return '{}';
+    const sec = sectionOrder[currentSectionIndex];
+    let resumeHint: ResumeHint | undefined;
+    if (sec === 'sensory' && allQuestions[currentIndex]) {
+      resumeHint = { phase: 'sensory', questionId: allQuestions[currentIndex].id };
+    } else if (sec === 'sentiment' && sentimentQuestions?.[sentimentIndex]) {
+      resumeHint = { phase: 'sentiment', questionId: sentimentQuestions[sentimentIndex].id };
+    } else if (
+      sec &&
+      STANDARDIZED_IDS.includes(sec as (typeof STANDARDIZED_IDS)[number]) &&
+      standardizedQuestions[sec]?.[standardizedQuestionIdx]
+    ) {
+      const q = standardizedQuestions[sec][standardizedQuestionIdx];
+      resumeHint = { phase: 'standardized', assessmentId: sec, questionId: q.id };
+    }
+    return JSON.stringify({
+      standardizedMap,
+      sentimentMap,
+      answeredMap,
+      followUpMap,
+      resumeHint,
+      flaggedForReview,
+      ts: Date.now(),
+    });
+  }, [
+    responseId,
+    sectionOrder,
+    currentSectionIndex,
+    allQuestions,
+    currentIndex,
+    sentimentQuestions,
+    sentimentIndex,
+    standardizedQuestions,
+    standardizedQuestionIdx,
+    standardizedMap,
+    sentimentMap,
+    answeredMap,
+    followUpMap,
+    flaggedForReview,
+  ]);
+
+  const flushDraftNow = useCallback(() => {
+    if (!responseId || loading || completed) return;
+    try {
+      localStorage.setItem(`ss:qq-draft:${responseId}`, buildDraftPayload());
+    } catch {
+      /* quota */
+    }
+  }, [responseId, loading, completed, buildDraftPayload]);
+
+  useEffect(() => {
+    if (!responseId || loading || completed) return;
+    const tmr = window.setTimeout(() => {
+      try {
+        localStorage.setItem(`ss:qq-draft:${responseId}`, buildDraftPayload());
+      } catch {
+        /* quota */
+      }
+    }, 900);
+    return () => window.clearTimeout(tmr);
+  }, [responseId, loading, completed, buildDraftPayload]);
+
+  const goToResumeHint = useCallback(
+    (hint: ResumeHint) => {
+      const merged = applyResumeHint(
+        hint,
+        sectionOrder,
+        allQuestions,
+        sentimentQuestions,
+        standardizedQuestions,
+        answeredMap,
+        followUpMap,
+        sentimentMap,
+        standardizedMap
+      );
+      if (!merged) return;
+      setCurrentSectionIndex(merged.sectionIndex);
+      if (merged.sensoryIndex !== undefined) {
+        setCurrentIndex(merged.sensoryIndex);
+        setSentimentIndex(0);
+        setStandardizedQuestionIdx(0);
+        setResponse(merged.response);
+        setFollowUpText(merged.followUpText);
+      } else if (merged.sentimentIndex !== undefined) {
+        setCurrentIndex(0);
+        setSentimentIndex(merged.sentimentIndex);
+        setStandardizedQuestionIdx(0);
+        setResponse(merged.response);
+        setFollowUpText('');
+      } else if (merged.standardizedIdx !== undefined) {
+        setCurrentIndex(0);
+        setSentimentIndex(0);
+        setStandardizedQuestionIdx(merged.standardizedIdx);
+        setResponse(merged.response);
+        setFollowUpText('');
+      }
+    },
+    [
+      sectionOrder,
+      allQuestions,
+      sentimentQuestions,
+      standardizedQuestions,
+      answeredMap,
+      followUpMap,
+      sentimentMap,
+      standardizedMap,
+    ]
+  );
+
+  const toggleFlagForReview = (hint: ResumeHint) => {
+    const k = resumeHintKey(hint);
+    setFlaggedForReview((prev) => {
+      const i = prev.findIndex((h) => resumeHintKey(h) === k);
+      if (i >= 0) return prev.filter((_, j) => j !== i);
+      return [...prev, hint];
+    });
+  };
+
   const submitAnswer = async () => {
-    if (response === null || !responseId || !allQuestions[currentIndex]) return;
+    if (!responseId || !allQuestions[currentIndex]) return;
     const q = allQuestions[currentIndex];
     const qId = q.id;
+    const hint: ResumeHint = { phase: 'sensory', questionId: qId };
+    const isFlaggedHere = flaggedForReview.some((h) => resumeHintKey(h) === resumeHintKey(hint));
+    if (response === null) {
+      if (!isFlaggedHere) return;
+      setSubmitting(true);
+      try {
+        if (currentIndex + 1 >= allQuestions.length) {
+          advanceToNextSection();
+        } else {
+          const nextIdx = currentIndex + 1;
+          setCurrentIndex(nextIdx);
+          const nextQ = allQuestions[nextIdx];
+          setResponse(answeredMap[nextQ.id] ?? null);
+          setFollowUpText(nextQ?.allowFollowUp ? (followUpMap[nextQ.id] ?? '') : '');
+        }
+      } catch (err: any) {
+        setError(err.message || 'Failed to save answer');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
     setSubmitting(true);
     try {
       await api(`/questionnaire/${responseId}/answer`, {
@@ -263,8 +604,29 @@ export default function Questionnaire() {
   };
 
   const submitSentiment = async () => {
-    if (response === null || !responseId || !sentimentQuestions || !sentimentQuestions[sentimentIndex]) return;
+    if (!responseId || !sentimentQuestions || !sentimentQuestions[sentimentIndex]) return;
     const sq = sentimentQuestions[sentimentIndex];
+    const hint: ResumeHint = { phase: 'sentiment', questionId: sq.id };
+    const isFlaggedHere = flaggedForReview.some((h) => resumeHintKey(h) === resumeHintKey(hint));
+    if (response === null) {
+      if (!isFlaggedHere) return;
+      setSubmitting(true);
+      try {
+        const nextIdx = sentimentIndex + 1;
+        if (nextIdx >= sentimentQuestions.length) {
+          advanceToNextSection(sentimentMap);
+        } else {
+          setSentimentIndex(nextIdx);
+          const nextSq = sentimentQuestions[nextIdx];
+          setResponse(sentimentMap[nextSq.id] ?? null);
+        }
+      } catch (err: any) {
+        setError(err.message || 'Failed to save');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
     const updatedMap = { ...sentimentMap, [sq.id]: response };
     setSentimentMap(updatedMap);
     setSubmitting(true);
@@ -272,8 +634,9 @@ export default function Questionnaire() {
       if (sentimentIndex + 1 >= sentimentQuestions.length) {
         advanceToNextSection(updatedMap);
       } else {
-        setSentimentIndex((i) => i + 1);
-        const nextSq = sentimentQuestions[sentimentIndex + 1];
+        const nextIdx = sentimentIndex + 1;
+        setSentimentIndex(nextIdx);
+        const nextSq = sentimentQuestions[nextIdx];
         setResponse(updatedMap[nextSq.id] ?? null);
       }
     } catch (err: any) {
@@ -284,11 +647,32 @@ export default function Questionnaire() {
   };
 
   async function submitStandardizedInner() {
-    if (response === null || !responseId || !currentSection || !isStandardizedSection) return;
+    if (!responseId || !currentSection || !isStandardizedSection) return;
     const aid = currentSection;
     const qs = standardizedQuestions[aid] || [];
     const sq = qs[standardizedQuestionIdx];
     if (!sq) return;
+    const hint: ResumeHint = { phase: 'standardized', assessmentId: aid, questionId: sq.id };
+    const isFlaggedHere = flaggedForReview.some((h) => resumeHintKey(h) === resumeHintKey(hint));
+    if (response === null) {
+      if (!isFlaggedHere) return;
+      setSubmitting(true);
+      try {
+        const isLastQuestion = standardizedQuestionIdx + 1 >= qs.length;
+        if (isLastQuestion) {
+          advanceToNextSection(undefined, standardizedMap);
+        } else {
+          const nextQ = qs[standardizedQuestionIdx + 1];
+          setStandardizedQuestionIdx((i) => i + 1);
+          setResponse(standardizedMap[aid]?.[nextQ.id] ?? null);
+        }
+      } catch (err: any) {
+        setError(err.message || 'Failed to save');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
     const updatedMap = { ...standardizedMap };
     if (!updatedMap[aid]) updatedMap[aid] = {};
     updatedMap[aid] = { ...updatedMap[aid], [sq.id]: response };
@@ -316,13 +700,20 @@ export default function Questionnaire() {
   }
 
   const submitStandardized = async () => {
-    if (response === null || !responseId || !currentSection || !isStandardizedSection) return;
+    if (!responseId || !currentSection || !isStandardizedSection) return;
     const aid = currentSection;
     const qs = standardizedQuestions[aid] || [];
     const sq = qs[standardizedQuestionIdx];
     if (!sq) return;
+    const hint: ResumeHint = { phase: 'standardized', assessmentId: aid, questionId: sq.id };
+    const isFlaggedHere = flaggedForReview.some((h) => resumeHintKey(h) === resumeHintKey(hint));
+    if (response === null && !isFlaggedHere) return;
     const riskKey = `${aid}:${sq.id}`;
-    if (isHighRiskStandardized(aid, sq.id, response) && !riskAckedRef.current.has(riskKey)) {
+    if (
+      response !== null &&
+      isHighRiskStandardized(aid, sq.id, response) &&
+      !riskAckedRef.current.has(riskKey)
+    ) {
       setRiskGate({
         riskKey,
         onConfirm: () => {
@@ -369,7 +760,11 @@ export default function Questionnaire() {
       idx++;
     }
     pendingCompleteRef.current = { sentiment: sentimentData ?? sentimentMap, standardized: stdMap };
-    setCompletionOpen(true);
+    if (flaggedForReview.length > 0) {
+      setFlaggedReviewOpen(true);
+    } else {
+      setCompletionOpen(true);
+    }
   };
 
   const flushComplete = async (feedback?: { note?: string; confusingSection?: string }) => {
@@ -392,6 +787,7 @@ export default function Questionnaire() {
       });
       try {
         localStorage.removeItem(`ss:qq-draft:${responseId}`);
+        localStorage.removeItem(`ss:qq-resume-later:${responseId}`);
       } catch {
         /* ignore */
       }
@@ -439,6 +835,30 @@ export default function Questionnaire() {
       sections={feedbackSectionOptions}
       onSkip={() => flushComplete()}
       onSubmit={(fb) => flushComplete(fb)}
+    />
+  ) : null;
+
+  const flaggedReviewModalEl = flaggedReviewOpen ? (
+    <FlaggedReviewModal
+      title={t('questionnaire.flaggedReviewTitle')}
+      intro={t('questionnaire.flaggedReviewIntro', { count: flaggedForReview.length })}
+      onReviewFlagged={() => {
+        const first = flaggedForReview[0];
+        if (first) goToResumeHint(first);
+        setFlaggedReviewOpen(false);
+      }}
+      onContinueFinish={() => {
+        setFlaggedReviewOpen(false);
+        setCompletionOpen(true);
+      }}
+      onClearAndFinish={() => {
+        setFlaggedForReview([]);
+        setFlaggedReviewOpen(false);
+        setCompletionOpen(true);
+      }}
+      reviewLabel={t('questionnaire.flaggedReviewReview')}
+      continueLabel={t('questionnaire.flaggedReviewContinue')}
+      clearLabel={t('questionnaire.flaggedReviewClear')}
     />
   ) : null;
 
@@ -517,11 +937,26 @@ export default function Questionnaire() {
     if (stdQ) {
       const options = Array.from({ length: stdQ.max - stdQ.min + 1 }, (_, i) => stdQ.min + i);
       const itemHint = hintForStandardizedItem(stdQ.id);
+      const hintStd: ResumeHint = { phase: 'standardized', assessmentId: aid, questionId: stdQ.id };
+      const isFlaggedStd = flaggedForReview.some((h) => resumeHintKey(h) === resumeHintKey(hintStd));
       return (
         <>
           {riskModalEl}
           {completionModalEl}
+          {flaggedReviewModalEl}
           <div className={styles.page} role="main">
+            <nav className={`${styles.topBar} ${styles.topBarSingle}`} aria-label={t('questionnaire.leaveNav')}>
+              <button
+                type="button"
+                className={styles.topBarButton}
+                onClick={() => {
+                  flushDraftNow();
+                  navigate('/dashboard');
+                }}
+              >
+                {t('questionnaire.backToDashboard')}
+              </button>
+            </nav>
             <div className={styles.srLive} aria-live="polite">
               {sectionAnnounce}
             </div>
@@ -580,7 +1015,7 @@ export default function Questionnaire() {
                     type="radio"
                     name="standardized"
                     value={n}
-                    checked={response === n}
+                    checked={scaleOptionChecked(response, n)}
                     onChange={() => setResponse(n)}
                   />
                   <span className={styles.optionNum}>{n}</span>
@@ -588,50 +1023,63 @@ export default function Questionnaire() {
                 </label>
               ))}
             </div>
-            <div className={`${styles.actions} ${styles.actionsSticky}`}>
-              {standardizedQuestionIdx > 0 || currentSectionIndex > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (standardizedQuestionIdx > 0) {
-                      const prevQ = stdQs[standardizedQuestionIdx - 1];
-                      setStandardizedQuestionIdx((i) => i - 1);
-                      setResponse(standardizedMap[aid]?.[prevQ.id] ?? null);
-                    } else {
-                      const prevSection = sectionOrder[currentSectionIndex - 1];
-                      setCurrentSectionIndex((i) => i - 1);
-                      if (prevSection === 'sentiment' && sentimentQuestions && sentimentQuestions.length > 0) {
-                        setSentimentIndex(sentimentQuestions.length - 1);
-                        setResponse(sentimentMap[sentimentQuestions[sentimentQuestions.length - 1].id] ?? null);
-                      } else if (prevSection === 'sensory' && allQuestions.length > 0) {
-                        setCurrentIndex(allQuestions.length - 1);
-                        const prevQ = allQuestions[allQuestions.length - 1];
-                        setResponse(answeredMap[prevQ.id] ?? null);
-                        setFollowUpText(prevQ.allowFollowUp ? (followUpMap[prevQ.id] ?? '') : '');
-                      } else if (STANDARDIZED_IDS.includes(prevSection as typeof STANDARDIZED_IDS[number])) {
-                        const prevQs = standardizedQuestions[prevSection] || [];
-                        setStandardizedQuestionIdx(prevQs.length - 1);
-                        const prevQ = prevQs[prevQs.length - 1];
-                        setResponse(prevQ ? (standardizedMap[prevSection]?.[prevQ.id] ?? null) : null);
-                      }
-                    }
-                  }}
-                  className={styles.secondary}
-                >
-                  {t('questionnaire.back')}
-                </button>
-              ) : null}
+            <div className={styles.questionCardTools}>
               <button
-                onClick={submitStandardized}
-                disabled={response === null || submitting}
-                className={styles.primary}
+                type="button"
+                className={isFlaggedStd ? `${styles.flagToggle} ${styles.flagToggleActive}` : styles.flagToggle}
+                aria-pressed={isFlaggedStd}
+                onClick={() => toggleFlagForReview(hintStd)}
               >
-                {submitting
-                  ? t('questionnaire.saving')
-                  : standardizedQuestionIdx + 1 >= stdQs.length
-                    ? t('questionnaire.complete')
-                    : t('questionnaire.next')}
+                <FlagIcon filled={isFlaggedStd} className={styles.flagToggleIcon} />
+                {isFlaggedStd ? t('questionnaire.flaggedForReview') : t('questionnaire.flagForReview')}
               </button>
+            </div>
+            <div className={`${styles.actions} ${styles.actionsSticky}`}>
+              <div className={styles.actionsNav}>
+                {standardizedQuestionIdx > 0 || currentSectionIndex > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (standardizedQuestionIdx > 0) {
+                        const prevQ = stdQs[standardizedQuestionIdx - 1];
+                        setStandardizedQuestionIdx((i) => i - 1);
+                        setResponse(standardizedMap[aid]?.[prevQ.id] ?? null);
+                      } else {
+                        const prevSection = sectionOrder[currentSectionIndex - 1];
+                        setCurrentSectionIndex((i) => i - 1);
+                        if (prevSection === 'sentiment' && sentimentQuestions && sentimentQuestions.length > 0) {
+                          setSentimentIndex(sentimentQuestions.length - 1);
+                          setResponse(sentimentMap[sentimentQuestions[sentimentQuestions.length - 1].id] ?? null);
+                        } else if (prevSection === 'sensory' && allQuestions.length > 0) {
+                          setCurrentIndex(allQuestions.length - 1);
+                          const prevQ = allQuestions[allQuestions.length - 1];
+                          setResponse(answeredMap[prevQ.id] ?? null);
+                          setFollowUpText(prevQ.allowFollowUp ? (followUpMap[prevQ.id] ?? '') : '');
+                        } else if (STANDARDIZED_IDS.includes(prevSection as typeof STANDARDIZED_IDS[number])) {
+                          const prevQs = standardizedQuestions[prevSection] || [];
+                          setStandardizedQuestionIdx(prevQs.length - 1);
+                          const prevQ = prevQs[prevQs.length - 1];
+                          setResponse(prevQ ? (standardizedMap[prevSection]?.[prevQ.id] ?? null) : null);
+                        }
+                      }
+                    }}
+                    className={styles.secondary}
+                  >
+                    {t('questionnaire.back')}
+                  </button>
+                ) : null}
+                <button
+                  onClick={submitStandardized}
+                  disabled={(response === null && !isFlaggedStd) || submitting}
+                  className={styles.primary}
+                >
+                  {submitting
+                    ? t('questionnaire.saving')
+                    : standardizedQuestionIdx + 1 >= stdQs.length
+                      ? t('questionnaire.complete')
+                      : t('questionnaire.next')}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -642,11 +1090,160 @@ export default function Questionnaire() {
 
   if (inSentimentPhase && sq) {
     const sentimentOptions = Array.from({ length: sq.max - sq.min + 1 }, (_, i) => sq.min + i);
+    const hintSent: ResumeHint = { phase: 'sentiment', questionId: sq.id };
+    const isFlaggedSent = flaggedForReview.some((h) => resumeHintKey(h) === resumeHintKey(hintSent));
     return (
       <>
         {riskModalEl}
         {completionModalEl}
+        {flaggedReviewModalEl}
         <div className={styles.page} role="main">
+          <nav className={`${styles.topBar} ${styles.topBarSingle}`} aria-label={t('questionnaire.leaveNav')}>
+            <button
+              type="button"
+              className={styles.topBarButton}
+              onClick={() => {
+                flushDraftNow();
+                navigate('/dashboard');
+              }}
+            >
+              {t('questionnaire.backToDashboard')}
+            </button>
+          </nav>
+          <div className={styles.srLive} aria-live="polite">
+            {sectionAnnounce}
+          </div>
+          {!online ? (
+            <div className={styles.offlineBanner} role="status">
+              {t('questionnaire.offlineBanner')}
+            </div>
+          ) : null}
+          <div className={styles.progressBar}>
+            <div
+              className={styles.progressFill}
+              style={{ width: `${(currentStep / totalSteps) * 100}%` }}
+            />
+          </div>
+          <p className={styles.progressText}>
+            {t('questionnaire.sectionXofY', {
+              current: currentSectionIndex + 1,
+              total: Math.max(activeSectionsCount, 1),
+            })}{' '}
+            · {t('questionnaire.moodXofY', { current: sentimentIndex + 1, total: sentimentQuestions.length })} ·{' '}
+            {t('questionnaire.stepXofY', { current: currentStep, total: totalSteps })}
+          </p>
+        <div className={styles.card}>
+          <div className={styles.sectionHeader}>
+            <span className={styles.sectionLabel}>Mood Assessment</span>
+          </div>
+          <h2 className={styles.question}>{sq.questionText}</h2>
+          <p className={styles.helpText}>This helps us understand your emotional state. Your responses are confidential.</p>
+          <div className={styles.scale}>
+            {sentimentOptions.map((n) => (
+              <label key={n} className={styles.option}>
+                <input
+                  type="radio"
+                  name="sentiment"
+                  value={n}
+                  checked={scaleOptionChecked(response, n)}
+                  onChange={() => setResponse(n)}
+                />
+                <span className={styles.optionNum}>{n}</span>
+                <span className={styles.optionLabel}>{sq.scale[n - sq.min]}</span>
+              </label>
+            ))}
+          </div>
+          <div className={styles.questionCardTools}>
+            <button
+              type="button"
+              className={isFlaggedSent ? `${styles.flagToggle} ${styles.flagToggleActive}` : styles.flagToggle}
+              aria-pressed={isFlaggedSent}
+              onClick={() => toggleFlagForReview(hintSent)}
+            >
+              <FlagIcon filled={isFlaggedSent} className={styles.flagToggleIcon} />
+              {isFlaggedSent ? t('questionnaire.flaggedForReview') : t('questionnaire.flagForReview')}
+            </button>
+          </div>
+          <div className={`${styles.actions} ${styles.actionsSticky}`}>
+            <div className={styles.actionsNav}>
+              {sentimentIndex > 0 || currentSectionIndex > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (sentimentIndex > 0) {
+                      const prevIdx = sentimentIndex - 1;
+                      setSentimentIndex(prevIdx);
+                      const prevSq = sentimentQuestions![prevIdx];
+                      setResponse(sentimentMap[prevSq.id] ?? null);
+                    } else {
+                      const prevSection = sectionOrder[currentSectionIndex - 1];
+                      setCurrentSectionIndex((i) => i - 1);
+                      if (prevSection === 'sensory' && allQuestions.length > 0) {
+                        setCurrentIndex(allQuestions.length - 1);
+                        const prevQ = allQuestions[allQuestions.length - 1];
+                        setResponse(answeredMap[prevQ.id] ?? null);
+                        setFollowUpText(prevQ.allowFollowUp ? (followUpMap[prevQ.id] ?? '') : '');
+                      } else if (STANDARDIZED_IDS.includes(prevSection as typeof STANDARDIZED_IDS[number])) {
+                        const prevQs = standardizedQuestions[prevSection] || [];
+                        setStandardizedQuestionIdx(prevQs.length - 1);
+                        const prevQ = prevQs[prevQs.length - 1];
+                        setResponse(prevQ ? (standardizedMap[prevSection]?.[prevQ.id] ?? null) : null);
+                        setFollowUpText('');
+                      }
+                    }
+                  }}
+                  className={styles.secondary}
+                >
+                  {t('questionnaire.back')}
+                </button>
+              ) : null}
+              <button
+                onClick={submitSentiment}
+                disabled={(response === null && !isFlaggedSent) || submitting}
+                className={styles.primary}
+              >
+                {submitting
+                  ? t('questionnaire.saving')
+                  : sentimentIndex + 1 >= sentimentQuestions.length
+                    ? t('questionnaire.complete')
+                    : t('questionnaire.next')}
+              </button>
+            </div>
+          </div>
+        </div>
+        </div>
+      </>
+    );
+  }
+
+  const q = allQuestions[currentIndex];
+  const hintSensory: ResumeHint = { phase: 'sensory', questionId: q.id };
+  const isFlaggedSensory = flaggedForReview.some((h) => resumeHintKey(h) === resumeHintKey(hintSensory));
+  const prevQ = currentIndex > 0 ? allQuestions[currentIndex - 1] : null;
+  const isNewCategory = !prevQ || prevQ.category !== q.category;
+  const categoryLabel = sensoryCategoryDisplayLabel(t, q.category);
+  const scaleLabels =
+    SENSORY_SCALE_PRESET_LABELS[q.scalePreset || 'LIKERT'] ?? SENSORY_SCALE_PRESET_LABELS.LIKERT;
+  const options = q.allowNotApplicable ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5];
+
+  return (
+    <>
+      {riskModalEl}
+      {completionModalEl}
+      {flaggedReviewModalEl}
+      <div className={styles.page} role="main">
+        <nav className={`${styles.topBar} ${styles.topBarSingle}`} aria-label={t('questionnaire.leaveNav')}>
+          <button
+            type="button"
+            className={styles.topBarButton}
+            onClick={() => {
+              flushDraftNow();
+              navigate('/dashboard');
+            }}
+          >
+            {t('questionnaire.backToDashboard')}
+          </button>
+        </nav>
         <div className={styles.srLive} aria-live="polite">
           {sectionAnnounce}
         </div>
@@ -666,99 +1263,11 @@ export default function Questionnaire() {
             current: currentSectionIndex + 1,
             total: Math.max(activeSectionsCount, 1),
           })}{' '}
-          · {t('questionnaire.moodXofY', { current: sentimentIndex + 1, total: sentimentQuestions.length })} ·{' '}
+          · {t('questionnaire.sensoryProgress', { current: currentIndex + 1, total: allQuestions.length })} ·{' '}
           {t('questionnaire.stepXofY', { current: currentStep, total: totalSteps })}
         </p>
+
         <div className={styles.card}>
-          <div className={styles.sectionHeader}>
-            <span className={styles.sectionLabel}>Mood Assessment</span>
-          </div>
-          <h2 className={styles.question}>{sq.questionText}</h2>
-          <p className={styles.helpText}>This helps us understand your emotional state. Your responses are confidential.</p>
-          <div className={styles.scale}>
-            {sentimentOptions.map((n) => (
-              <label key={n} className={styles.option}>
-                <input
-                  type="radio"
-                  name="sentiment"
-                  value={n}
-                  checked={response === n}
-                  onChange={() => setResponse(n)}
-                />
-                <span className={styles.optionNum}>{n}</span>
-                <span className={styles.optionLabel}>{sq.scale[n - sq.min]}</span>
-              </label>
-            ))}
-          </div>
-          <div className={`${styles.actions} ${styles.actionsSticky}`}>
-            {sentimentIndex > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  const prevIdx = sentimentIndex - 1;
-                  setSentimentIndex(prevIdx);
-                  const prevSq = sentimentQuestions[prevIdx];
-                  setResponse(sentimentMap[prevSq.id] ?? null);
-                }}
-                className={styles.secondary}
-              >
-                {t('questionnaire.back')}
-              </button>
-            )}
-            <button
-              onClick={submitSentiment}
-              disabled={response === null || submitting}
-              className={styles.primary}
-            >
-              {submitting
-                ? t('questionnaire.saving')
-                : sentimentIndex + 1 >= sentimentQuestions.length
-                  ? t('questionnaire.complete')
-                  : t('questionnaire.next')}
-            </button>
-          </div>
-        </div>
-      </div>
-      </>
-    );
-  }
-
-  const q = allQuestions[currentIndex];
-  const prevQ = currentIndex > 0 ? allQuestions[currentIndex - 1] : null;
-  const isNewCategory = !prevQ || prevQ.category !== q.category;
-  const scaleLabels =
-    SENSORY_SCALE_PRESET_LABELS[q.scalePreset || 'LIKERT'] ?? SENSORY_SCALE_PRESET_LABELS.LIKERT;
-  const options = q.allowNotApplicable ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5];
-
-  return (
-    <>
-      {riskModalEl}
-      {completionModalEl}
-      <div className={styles.page} role="main">
-      <div className={styles.srLive} aria-live="polite">
-        {sectionAnnounce}
-      </div>
-      {!online ? (
-        <div className={styles.offlineBanner} role="status">
-          {t('questionnaire.offlineBanner')}
-        </div>
-      ) : null}
-      <div className={styles.progressBar}>
-        <div
-          className={styles.progressFill}
-          style={{ width: `${(currentStep / totalSteps) * 100}%` }}
-        />
-      </div>
-      <p className={styles.progressText}>
-        {t('questionnaire.sectionXofY', {
-          current: currentSectionIndex + 1,
-          total: Math.max(activeSectionsCount, 1),
-        })}{' '}
-        · {t('questionnaire.sensoryProgress', { current: currentIndex + 1, total: allQuestions.length })} ·{' '}
-        {t('questionnaire.stepXofY', { current: currentStep, total: totalSteps })}
-      </p>
-
-      <div className={styles.card}>
         {error && (
           <div className={styles.errorBanner}>
             {error}
@@ -767,12 +1276,12 @@ export default function Questionnaire() {
         )}
         {isNewCategory && (
           <div className={styles.sectionHeader}>
-            <span className={styles.sectionLabel}>{q.category}</span>
+            <span className={styles.sectionLabel}>{categoryLabel}</span>
           </div>
         )}
         <h2 className={styles.question}>{q.questionText}</h2>
         {q.helpText && <p className={styles.helpText}>{q.helpText}</p>}
-        <p className={styles.category}>{q.category}</p>
+        <p className={styles.category}>{categoryLabel}</p>
 
         <div className={styles.scale}>
           {options.map((n) => (
@@ -781,7 +1290,7 @@ export default function Questionnaire() {
                 type="radio"
                 name="response"
                 value={n}
-                checked={response === n}
+                checked={scaleOptionChecked(response, n)}
                 onChange={() => setResponse(n)}
               />
               <span className={styles.optionNum}>{n}</span>
@@ -810,35 +1319,65 @@ export default function Questionnaire() {
           </div>
         )}
 
-        <div className={`${styles.actions} ${styles.actionsSticky}`}>
-          {currentIndex > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                const prevQ = allQuestions[currentIndex - 1];
-                setCurrentIndex((i) => i - 1);
-                setResponse(answeredMap[prevQ.id] ?? null);
-                setFollowUpText(prevQ.allowFollowUp ? (followUpMap[prevQ.id] ?? '') : '');
-              }}
-              className={styles.secondary}
-            >
-              {t('questionnaire.back')}
-            </button>
-          )}
+        <div className={styles.questionCardTools}>
           <button
-            onClick={submitAnswer}
-            disabled={response === null || submitting}
-            className={styles.primary}
+            type="button"
+            className={isFlaggedSensory ? `${styles.flagToggle} ${styles.flagToggleActive}` : styles.flagToggle}
+            aria-pressed={isFlaggedSensory}
+            onClick={() => toggleFlagForReview(hintSensory)}
           >
-            {submitting
-              ? t('questionnaire.saving')
-              : currentIndex + 1 >= allQuestions.length
-                ? t('questionnaire.complete')
-                : t('questionnaire.next')}
+            <FlagIcon filled={isFlaggedSensory} className={styles.flagToggleIcon} />
+            {isFlaggedSensory ? t('questionnaire.flaggedForReview') : t('questionnaire.flagForReview')}
           </button>
         </div>
+
+        <div className={`${styles.actions} ${styles.actionsSticky}`}>
+          <div className={styles.actionsNav}>
+            {currentIndex > 0 || currentSectionIndex > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (currentIndex > 0) {
+                    const prevQ = allQuestions[currentIndex - 1];
+                    setCurrentIndex((i) => i - 1);
+                    setResponse(answeredMap[prevQ.id] ?? null);
+                    setFollowUpText(prevQ.allowFollowUp ? (followUpMap[prevQ.id] ?? '') : '');
+                  } else {
+                    const prevSection = sectionOrder[currentSectionIndex - 1];
+                    setCurrentSectionIndex((i) => i - 1);
+                    if (prevSection === 'sentiment' && sentimentQuestions && sentimentQuestions.length > 0) {
+                      setSentimentIndex(sentimentQuestions.length - 1);
+                      setResponse(sentimentMap[sentimentQuestions[sentimentQuestions.length - 1].id] ?? null);
+                      setFollowUpText('');
+                    } else if (STANDARDIZED_IDS.includes(prevSection as typeof STANDARDIZED_IDS[number])) {
+                      const prevQs = standardizedQuestions[prevSection] || [];
+                      setStandardizedQuestionIdx(prevQs.length - 1);
+                      const prevStdQ = prevQs[prevQs.length - 1];
+                      setResponse(prevStdQ ? (standardizedMap[prevSection]?.[prevStdQ.id] ?? null) : null);
+                      setFollowUpText('');
+                    }
+                  }
+                }}
+                className={styles.secondary}
+              >
+                {t('questionnaire.back')}
+              </button>
+            ) : null}
+            <button
+              onClick={submitAnswer}
+              disabled={(response === null && !isFlaggedSensory) || submitting}
+              className={styles.primary}
+            >
+              {submitting
+                ? t('questionnaire.saving')
+                : currentIndex + 1 >= allQuestions.length
+                  ? t('questionnaire.complete')
+                  : t('questionnaire.next')}
+            </button>
+          </div>
+        </div>
+        </div>
       </div>
-    </div>
     </>
   );
 }

@@ -15,6 +15,8 @@ export interface User {
   firstName: string;
   lastName: string;
   role: 'PATIENT' | 'THERAPIST' | 'ADMIN';
+  profileImageUrl?: string | null;
+  updatedAt?: string;
   patientProfile?: PatientProfileSummary | null;
   therapistProfile?: { id: string } | null;
 }

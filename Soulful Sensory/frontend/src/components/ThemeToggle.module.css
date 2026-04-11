@@ -1,0 +1,44 @@
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 2px solid var(--theme-toggle-border, rgba(255, 255, 255, 0.45));
+  border-radius: var(--radius);
+  background: var(--theme-toggle-bg, rgba(255, 255, 255, 0.15));
+  color: var(--theme-toggle-icon, white);
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, transform 0.15s;
+  flex-shrink: 0;
+}
+
+.toggle:hover {
+  background: var(--theme-toggle-bg-hover, rgba(255, 255, 255, 0.28));
+  border-color: var(--theme-toggle-border-hover, rgba(255, 255, 255, 0.65));
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--primary-light);
+  outline-offset: 2px;
+}
+
+.toggle:active {
+  transform: scale(0.96);
+}
+
+.icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  display: block;
+}
+
+/* Standalone (e.g. login page): dark icon on light panel */
+.auth {
+  --theme-toggle-border: color-mix(in srgb, var(--primary) 45%, var(--border));
+  --theme-toggle-border-hover: var(--primary);
+  --theme-toggle-bg: color-mix(in srgb, var(--accent-soft) 80%, var(--bg-card));
+  --theme-toggle-bg-hover: color-mix(in srgb, var(--primary) 12%, var(--bg-card));
+  --theme-toggle-icon: var(--text);
+}

@@ -1,10 +1,20 @@
 .page {
+  position: relative;
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 50%, #bbf7d0 100%);
+  background-color: var(--bg-solid);
+  background-image: var(--bg);
+  background-attachment: fixed;
+}
+
+.themeCorner {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 2;
 }
 
 .card {
@@ -54,13 +64,13 @@
 .form input:focus {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 0.2rem rgba(110, 231, 183, 0.25);
+  box-shadow: var(--focus-ring);
 }
 
 .form select:focus {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 0.2rem rgba(110, 231, 183, 0.25);
+  box-shadow: var(--focus-ring);
 }
 
 .ageHint {
@@ -77,12 +87,12 @@
   border-radius: var(--radius);
   font-size: 1rem;
   font-weight: 600;
-  box-shadow: 0 4px 12px rgba(110, 231, 183, 0.25);
+  box-shadow: 0 4px 12px var(--btn-glow);
 }
 
 .form button:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(110, 231, 183, 0.3);
+  box-shadow: 0 6px 16px var(--btn-glow);
 }
 
 .form button:disabled {
@@ -91,8 +101,8 @@
 }
 
 .error {
-  background: #fee;
-  color: #c00;
+  background: var(--error-bg);
+  color: var(--error);
   padding: 0.5rem;
   border-radius: var(--radius);
   font-size: 0.9rem;

@@ -5,6 +5,23 @@ import { useAuth } from '../hooks/useAuth';
 import { api } from '../api/client';
 import styles from './Dashboard.module.css';
 
+const RESUME_LATER_PREFIX = 'ss:qq-resume-later:';
+
+function scanResumeLaterIds(): string[] {
+  const ids: string[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith(RESUME_LATER_PREFIX) && localStorage.getItem(k) === '1') {
+        ids.push(k.slice(RESUME_LATER_PREFIX.length));
+      }
+    }
+  } catch {
+    /* private mode / quota */
+  }
+  return ids;
+}
+
 interface Report {
   id: string;
   createdAt: string;
@@ -17,9 +34,11 @@ export default function Dashboard() {
   const [reports, setReports] = useState<Report[]>([]);
   const [codes, setCodes] = useState<{ id: string; code: string; usedAt: string | null }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [resumeQuestionnaireIds, setResumeQuestionnaireIds] = useState<string[]>(() => scanResumeLaterIds());
 
   useEffect(() => {
     if (user?.role !== 'PATIENT') return;
+    setResumeQuestionnaireIds(scanResumeLaterIds());
     Promise.all([
       api<Report[]>('/reports'),
       api<{ id: string; code: string; usedAt: string | null }[]>('/codes/my'),
@@ -48,6 +67,30 @@ export default function Dashboard() {
           {t('dashboard.paymentSuccess')}
         </div>
       )}
+      {resumeQuestionnaireIds.map((responseId) => (
+        <div key={responseId} className={styles.resumeLaterBanner} role="status">
+          <p className={styles.resumeLaterText}>{t('dashboard.questionnaireResumePrompt')}</p>
+          <div className={styles.resumeLaterActions}>
+            <Link to={`/questionnaire/${responseId}`} className={styles.resumeLaterLink}>
+              {t('dashboard.questionnaireResumeContinue')}
+            </Link>
+            <button
+              type="button"
+              className={styles.resumeLaterDismiss}
+              onClick={() => {
+                try {
+                  localStorage.removeItem(`${RESUME_LATER_PREFIX}${responseId}`);
+                } catch {
+                  /* ignore */
+                }
+                setResumeQuestionnaireIds(scanResumeLaterIds());
+              }}
+            >
+              {t('dashboard.questionnaireResumeDismiss')}
+            </button>
+          </div>
+        </div>
+      ))}
       <section className={styles.section}>
         <h2>{t('dashboard.yourReports')}</h2>
         {loading ? (

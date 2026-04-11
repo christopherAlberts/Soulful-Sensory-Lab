@@ -212,8 +212,8 @@
 .badgePending {
   display: inline-block;
   padding: 0.25rem 0.5rem;
-  background: #dcfce7;
-  color: #5cb85c;
+  background: var(--success-bg);
+  color: var(--success-text);
   border-radius: 6px;
   font-size: 0.8rem;
 }

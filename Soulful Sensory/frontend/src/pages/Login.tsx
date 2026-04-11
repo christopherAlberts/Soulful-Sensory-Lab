@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import styles from './Auth.module.css';
+import ThemeToggle from '../components/ThemeToggle';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -32,6 +33,9 @@ export default function Login() {
 
   return (
     <div className={styles.page}>
+      <div className={styles.themeCorner}>
+        <ThemeToggle variant="auth" />
+      </div>
       <div className={styles.card}>
         <h1>Soulful Sensory Lab</h1>
         <p className={styles.subtitle}>Sign in to your account</p>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useState, useRef, useSyncExternalStore } from 'react';
 import {
   ReactFlow,
   Controls,
@@ -18,6 +18,7 @@ import { buildReportGraph } from '../../utils/reportGraphBuilder';
 import { getLayoutedElements } from '../../utils/getLayoutedElements';
 import { getRadialLayout } from '../../utils/getRadialLayout';
 import type { GraphNodeData } from '../../utils/reportGraphBuilder';
+import { isDarkTheme, subscribeTheme } from '../../theme';
 import styles from './ReportGraph.module.css';
 
 const nodeTypes = { default: ReportGraphNode };
@@ -65,7 +66,7 @@ function ReportGraphInner({ report }: ReportGraphProps) {
   const [viewPreset, setViewPreset] = useState<'all' | 'clinical' | 'sensory' | 'recommendations'>('all');
   const [searchText, setSearchText] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
-  const [darkMode, setDarkMode] = useState(false);
+  const graphDark = useSyncExternalStore(subscribeTheme, isDarkTheme, () => false);
   const [storyStep, setStoryStep] = useState<number | null>(null);
   const { fitView, getNodes, getEdges } = useReactFlow();
 
@@ -160,24 +161,24 @@ function ReportGraphInner({ report }: ReportGraphProps) {
   const handleExportPng = useCallback(() => {
     const el = document.querySelector('.react-flow');
     if (!el) return;
-    toPng(el as HTMLElement, { backgroundColor: darkMode ? '#1e293b' : '#f8fafc' }).then((dataUrl) => {
+    toPng(el as HTMLElement, { backgroundColor: graphDark ? '#1a2420' : '#f8fafc' }).then((dataUrl) => {
       const a = document.createElement('a');
       a.href = dataUrl;
       a.download = 'report-graph.png';
       a.click();
     });
-  }, [darkMode]);
+  }, [graphDark]);
 
   const handleExportSvg = useCallback(() => {
     const el = document.querySelector('.react-flow');
     if (!el) return;
-    toSvg(el as HTMLElement, { backgroundColor: darkMode ? '#1e293b' : '#f8fafc' }).then((dataUrl) => {
+    toSvg(el as HTMLElement, { backgroundColor: graphDark ? '#1a2420' : '#f8fafc' }).then((dataUrl) => {
       const a = document.createElement('a');
       a.href = dataUrl;
       a.download = 'report-graph.svg';
       a.click();
     });
-  }, [darkMode]);
+  }, [graphDark]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -227,9 +228,6 @@ function ReportGraphInner({ report }: ReportGraphProps) {
         <button type="button" className={styles.toolbarBtn} onClick={handleFitView} title="Fit view (F)">
           Fit
         </button>
-        <button type="button" className={styles.toolbarBtn} onClick={() => setDarkMode((d) => !d)}>
-          {darkMode ? '☀️' : '🌙'}
-        </button>
         <button type="button" className={styles.toolbarBtn} onClick={handleExportPng}>
           Export PNG
         </button>
@@ -240,7 +238,7 @@ function ReportGraphInner({ report }: ReportGraphProps) {
           Tour
         </button>
       </div>
-      <div className={`${styles.container} ${darkMode ? styles.containerDark : ''}`}>
+      <div className={styles.container}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -256,10 +254,10 @@ function ReportGraphInner({ report }: ReportGraphProps) {
           maxZoom={1.5}
           defaultEdgeOptions={{
             type: 'smoothstep',
-            labelBgStyle: { fill: darkMode ? 'rgba(30,41,59,0.95)' : 'rgba(255,255,255,0.95)' },
+            labelBgStyle: { fill: graphDark ? 'rgba(28,40,34,0.96)' : 'rgba(255,255,255,0.95)' },
             labelBgPadding: [6, 4] as [number, number],
             labelBgBorderRadius: 4,
-            labelStyle: { fontSize: 10, fill: darkMode ? '#94a3b8' : '#475569' },
+            labelStyle: { fontSize: 10, fill: graphDark ? '#94a3b8' : '#475569' },
           }}
         >
           <Controls />

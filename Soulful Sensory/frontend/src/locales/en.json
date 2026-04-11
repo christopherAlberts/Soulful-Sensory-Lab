@@ -6,6 +6,10 @@
     "logout": "Logout",
     "logo": "Soulful Sensory Lab"
   },
+  "theme": {
+    "useDark": "Switch to dark mode",
+    "useLight": "Switch to light mode"
+  },
   "questionnaire": {
     "sectionSensory": "Sensory profile",
     "sectionMood": "Mood assessment",
@@ -19,6 +23,21 @@
     "standardizedHelp": "Please select the option that best describes how you have felt recently.",
     "plainLanguageToggle": "Plain-language explanation (optional)",
     "offlineBanner": "You appear to be offline. Answers may not save until connection returns—stay on this page and retry if a save fails.",
+    "leaveNav": "Leave questionnaire",
+    "backToDashboard": "Back to dashboard",
+    "comeBackLater": "Come back later",
+    "previewBackToAdmin": "Back to admin",
+    "previewLeaveNav": "Leave preview questionnaire",
+    "previewResumePrompt": "You have an in-progress demo questionnaire. Continue where you left off on this device.",
+    "previewResumeContinue": "Continue demo questionnaire",
+    "previewResumeDismiss": "Dismiss",
+    "flagForReview": "Flag to revisit",
+    "flaggedForReview": "Flagged for revisit",
+    "flaggedReviewTitle": "Flagged questions",
+    "flaggedReviewIntro": "You flagged {{count}} item(s) to revisit. You can open the first one now, continue to finish, or clear flags.",
+    "flaggedReviewReview": "Go to flagged",
+    "flaggedReviewContinue": "Continue to finish",
+    "flaggedReviewClear": "Clear flags & finish",
     "back": "Back",
     "next": "Next",
     "complete": "Complete",
@@ -35,7 +54,16 @@
     "feedbackSectionPlaceholder": "Select a section (optional)",
     "feedbackSkip": "Skip and finish",
     "feedbackSubmit": "Submit & view report",
-    "loading": "Loading questionnaire…"
+    "loading": "Loading questionnaire…",
+    "sensoryCategory": {
+      "VISUAL": "Visual",
+      "AUDITORY": "Auditory",
+      "TACTILE": "Tactile",
+      "PROPRIOCEPTIVE": "Proprioceptive",
+      "VESTIBULAR": "Vestibular",
+      "OLFACTORY": "Smell",
+      "GUSTATORY": "Taste"
+    }
   },
   "dashboard": {
     "welcome": "Welcome, {{name}}",
@@ -48,7 +76,10 @@
     "available": "Available",
     "used": "Used",
     "viewProgress": "View Progress & History",
-    "paymentSuccess": "Payment successful! Your access code(s) have been sent to your email."
+    "paymentSuccess": "Payment successful! Your access code(s) have been sent to your email.",
+    "questionnaireResumePrompt": "You marked a questionnaire to finish later. Your progress is saved on this device.",
+    "questionnaireResumeContinue": "Continue questionnaire",
+    "questionnaireResumeDismiss": "Dismiss"
   },
   "progress": {
     "title": "Progress & History",
@@ -275,9 +306,6 @@
     "chartTableNormalized": "Normalized score (0–100%)",
     "backToTop": "Back to top",
     "tocSearchPlaceholder": "Filter contents…",
-    "reportThemeLight": "Light",
-    "reportThemeDark": "Dark",
-    "reportThemeContrast": "High contrast",
     "reportPackLabel": "View preset",
     "reportPackFull": "Full report",
     "reportPackClinical": "Clinical-first",

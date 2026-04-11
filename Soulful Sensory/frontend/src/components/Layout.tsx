@@ -3,18 +3,18 @@ import { useAuth } from '../hooks/useAuth';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import LanguageSelector from './LanguageSelector';
+import ThemeToggle from './ThemeToggle';
+import { useStaffProfileAvatarObjectUrl } from '../hooks/useStaffProfileAvatarObjectUrl';
 import styles from './Layout.module.css';
 
 export default function Layout() {
   const { user, logout } = useAuth();
   const { t } = useTranslation();
+  const avatarSrc = useStaffProfileAvatarObjectUrl(user);
 
   return (
     <div className={styles.layout}>
-      <header
-        className={styles.header}
-        style={{ background: 'linear-gradient(90deg, #7dd3a0 0%, #a7f3d0 50%, #bbf7d0 100%)' }}
-      >
+      <header className={styles.header}>
         <Link to="/dashboard" className={styles.logo}>
           {t('nav.logo')}
         </Link>
@@ -28,12 +28,24 @@ export default function Layout() {
             </>
           )}
           <LanguageSelector />
+          <ThemeToggle />
           <Link
             to="/profile"
             className={styles.profileNameLink}
             aria-label={t('nav.profile')}
           >
-            {user?.firstName} {user?.lastName}
+            {avatarSrc ? (
+              <img
+                src={avatarSrc}
+                alt=""
+                className={styles.navAvatar}
+                width={36}
+                height={36}
+              />
+            ) : null}
+            <span className={styles.profileNameText}>
+              {user?.firstName} {user?.lastName}
+            </span>
           </Link>
           <button onClick={logout} className={styles.logout}>
             {t('nav.logout')}

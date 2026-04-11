@@ -13,6 +13,55 @@
   color: var(--primary);
 }
 
+.previewWizardResumeBanner {
+  background: var(--accent-soft);
+  border: 1px solid var(--primary-light);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.previewWizardResumeText {
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.previewWizardResumeActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.previewWizardResumeLink {
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.previewWizardResumeLink:hover {
+  text-decoration: underline;
+}
+
+.previewWizardResumeDismiss {
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  padding: 0;
+}
+
+.previewWizardResumeDismiss:hover {
+  color: var(--text);
+}
+
 .tabDropdown {
   display: none;
 }
@@ -239,7 +288,7 @@
   border: 1px solid var(--border);
   font-size: 0.9rem;
   font-family: inherit;
-  background: var(--bg, #fff);
+  background: var(--bg-card);
   color: inherit;
   cursor: pointer;
   text-align: left;
@@ -276,8 +325,8 @@
   list-style: none;
   border-radius: var(--radius);
   border: 1px solid var(--border);
-  background: var(--bg, #fff);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-hover);
 }
 
 .orderSelectListItem {
@@ -414,6 +463,19 @@
   align-items: flex-start;
 }
 
+.previewReportLead {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+}
+
+.previewReportActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
 .previewReportBtn {
   padding: 0.6rem 1.2rem;
   background: var(--primary);
@@ -421,11 +483,32 @@
   border-radius: var(--radius);
   font-weight: 600;
   text-decoration: none;
+  border: none;
+  cursor: pointer;
+  font: inherit;
   transition: background 0.2s, transform 0.2s;
 }
 
-.previewReportBtn:hover {
+.previewReportBtn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.previewReportBtnSecondary {
+  background: transparent;
+  color: var(--primary);
+  border: 2px solid var(--primary);
+}
+
+.previewReportBtn:hover:not(:disabled) {
   background: var(--primary-dark, #0d9488);
+  transform: translateY(-1px);
+}
+
+.previewReportBtnSecondary:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--primary);
   transform: translateY(-1px);
 }
 
@@ -801,7 +884,7 @@
   font-size: 0.85rem;
   font-weight: 500;
   color: var(--text);
-  background: rgba(255, 255, 255, 0.55);
+  background: var(--surface-glass);
   padding: 0.15rem 0.5rem;
   border-radius: 999px;
 }
@@ -812,7 +895,7 @@
   gap: 0.5rem;
   padding: 0.75rem 0.85rem 0.85rem;
   border-top: 1px solid var(--border);
-  background: #f1f5f9;
+  background: var(--surface-muted);
   border-radius: 0 0 calc(var(--radius) - 2px) calc(var(--radius) - 2px);
 }
 
@@ -956,7 +1039,7 @@
   margin-top: 1rem;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-default);
   border-radius: var(--radius);
   background: var(--bg-card);
 }
@@ -973,7 +1056,7 @@
 .patientsTable td {
   text-align: left;
   padding: 0.65rem 0.85rem;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-default);
   vertical-align: top;
 }
 
@@ -985,7 +1068,7 @@
 .patientsTable .patientsTableHead,
 .patientsTable .patientsTableHead tr,
 .patientsTable .patientsTableHead th {
-  background-color: #f1f5f9 !important;
+  background-color: var(--surface-muted) !important;
   background-image: none !important;
 }
 
@@ -994,8 +1077,8 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #64748b;
-  border-bottom: 2px solid #cbd5e1;
+  color: var(--text-muted);
+  border-bottom: 2px solid var(--border-strong);
 }
 
 .patientsTable tbody tr:last-child td {
@@ -1028,7 +1111,7 @@
   padding: 0.35rem 0.5rem;
   font-size: 0.85rem;
   border-radius: var(--radius);
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-strong);
   font-family: inherit;
   max-width: 100%;
 }
@@ -1150,16 +1233,16 @@
   line-height: 1.25;
   background: var(--bg-card);
   color: var(--text-muted);
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   cursor: pointer;
   transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
 .adminEditCancelBtn:hover {
-  background: #f1f5f9;
+  background: var(--surface-muted);
   color: var(--text);
-  border-color: #94a3b8;
+  border-color: var(--text-muted);
 }
 
 .assignActions {
@@ -1414,6 +1497,12 @@
 
 /* Admin team todos (Kanban) */
 .todosKanbanCard {
+  --kanban-card-height: 5.75rem;
+  /* Fixed list viewport: same for every column (empty or full) */
+  --kanban-column-body-height: min(
+    calc(3 * var(--kanban-card-height) + 2 * 0.6rem + 2 * 0.65rem),
+    42vh
+  );
   overflow-x: hidden;
   max-width: 100%;
   min-width: 0;
@@ -1449,54 +1538,50 @@
   transform: translateY(-1px);
 }
 
-.kanbanBoard {
-  display: flex;
-  gap: 0.75rem;
-  align-items: flex-start;
-  padding-bottom: 0.5rem;
-}
-
 /*
- * Todo board only uses .kanbanBoard + .kanbanBoardScroll together.
- * Stacked columns are the default so layout works on real phones even when
- * the viewport is wide (e.g. “Request Desktop Website” or landscape).
- * Horizontal Kanban only from 1100px up.
+ * Todo board: CSS Grid so the four status columns share equal tracks and the
+ * Resolved row spans exactly the same width (no flex max-width gap vs full bleed).
+ * Below 1100px, one column per row (same as previous stacked Kanban on phones).
  */
-.kanbanBoard.kanbanBoardScroll {
-  flex-direction: column;
-  align-items: stretch;
-  overflow-x: hidden;
-  overflow-y: visible;
+.kanbanBoardWrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  -webkit-overflow-scrolling: touch;
-}
-
-.kanbanBoardScroll .kanbanColumn {
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: 100%;
-  max-width: none;
-  min-width: 0;
-  box-sizing: border-box;
+  padding-bottom: 0.5rem;
+  align-items: start;
 }
 
 @media (min-width: 1100px) {
-  .kanbanBoard.kanbanBoardScroll {
-    flex-direction: row;
-    align-items: flex-start;
-    overflow-x: auto;
-    overflow-y: visible;
+  .kanbanBoardWrap {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.kanbanBoardWrap > .kanbanColumn {
+  min-width: 0;
+  max-width: none;
+  width: 100%;
+}
+
+.kanbanColumnResolved {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 1100px) {
+  .kanbanColumnResolved .kanbanColumnBody {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 0.6rem;
+    align-content: start;
   }
 
-  .kanbanBoardScroll .kanbanColumn {
-    flex: 1;
-    min-width: 200px;
-    max-width: 280px;
-    width: auto;
-    align-self: flex-start;
+  .kanbanColumnResolved .kanbanColumnBody > .kanbanEmpty {
+    grid-column: 1 / -1;
   }
+
 }
 
 .kanbanColumn {
@@ -1508,7 +1593,8 @@
   border: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  min-height: 200px;
+  min-height: 0;
+  align-self: start;
 }
 
 /* Whole-column tints (not per-card) */
@@ -1570,6 +1656,7 @@
   border-bottom: 1px solid var(--border);
   background: var(--bg-card);
   border-radius: var(--radius) var(--radius) 0 0;
+  flex-shrink: 0;
 }
 
 .kanbanColumnTitle {
@@ -1578,6 +1665,7 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .kanbanColumnCount {
@@ -1594,7 +1682,15 @@
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-  flex: 1;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  height: var(--kanban-column-body-height);
+  min-height: var(--kanban-column-body-height);
+  max-height: var(--kanban-column-body-height);
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable;
 }
 
 .kanbanEmpty {
@@ -1609,6 +1705,10 @@
   display: flex;
   align-items: stretch;
   gap: 0.35rem;
+  box-sizing: border-box;
+  height: var(--kanban-card-height);
+  min-height: var(--kanban-card-height);
+  max-height: var(--kanban-card-height);
   background: var(--bg-card);
   border-radius: var(--radius);
   border: 1px solid rgba(0, 0, 0, 0.08);
@@ -1647,10 +1747,12 @@
 .kanbanCardSummary {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   padding: 0.45rem 0.5rem 0.5rem 0.35rem;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  justify-content: center;
 }
 
 .kanbanCardTitleMinimal {
@@ -1659,6 +1761,10 @@
   line-height: 1.3;
   color: var(--text);
   word-break: break-word;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
 .kanbanTodoCategory {
@@ -1666,6 +1772,9 @@
   font-weight: 500;
   color: var(--text-muted);
   letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .todoDetailModal {
@@ -1919,7 +2028,7 @@
   max-height: 220px;
   overflow-y: auto;
   padding: 0.65rem 0.5rem;
-  background: #e5ddd5;
+  background: var(--chat-bg);
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
@@ -1928,7 +2037,7 @@
 .todoChatLoading {
   margin: 0;
   font-size: 0.8rem;
-  color: #54656f;
+  color: var(--chat-meta);
   text-align: center;
   padding: 0.5rem;
 }
@@ -1953,8 +2062,8 @@
 }
 
 .todoChatBubbleMine {
-  background: #d9fdd3;
-  color: #111b21;
+  background: var(--chat-bubble-out);
+  color: var(--chat-bubble-out-text);
   border-radius: 8px 8px 2px 8px;
 }
 
@@ -1988,8 +2097,8 @@
   display: flex;
   gap: 0.35rem;
   padding: 0.45rem;
-  background: #f0f2f5;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  background: var(--chat-footer-bg);
+  border-top: 1px solid var(--border-default);
   align-items: center;
 }
 
@@ -2000,7 +2109,7 @@
   font-size: 0.82rem;
   border: none;
   border-radius: 20px;
-  background: #fff;
+  background: var(--chat-input-bg);
   color: var(--text);
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
 }

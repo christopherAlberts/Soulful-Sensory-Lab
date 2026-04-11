@@ -3,6 +3,96 @@
   margin: 0 auto;
 }
 
+.topBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  padding: 0.85rem 1.1rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.topBarButton {
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--primary-dark);
+  background: var(--accent-soft);
+  border: 1px solid var(--primary-light);
+  border-radius: var(--radius);
+  cursor: pointer;
+  padding: 0.45rem 0.85rem;
+  text-align: center;
+}
+
+.topBarButton:hover {
+  background: var(--bg-subtle);
+  border-color: var(--primary);
+  color: var(--text);
+}
+
+.topBarSingle {
+  justify-content: flex-start;
+}
+
+.questionCardTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+  margin: 1.25rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.flagToggle,
+.comeBackLaterBtn {
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: var(--radius);
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.flagToggle:hover,
+.comeBackLaterBtn:hover {
+  border-color: var(--primary-light);
+  color: var(--text);
+  background: var(--accent-soft);
+}
+
+.flagToggleActive {
+  border-color: var(--primary);
+  color: var(--primary-dark);
+  background: var(--accent-soft);
+}
+
+.flagToggleIcon,
+.comeBackLaterIcon {
+  flex-shrink: 0;
+}
+
+.actionsNav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  justify-content: flex-end;
+ width: 100%;
+}
+
 @media (min-width: 1024px) {
   .page {
     max-width: 1100px;
@@ -122,6 +212,22 @@
   background: var(--accent-soft);
 }
 
+.option:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--bg-subtle);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+.option:has(input:checked):hover {
+  border-color: var(--primary-dark);
+  background: var(--bg-subtle);
+}
+
+.option:has(input:checked) .optionLabel {
+  font-weight: 600;
+  color: var(--text);
+}
+
 .option input {
   accent-color: var(--primary);
 }
@@ -215,11 +321,11 @@
 .offlineBanner {
   padding: 0.65rem 1rem;
   margin-bottom: 1rem;
-  background: #fef3c7;
-  border: 1px solid #f59e0b;
+  background: var(--alert-amber-bg);
+  border: 1px solid var(--alert-amber-border);
   border-radius: var(--radius);
   font-size: 0.9rem;
-  color: #92400e;
+  color: var(--alert-amber-text);
 }
 
 .sectionIntro {

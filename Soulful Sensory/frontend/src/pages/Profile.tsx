@@ -1,6 +1,7 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from '../hooks/useAuth';
-import { api } from '../api/client';
+import { api, apiForm } from '../api/client';
+import { useStaffProfileAvatarObjectUrl } from '../hooks/useStaffProfileAvatarObjectUrl';
 import { PATIENT_LIFE_STAGE_OPTIONS } from '../config/patientProfile';
 import { toDateInputValue, ageFromDateInput } from '../utils/patientDemographics';
 import styles from './Profile.module.css';
@@ -16,8 +17,11 @@ export default function Profile() {
   const [password, setPassword] = useState({ current: '', new: '', confirm: '' });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isPatient = user?.role === 'PATIENT';
+  const isStaff = user?.role === 'ADMIN' || user?.role === 'THERAPIST';
+  const profilePhotoSrc = useStaffProfileAvatarObjectUrl(user);
 
   const agePreview = useMemo(() => {
     if (!patientExtra.dateOfBirth) return null;
@@ -116,11 +120,106 @@ export default function Profile() {
     }
   };
 
+  const uploadProfilePhoto = async (file: File) => {
+    setMessage(null);
+    setSaving(true);
+    try {
+      const fd = new FormData();
+      fd.append('image', file);
+      const result = await apiForm<{ profileImageUrl: string; compressedFromOriginal?: boolean }>(
+        '/users/profile-image',
+        fd
+      );
+      await refreshUser();
+      setMessage({
+        type: 'success',
+        text: result.compressedFromOriginal
+          ? 'Profile photo updated. Your image was resized automatically to stay within 2 MB.'
+          : 'Profile photo updated.',
+      });
+    } catch (err: unknown) {
+      setMessage({ type: 'error', text: err instanceof Error ? err.message : 'Upload failed' });
+    } finally {
+      setSaving(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const removeProfilePhoto = async () => {
+    setMessage(null);
+    setSaving(true);
+    try {
+      await api('/users/profile-image', { method: 'DELETE' });
+      await refreshUser();
+      setMessage({ type: 'success', text: 'Profile photo removed.' });
+    } catch (err: unknown) {
+      setMessage({ type: 'error', text: err instanceof Error ? err.message : 'Could not remove photo' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (!user) return null;
 
   return (
     <div className={styles.page}>
       <h1>My Profile</h1>
+
+      {isStaff && (
+        <section className={styles.card}>
+          <h2>Profile photo</h2>
+          <p className={styles.photoHint}>
+            JPEG, PNG, WebP, or GIF. Large files (up to about 15&nbsp;MB) are automatically resized so the
+            saved photo is at most 2&nbsp;MB. Shown in the navigation bar next to your name.
+          </p>
+          <div className={styles.photoRow}>
+            {profilePhotoSrc ? (
+              <img
+                src={profilePhotoSrc}
+                alt=""
+                className={styles.photoPreview}
+                width={96}
+                height={96}
+              />
+            ) : (
+              <div className={styles.photoPlaceholder} aria-hidden>
+                {user.firstName?.[0]}
+                {user.lastName?.[0]}
+              </div>
+            )}
+            <div className={styles.photoActions}>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className={styles.photoFileInput}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void uploadProfilePhoto(f);
+                }}
+              />
+              <button
+                type="button"
+                className={styles.photoButton}
+                disabled={saving}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {profilePhotoSrc ? 'Replace photo' : 'Upload photo'}
+              </button>
+              {profilePhotoSrc ? (
+                <button
+                  type="button"
+                  className={styles.photoButtonSecondary}
+                  disabled={saving}
+                  onClick={() => void removeProfilePhoto()}
+                >
+                  Remove
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className={styles.card}>
         <h2>Edit Profile</h2>

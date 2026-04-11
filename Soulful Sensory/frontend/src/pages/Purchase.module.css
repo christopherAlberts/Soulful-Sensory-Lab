@@ -93,16 +93,16 @@
 }
 
 .success {
-  background: #dcfce7;
-  color: #5cb85c;
+  background: var(--success-bg);
+  color: var(--success-text);
   padding: 1rem;
   border-radius: var(--radius);
   margin-top: 1rem;
 }
 
 .error {
-  background: #ffebee;
-  color: #c62828;
+  background: var(--error-bg);
+  color: var(--error);
   padding: 1rem;
   border-radius: var(--radius);
   margin-top: 1rem;

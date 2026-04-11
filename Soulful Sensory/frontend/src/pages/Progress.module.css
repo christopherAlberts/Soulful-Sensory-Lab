@@ -131,13 +131,13 @@
 
 .change_improved,
 .change_decreased {
-  color: #059669;
+  color: var(--success-text);
   font-weight: 600;
 }
 
 .change_declined,
 .change_increased {
-  color: #dc2626;
+  color: var(--error);
   font-weight: 600;
 }
 

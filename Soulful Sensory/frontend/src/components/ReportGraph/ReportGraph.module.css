@@ -5,7 +5,7 @@
 .container {
   width: 100%;
   height: 600px;
-  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  background: var(--report-graph-bg);
   border-radius: var(--radius);
   border: 1px solid var(--border);
   overflow: hidden;
@@ -15,8 +15,8 @@
   padding: 0;
   border-radius: 10px;
   border: 2px solid;
-  background: white;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  background: var(--bg-card);
+  box-shadow: var(--shadow);
   min-width: 180px;
   max-width: 240px;
 }
@@ -63,7 +63,7 @@
   width: 8px;
   height: 8px;
   background: var(--primary) !important;
-  border: 2px solid white !important;
+  border: 2px solid var(--bg-card) !important;
 }
 
 .node_assessment { border-color: #0d9488; }
@@ -89,7 +89,7 @@
 
 .riskBadge_critical { background: #dc2626; color: white; }
 .riskBadge_high { background: #ea580c; color: white; }
-.riskBadge_moderate { background: #f59e0b; color: #1e293b; }
+.riskBadge_moderate { background: #f59e0b; color: var(--text); }
 .riskBadge_low { background: #94a3b8; color: white; }
 
 .riskCritical { animation: pulseCritical 2s ease-in-out infinite; }
@@ -147,29 +147,29 @@
 
 .react-flow__edge-text {
   font-size: 10px !important;
-  fill: #475569;
+  fill: var(--report-graph-label-text);
 }
 
 .react-flow__edge-textbg {
-  fill: rgba(255, 255, 255, 0.95);
-  stroke: #e2e8f0;
+  fill: var(--report-graph-label-bg);
+  stroke: var(--report-graph-minimap-border);
 }
 
-/* Dark mode */
-.containerDark {
-  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+:global(html[data-theme="dark"]) .container :global(.react-flow__background) {
+  filter: invert(0.08) hue-rotate(-8deg);
 }
 
-.containerDark .react-flow__background { filter: invert(0.1); }
-.containerDark .react-flow__edge-path { stroke: #64748b; }
-.containerDark .react-flow__edge-text { fill: #94a3b8; }
+:global(html[data-theme="dark"]) .container :global(.react-flow__edge-path) {
+  stroke: #64748b;
+}
 
 /* Legend */
 .legend {
   position: absolute;
   bottom: 12px;
   left: 12px;
-  background: rgba(255,255,255,0.95);
+  background: var(--report-graph-detail-bg);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 0.5rem 0.75rem;
   font-size: 0.75rem;
@@ -177,7 +177,8 @@
   gap: 0.75rem;
   flex-wrap: wrap;
   z-index: 5;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  box-shadow: var(--shadow);
+  color: var(--text-muted);
 }
 
 .legendItem {
@@ -223,11 +224,12 @@
 }
 
 .storyCard {
-  background: white;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 1.5rem;
   max-width: 400px;
-  box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+  box-shadow: var(--modal-shadow);
 }
 
 .storyCard h3 { margin: 0 0 0.5rem; color: var(--primary); }

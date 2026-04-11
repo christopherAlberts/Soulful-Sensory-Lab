@@ -9,6 +9,7 @@ import Questionnaire from './pages/Questionnaire';
 import Report from './pages/Report';
 import Progress from './pages/Progress';
 import ReportPreview from './pages/ReportPreview';
+import ReportPreviewWizard from './pages/ReportPreviewWizard';
 import TherapistDashboard from './pages/TherapistDashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import Profile from './pages/Profile';
@@ -66,6 +67,14 @@ export default function App() {
           element={
             <ProtectedRoute roles={['ADMIN']}>
               <ReportPreview />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="report/preview/wizard"
+          element={
+            <ProtectedRoute roles={['ADMIN']}>
+              <ReportPreviewWizard />
             </ProtectedRoute>
           }
         />

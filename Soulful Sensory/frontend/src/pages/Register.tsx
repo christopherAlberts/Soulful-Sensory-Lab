@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 import { PATIENT_LIFE_STAGE_OPTIONS } from '../config/patientProfile';
 import { ageFromDateInput } from '../utils/patientDemographics';
 import styles from './Auth.module.css';
+import ThemeToggle from '../components/ThemeToggle';
 
 export default function Register() {
   const [email, setEmail] = useState('');
@@ -60,6 +61,9 @@ export default function Register() {
 
   return (
     <div className={styles.page}>
+      <div className={styles.themeCorner}>
+        <ThemeToggle variant="auth" />
+      </div>
       <div className={styles.card}>
         <h1>Soulful Sensory Lab</h1>
         <p className={styles.subtitle}>Create your account</p>

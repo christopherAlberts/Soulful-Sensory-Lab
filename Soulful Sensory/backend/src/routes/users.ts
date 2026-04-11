@@ -1,9 +1,21 @@
-import { Router } from 'express';
+import { Router, type Request, type Response, type NextFunction } from 'express';
 import bcrypt from 'bcryptjs';
+import path from 'path';
+import { existsSync } from 'fs';
+import fs from 'fs/promises';
 import { body, validationResult } from 'express-validator';
 import { authenticate } from '../middleware/auth';
 import { PrismaClient, PatientLifeStage } from '@prisma/client';
 import { PATIENT_LIFE_STAGES, parseDateOnly, isReasonableDob } from '../utils/patientProfile';
+import {
+  getProfilesDir,
+  profileImageUpload,
+  removeOtherProfileImages,
+} from '../utils/profileImageUpload';
+import {
+  normalizeProfileImageJpeg,
+  PROFILE_IMAGE_OUTPUT_MAX_BYTES,
+} from '../utils/profileImageNormalize';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -17,6 +29,8 @@ router.get('/profile', authenticate, async (req, res) => {
       firstName: true,
       lastName: true,
       role: true,
+      profileImageUrl: true,
+      updatedAt: true,
       patientProfile: {
         select: {
           id: true,
@@ -42,6 +56,110 @@ router.get('/profile', authenticate, async (req, res) => {
   }
 
   res.json(user);
+});
+
+function requireAdminOrTherapist(req: Request, res: Response, next: NextFunction) {
+  const role = req.user!.role as string;
+  if (role !== 'ADMIN' && role !== 'THERAPIST') {
+    return res.status(403).json({ error: 'Only admins and therapists can manage a profile photo' });
+  }
+  next();
+}
+
+/** Authed download for <img> (browser cannot send Bearer token on static /api/uploads). */
+router.get('/profile-image', authenticate, requireAdminOrTherapist, async (req, res) => {
+  const row = await prisma.user.findUnique({
+    where: { id: req.user!.userId },
+    select: { profileImageUrl: true },
+  });
+  if (!row?.profileImageUrl) {
+    return res.status(404).json({ error: 'No profile image' });
+  }
+  const basename = path.basename(row.profileImageUrl);
+  const profilesDir = path.resolve(getProfilesDir());
+  const abs = path.resolve(path.join(profilesDir, basename));
+  const rel = path.relative(profilesDir, abs);
+  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+    return res.status(400).json({ error: 'Invalid path' });
+  }
+  if (!existsSync(abs)) {
+    return res.status(404).json({ error: 'Profile image file is missing' });
+  }
+  const ext = path.extname(basename).toLowerCase();
+  const ctype =
+    ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : ext === '.gif' ? 'image/gif' : 'image/jpeg';
+  res.setHeader('Content-Type', ctype);
+  res.setHeader('Cache-Control', 'private, no-cache');
+  res.sendFile(abs, (err) => {
+    if (err && !res.headersSent) {
+      res.status(500).json({ error: 'Could not read profile image' });
+    }
+  });
+});
+
+router.post(
+  '/profile-image',
+  authenticate,
+  requireAdminOrTherapist,
+  (req, res, next) => {
+    profileImageUpload.single('image')(req, res, (err) => {
+      if (err) {
+        const msg = err instanceof Error ? err.message : 'Upload failed';
+        return res.status(400).json({ error: msg });
+      }
+      next();
+    });
+  },
+  async (req, res) => {
+    if (!req.file?.buffer) {
+      return res.status(400).json({ error: 'No image file provided' });
+    }
+    try {
+      let jpeg: Buffer;
+      try {
+        jpeg = await normalizeProfileImageJpeg(req.file.buffer, PROFILE_IMAGE_OUTPUT_MAX_BYTES);
+      } catch (imgErr) {
+        console.error('profile image decode failed', imgErr);
+        return res.status(400).json({ error: 'Could not read this image. Try JPEG or PNG.' });
+      }
+      if (jpeg.length > PROFILE_IMAGE_OUTPUT_MAX_BYTES) {
+        return res.status(500).json({ error: 'Could not compress image small enough. Try a different photo.' });
+      }
+      const filename = `${req.user!.userId}.jpg`;
+      const profilesDir = getProfilesDir();
+      await removeOtherProfileImages(profilesDir, req.user!.userId, '.jpg');
+      await fs.writeFile(path.join(profilesDir, filename), jpeg);
+      const publicPath = `/api/uploads/profiles/${filename}`;
+      await prisma.user.update({
+        where: { id: req.user!.userId },
+        data: { profileImageUrl: publicPath },
+      });
+      res.json({
+        profileImageUrl: publicPath,
+        compressedFromOriginal: req.file.size > PROFILE_IMAGE_OUTPUT_MAX_BYTES,
+      });
+    } catch (e) {
+      console.error('profile-image upload save failed', e);
+      res.status(500).json({ error: 'Could not save profile image. Is the database up to date?' });
+    }
+  }
+);
+
+router.delete('/profile-image', authenticate, requireAdminOrTherapist, async (req, res) => {
+  const userId = req.user!.userId;
+  const existing = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { profileImageUrl: true },
+  });
+  if (existing?.profileImageUrl) {
+    const basename = path.basename(existing.profileImageUrl);
+    await fs.unlink(path.join(getProfilesDir(), basename)).catch(() => {});
+  }
+  await prisma.user.update({
+    where: { id: userId },
+    data: { profileImageUrl: null },
+  });
+  res.json({ profileImageUrl: null });
 });
 
 router.patch('/profile', authenticate, async (req, res) => {
@@ -131,6 +249,8 @@ router.patch('/profile', authenticate, async (req, res) => {
       firstName: true,
       lastName: true,
       role: true,
+      profileImageUrl: true,
+      updatedAt: true,
       patientProfile: {
         select: {
           id: true,

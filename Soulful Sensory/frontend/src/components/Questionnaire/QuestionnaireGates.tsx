@@ -1,3 +1,4 @@
+import { FlagIcon } from './FlagIcon';
 import styles from './QuestionnaireGates.module.css';
 
 export function RiskAcknowledgmentModal({
@@ -43,6 +44,51 @@ export function RiskAcknowledgmentModal({
             }}
           >
             {continueLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function FlaggedReviewModal({
+  title,
+  intro,
+  onReviewFlagged,
+  onContinueFinish,
+  onClearAndFinish,
+  reviewLabel,
+  continueLabel,
+  clearLabel,
+}: {
+  title: string;
+  intro: string;
+  onReviewFlagged: () => void;
+  onContinueFinish: () => void;
+  onClearAndFinish: () => void;
+  reviewLabel: string;
+  continueLabel: string;
+  clearLabel: string;
+}) {
+  return (
+    <div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="flag-review-title">
+      <div className={styles.modal}>
+        <h2 id="flag-review-title" className={styles.modalTitle}>
+          <span className={styles.modalTitleWithIcon}>
+            <FlagIcon filled className={styles.modalFlagIcon} />
+            {title}
+          </span>
+        </h2>
+        <p className={styles.modalBody}>{intro}</p>
+        <div className={styles.modalActions}>
+          <button type="button" className={styles.secondary} onClick={onClearAndFinish}>
+            {clearLabel}
+          </button>
+          <button type="button" className={styles.secondary} onClick={onContinueFinish}>
+            {continueLabel}
+          </button>
+          <button type="button" className={styles.primary} onClick={onReviewFlagged}>
+            {reviewLabel}
           </button>
         </div>
       </div>

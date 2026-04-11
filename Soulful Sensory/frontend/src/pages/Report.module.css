@@ -8,6 +8,11 @@
   --report-warn-border: color-mix(in srgb, #b91c1c 35%, var(--border));
 }
 
+:global(html[data-theme="dark"]) .page {
+  --report-warn-bg: color-mix(in srgb, #f87171 12%, var(--bg-card));
+  --report-warn-border: color-mix(in srgb, #f87171 38%, var(--border));
+}
+
 .reportChapter {
   margin-bottom: 2rem;
   scroll-margin-top: 5.5rem;
@@ -614,20 +619,20 @@
 .previewBanner {
   margin-bottom: 1.5rem;
   padding: 1rem 1.25rem;
-  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
-  border: 1px solid #f59e0b;
+  background: var(--alert-amber-bg);
+  border: 1px solid var(--alert-amber-border);
   border-radius: var(--radius);
   font-size: 0.9rem;
-  color: #92400e;
+  color: var(--alert-amber-text);
 }
 
 .clinicalFlagsBanner {
   margin-bottom: 1.5rem;
   padding: 1rem 1.25rem;
-  background: linear-gradient(135deg, #fee2e2 0%, #fef2f2 100%);
-  border: 2px solid #b91c1c;
+  background: var(--alert-red-bg);
+  border: 2px solid var(--alert-red-border);
   border-radius: var(--radius-lg);
-  color: #991b1b;
+  color: var(--alert-red-text);
 }
 
 .clinicalFlagsBanner strong {
@@ -954,7 +959,7 @@
   margin: 0.5rem 0 0;
   padding-left: 1.25rem;
   font-size: 0.9rem;
-  color: #b45309;
+  color: var(--alert-amber-text);
 }
 
 .compositeCard {
@@ -979,7 +984,7 @@
 
 .gaugeTrack {
   height: 24px;
-  background: #e5e7eb;
+  background: var(--gauge-track-bg);
   border-radius: 12px;
   overflow: hidden;
 }
@@ -1074,17 +1079,17 @@
 }
 
 .priorityCard {
-  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  background: var(--alert-amber-bg);
   border-radius: var(--radius-lg);
   padding: 1rem 1.25rem;
   margin-bottom: 1rem;
-  border: 1px solid #f59e0b;
+  border: 1px solid var(--alert-amber-border);
 }
 
 .priorityCard h2 {
   margin: 0 0 0.5rem;
   font-size: 0.95rem;
-  color: #92400e;
+  color: var(--alert-amber-text);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1099,32 +1104,32 @@
 }
 
 .priorityBadge[data-level="high"] {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: var(--chip-red-bg);
+  color: var(--chip-red-text);
 }
 
 .priorityBadge[data-level="moderate"] {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--chip-amber-bg);
+  color: var(--chip-amber-text);
 }
 
 .priorityBadge[data-level="routine"] {
-  background: #d1fae5;
-  color: #065f46;
+  background: var(--chip-green-bg);
+  color: var(--chip-green-text);
 }
 
 .flagsCard {
-  background: linear-gradient(135deg, #fee2e2 0%, #fef2f2 100%);
+  background: var(--alert-red-bg);
   border-radius: var(--radius-lg);
   padding: 1.5rem;
   margin-bottom: 1.5rem;
-  border: 1px solid #fca5a5;
+  border: 1px solid var(--alert-red-border-soft);
 }
 
 .flagsCard h2 {
   margin: 0 0 0.75rem;
   font-size: 1rem;
-  color: #b91c1c;
+  color: var(--chip-red-text);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1147,9 +1152,9 @@
   font-weight: 500;
 }
 
-.flagItem[data-status="critical"] { background: #fee2e2; color: #b91c1c; }
-.flagItem[data-status="high"] { background: #ffedd5; color: #c2410c; }
-.flagItem[data-status="moderate"] { background: #fef3c7; color: #92400e; }
+.flagItem[data-status="critical"] { background: var(--flag-critical-bg); color: var(--flag-critical-text); }
+.flagItem[data-status="high"] { background: var(--flag-high-bg); color: var(--flag-high-text); }
+.flagItem[data-status="moderate"] { background: var(--flag-moderate-bg); color: var(--flag-moderate-text); }
 
 .flagDot {
   width: 8px;
@@ -1161,7 +1166,7 @@
 .flagsList {
   margin: 0;
   padding-left: 1.25rem;
-  color: #991b1b;
+  color: var(--alert-red-text);
 }
 
 .flagsList li {
@@ -1237,7 +1242,7 @@
 .concernsList {
   margin: 0;
   padding-left: 1.25rem;
-  color: #b45309;
+  color: var(--alert-amber-text);
 }
 
 .concernsList li {
@@ -1281,14 +1286,14 @@
   flex-direction: column;
   align-items: center;
   padding: 0.75rem;
-  background: rgba(255, 255, 255, 0.6);
+  background: var(--surface-glass);
   border-radius: var(--radius-md);
-  border: 1px solid rgba(20, 184, 166, 0.2);
+  border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--border));
 }
 
 .quadrantLabel {
   font-size: 0.8rem;
-  color: #666;
+  color: var(--text-subtle);
   text-align: center;
   margin-bottom: 0.25rem;
 }
@@ -1355,7 +1360,7 @@
 .assessmentCutoffs {
   margin: 0.5rem 0 0;
   font-size: 0.85rem;
-  color: #b45309;
+  color: var(--alert-amber-text);
   font-style: italic;
 }
 
@@ -1792,28 +1797,6 @@
   line-height: 1.45;
 }
 
-.pageDark {
-  --bg: #0f172a;
-  --bg-card: #1e293b;
-  --text: #f1f5f9;
-  --text-muted: #94a3b8;
-  --border: #334155;
-  --primary: #2dd4bf;
-  --primary-dark: #5eead4;
-  --accent-soft: rgba(45, 212, 191, 0.12);
-}
-
-.pageHighContrast {
-  --bg: #000;
-  --bg-card: #0a0a0a;
-  --text: #fff;
-  --text-muted: #e5e5e5;
-  --border: #fff;
-  --primary: #ffff00;
-  --primary-dark: #fff;
-  --accent-soft: #1a1a1a;
-}
-
 .tocSearch {
   width: 100%;
   margin: 0 0 0.75rem;
@@ -1942,16 +1925,3 @@
   overflow-x: auto;
 }
 
-@media print {
-  .pageDark,
-  .pageHighContrast {
-    --bg: #fff;
-    --bg-card: #fff;
-    --text: #000;
-    --text-muted: #333;
-    --border: #ccc;
-    --primary: #0d9488;
-    --primary-dark: #0f766e;
-    --accent-soft: #f0fdfa;
-  }
-}

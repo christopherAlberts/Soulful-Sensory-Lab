@@ -25,6 +25,17 @@
   color: var(--primary-dark);
 }
 
+.modalTitleWithIcon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.modalFlagIcon {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+
 .modalBody {
   margin: 0 0 0.75rem;
   line-height: 1.55;

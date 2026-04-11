@@ -21,6 +21,8 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: soulful_backend
+    volumes:
+      - backend_uploads:/app/uploads
     environment:
       NODE_ENV: production
       DATABASE_URL: postgresql://soulful:soulful_secret@postgres:5432/soulful_sensory
@@ -43,9 +45,11 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        # Leave empty so the bundle uses same-origin /api (nginx proxies to backend). Do not use
+        # localhost here — the browser would request the viewer's machine, not the server.
+        VITE_API_URL: ""
     container_name: soulful_frontend
-    environment:
-      VITE_API_URL: http://localhost:3011/api
     ports:
       - "3010:80"
     depends_on:
@@ -53,3 +57,4 @@ services:
 
 volumes:
   postgres_data:
+  backend_uploads:
