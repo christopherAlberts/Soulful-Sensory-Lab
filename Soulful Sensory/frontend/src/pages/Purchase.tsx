@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
+import { formatMoneyFromCents } from '../utils/money';
 import styles from './Purchase.module.css';
 
 export default function Purchase() {
@@ -9,6 +10,29 @@ export default function Purchase() {
   const [purchaseQty, setPurchaseQty] = useState(1);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [unitPrice, setUnitPrice] = useState<{ priceCents: number; currency: string } | null>(null);
+  const [pricingStatus, setPricingStatus] = useState<'loading' | 'ok' | 'error'>('loading');
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const p = await api<{ priceCents: number; currency: string }>('/payments/pricing');
+        if (cancelled) return;
+        if (p && typeof p.priceCents === 'number' && p.currency) {
+          setUnitPrice({ priceCents: p.priceCents, currency: p.currency });
+          setPricingStatus('ok');
+        } else {
+          setPricingStatus('error');
+        }
+      } catch {
+        if (!cancelled) setPricingStatus('error');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleRedeem = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,7 +99,13 @@ export default function Purchase() {
 
       <section className={styles.card}>
         <h2>Purchase</h2>
-        <p className={styles.price}>$29.99 per questionnaire</p>
+        <p className={styles.price}>
+          {pricingStatus === 'loading' && 'Loading price…'}
+          {pricingStatus === 'ok' &&
+            unitPrice &&
+            `${formatMoneyFromCents(String(unitPrice.priceCents), unitPrice.currency)} per questionnaire`}
+          {pricingStatus === 'error' && 'Price unavailable. You can still redeem a code below.'}
+        </p>
         <div className={styles.qty}>
           <label>Quantity:</label>
           <select value={purchaseQty} onChange={(e) => setPurchaseQty(parseInt(e.target.value))}>

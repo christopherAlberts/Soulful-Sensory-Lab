@@ -108,7 +108,13 @@ async function main() {
   await prisma.systemSettings.upsert({
     where: { key: 'default_price_cents' },
     update: {},
-    create: { key: 'default_price_cents', value: '2999' },
+    create: { key: 'default_price_cents', value: '29999' },
+  });
+
+  await prisma.systemSettings.upsert({
+    where: { key: 'payment_currency' },
+    update: {},
+    create: { key: 'payment_currency', value: 'zar' },
   });
 
   await prisma.systemSettings.upsert({

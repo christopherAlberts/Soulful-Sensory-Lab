@@ -1,8 +1,21 @@
-import { ASSESSMENT_TYPES, ASSESSMENT_IDS, type AssessmentId } from '../../config/assessments';
-import { getQuestionCountForAssessment } from '../../config/standardizedAssessments';
+import { useState } from 'react';
+import {
+  ASSESSMENT_TYPES,
+  ASSESSMENT_IDS,
+  CORE_ASSESSMENT_IDS,
+  STANDARDIZED_ASSESSMENT_MENU_GROUPS,
+  STANDARDIZED_ASSESSMENT_IDS,
+  type AssessmentId,
+} from '../../config/assessments';
+import { getQuestionCountForAssessment, getStandardizedQuestionsForDisplay } from '../../config/standardizedAssessments';
+import Modal from '../Modal';
 import styles from './AssessmentBatteryPicker.module.css';
 
-const CORE_IDS: AssessmentId[] = ['sensory', 'sentiment'];
+export type BatteryQuestionPreviewItem = {
+  questionText: string;
+  scale?: string[];
+  indent?: boolean;
+};
 
 function assessmentDescription(id: AssessmentId): string {
   const a = ASSESSMENT_TYPES[id];
@@ -14,15 +27,42 @@ type Props = {
   onChange: (next: AssessmentId[]) => void;
   sensoryCount?: number;
   moodCount?: number;
+  /** Active sensory questions in questionnaire order (parents then subs). Enables “View questions” for sensory. */
+  sensoryQuestionPreviewItems?: BatteryQuestionPreviewItem[];
+  /** Active mood items in order. Enables “View questions” for sentiment. */
+  moodQuestionPreviewItems?: BatteryQuestionPreviewItem[];
 };
 
 /**
  * Pick assessments via dropdown (add one at a time) + vertical list with remove.
  * Avoids long horizontal rows of checkboxes.
  */
-export default function AssessmentBatteryPicker({ selected, onChange, sensoryCount, moodCount }: Props) {
+export default function AssessmentBatteryPicker({
+  selected,
+  onChange,
+  sensoryCount,
+  moodCount,
+  sensoryQuestionPreviewItems,
+  moodQuestionPreviewItems,
+}: Props) {
+  const [previewAssessmentId, setPreviewAssessmentId] = useState<AssessmentId | null>(null);
   const countOpts = { sensoryCount, moodCount };
   const addable = ASSESSMENT_IDS.filter((id) => !selected.includes(id));
+
+  const canPreviewQuestions = (id: AssessmentId): boolean => {
+    if (id === 'sensory') return sensoryQuestionPreviewItems !== undefined;
+    if (id === 'sentiment') return moodQuestionPreviewItems !== undefined;
+    return getStandardizedQuestionsForDisplay(id).length > 0;
+  };
+
+  const previewItemsFor = (id: AssessmentId): BatteryQuestionPreviewItem[] => {
+    if (id === 'sensory') return sensoryQuestionPreviewItems ?? [];
+    if (id === 'sentiment') return moodQuestionPreviewItems ?? [];
+    return getStandardizedQuestionsForDisplay(id).map((q) => ({
+      questionText: q.questionText,
+      scale: q.scale,
+    }));
+  };
 
   const add = (raw: string) => {
     if (!raw) return;
@@ -36,8 +76,9 @@ export default function AssessmentBatteryPicker({ selected, onChange, sensoryCou
     if (next.length > 0) onChange(next);
   };
 
-  const coreAddable = addable.filter((id) => CORE_IDS.includes(id));
-  const restAddable = addable.filter((id) => !CORE_IDS.includes(id));
+  const coreAddable = addable.filter((id) => CORE_ASSESSMENT_IDS.includes(id));
+  const standardizedSet = new Set(STANDARDIZED_ASSESSMENT_IDS);
+  const otherAddable = addable.filter((id) => !CORE_ASSESSMENT_IDS.includes(id) && !standardizedSet.has(id));
 
   return (
     <div className={styles.root}>
@@ -55,9 +96,20 @@ export default function AssessmentBatteryPicker({ selected, onChange, sensoryCou
                   {a.label}
                   <span className={styles.itemCount}>({n} questions)</span>
                 </span>
-                <button type="button" className={styles.removeBtn} onClick={() => remove(id)} aria-label={`Remove ${a.label}`}>
-                  Remove
-                </button>
+                <div className={styles.itemActions}>
+                  {canPreviewQuestions(id) ? (
+                    <button
+                      type="button"
+                      className={styles.viewQuestionsBtn}
+                      onClick={() => setPreviewAssessmentId(id)}
+                    >
+                      View questions
+                    </button>
+                  ) : null}
+                  <button type="button" className={styles.removeBtn} onClick={() => remove(id)} aria-label={`Remove ${a.label}`}>
+                    Remove
+                  </button>
+                </div>
               </div>
               <p className={styles.itemDesc}>{assessmentDescription(id)}</p>
             </li>
@@ -87,9 +139,22 @@ export default function AssessmentBatteryPicker({ selected, onChange, sensoryCou
                 ))}
               </optgroup>
             )}
-            {restAddable.length > 0 && (
-              <optgroup label="Standardized &amp; additional">
-                {restAddable.map((id) => (
+            {STANDARDIZED_ASSESSMENT_MENU_GROUPS.map((group) => {
+              const opts = group.ids.filter((id) => addable.includes(id));
+              if (opts.length === 0) return null;
+              return (
+                <optgroup key={group.label} label={group.label}>
+                  {opts.map((id) => (
+                    <option key={id} value={id}>
+                      {ASSESSMENT_TYPES[id].label}
+                    </option>
+                  ))}
+                </optgroup>
+              );
+            })}
+            {otherAddable.length > 0 && (
+              <optgroup label="Other">
+                {otherAddable.map((id) => (
                   <option key={id} value={id}>
                     {ASSESSMENT_TYPES[id].label}
                   </option>
@@ -101,6 +166,41 @@ export default function AssessmentBatteryPicker({ selected, onChange, sensoryCou
       ) : (
         <p className={styles.allIncluded}>All available assessments are included.</p>
       )}
+
+      <Modal
+        isOpen={previewAssessmentId !== null}
+        onClose={() => setPreviewAssessmentId(null)}
+        title={
+          previewAssessmentId
+            ? `${ASSESSMENT_TYPES[previewAssessmentId].label} — questions`
+            : ''
+        }
+        wide
+      >
+        {previewAssessmentId ? (
+          (() => {
+            const items = previewItemsFor(previewAssessmentId);
+            if (items.length === 0) {
+              return <p className={styles.previewEmpty}>No questions to show.</p>;
+            }
+            return (
+              <ol className={styles.previewList}>
+                {items.map((item, idx) => (
+                  <li
+                    key={`${previewAssessmentId}-${idx}`}
+                    className={item.indent ? styles.previewItemSub : styles.previewItem}
+                  >
+                    <p className={styles.previewQuestionText}>{item.questionText}</p>
+                    {item.scale && item.scale.length > 0 ? (
+                      <p className={styles.previewScale}>{item.scale.join(' · ')}</p>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            );
+          })()
+        ) : null}
+      </Modal>
     </div>
   );
 }

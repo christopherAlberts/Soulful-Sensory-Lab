@@ -256,6 +256,55 @@ export const ASSESSMENT_TYPES = {
     required: false,
     estimatedMinutes: 2,
   },
+  cesd20: {
+    id: 'cesd20',
+    label: 'CES-D Depression',
+    description: 'Center for Epidemiologic Studies Depression Scale (20 items)',
+    required: false,
+    estimatedMinutes: 5,
+  },
+  tipi: {
+    id: 'tipi',
+    label: 'TIPI Personality (Brief)',
+    description: 'Ten-Item Personality Inventory (Big Five)',
+    required: false,
+    estimatedMinutes: 2,
+  },
+  pcptsd5: {
+    id: 'pcptsd5',
+    label: 'PC-PTSD-5',
+    description: 'Primary Care PTSD Screen for DSM-5',
+    required: false,
+    estimatedMinutes: 2,
+  },
+  audit10: {
+    id: 'audit10',
+    label: 'AUDIT Alcohol (Full)',
+    description: 'WHO Alcohol Use Disorders Identification Test (10 items)',
+    required: false,
+    estimatedMinutes: 3,
+  },
+  minipip20: {
+    id: 'minipip20',
+    label: 'Mini-IPIP (Big Five)',
+    description: '20-item IPIP-based Big Five measure (Donnellan et al.)',
+    required: false,
+    estimatedMinutes: 4,
+  },
+  phq15: {
+    id: 'phq15',
+    label: 'PHQ-15 Somatic',
+    description: '15-item somatic symptom severity (PHQ family)',
+    required: false,
+    estimatedMinutes: 3,
+  },
+  pss10: {
+    id: 'pss10',
+    label: 'PSS-10 Stress',
+    description: '10-item Perceived Stress Scale (Cohen et al.)',
+    required: false,
+    estimatedMinutes: 2,
+  },
 } as const;
 
 export type AssessmentId = keyof typeof ASSESSMENT_TYPES;
@@ -287,7 +336,8 @@ const SECTION_ORDER: AssessmentId[] = [
   'k10', 'cdrisc10', 'rosenberg', 'ace', 'aq10',
   'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'intero', 'burnout',
   'asrs', 'tas20', 'ders16', 'minispin', 'asq', 'sheehan', 'dest', 'epworth', 'bps', 'rrs10',
-  'swls', 'dass21', 'scoff', 'auditc', 'cage', 'stopbang',
+  'swls', 'dass21', 'scoff', 'auditc', 'cage', 'stopbang', 'cesd20', 'tipi', 'pcptsd5', 'audit10',
+  'minipip20', 'phq15', 'pss10',
 ];
 
 /** Build section order for questionnaire. Filter by enabled assessments. If random, shuffle. */

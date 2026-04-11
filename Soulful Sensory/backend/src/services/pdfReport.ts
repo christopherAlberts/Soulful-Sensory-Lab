@@ -88,7 +88,19 @@ export interface AdditionalScores {
   auditc?: { total: number; positiveScreen: boolean; interpretation: string; interpretationText: string };
   cage?: { totalYes: number; positiveScreen: boolean; interpretation: string; interpretationText: string };
   stopbang?: { total: number; highRisk: boolean; interpretation: string; interpretationText: string };
-  clinicalFlags?: { suicideRisk?: boolean; highAce?: boolean; combinedAnxietyDepression?: boolean };
+  cesd20?: { total: number; elevated: boolean; interpretation: string; interpretationText: string };
+  tipi?: { interpretationText: string };
+  pcptsd5?: { provisionalPtsd: boolean; symptomSum: number | null; interpretationText: string };
+  audit10?: { total: number; zone: string; interpretationText: string };
+  minipip20?: { interpretationText: string };
+  phq15?: { total: number; interpretationText: string };
+  pss10?: { total: number; interpretationText: string };
+  clinicalFlags?: {
+    suicideRisk?: boolean;
+    highAce?: boolean;
+    combinedAnxietyDepression?: boolean;
+    provisionalPtsdScreen?: boolean;
+  };
   compositeMentalHealth?: { index: number; components: string[]; interpretation: string };
   sensoryMentalHealthCorrelation?: { insights: string[]; summary: string };
 }
@@ -412,6 +424,13 @@ export function generatePDF(
       if (additionalScores.auditc) doc.text(`AUDIT-C: ${additionalScores.auditc.total}/12 - ${additionalScores.auditc.interpretationText}`);
       if (additionalScores.cage) doc.text(`CAGE: ${additionalScores.cage.totalYes}/4 yes - ${additionalScores.cage.interpretationText}`);
       if (additionalScores.stopbang) doc.text(`STOP-BANG: ${additionalScores.stopbang.total}/8 - ${additionalScores.stopbang.interpretationText}`);
+      if (additionalScores.cesd20) doc.text(`CES-D: ${additionalScores.cesd20.total}/60 - ${additionalScores.cesd20.interpretationText}`);
+      if (additionalScores.tipi) doc.text(`TIPI: ${additionalScores.tipi.interpretationText}`);
+      if (additionalScores.pcptsd5) doc.text(`PC-PTSD-5: ${additionalScores.pcptsd5.interpretationText}`);
+      if (additionalScores.audit10) doc.text(`AUDIT: ${additionalScores.audit10.total}/40 - ${additionalScores.audit10.interpretationText}`);
+      if (additionalScores.minipip20) doc.text(`Mini-IPIP: ${additionalScores.minipip20.interpretationText}`);
+      if (additionalScores.phq15) doc.text(`PHQ-15: ${additionalScores.phq15.total}/30 - ${additionalScores.phq15.interpretationText}`);
+      if (additionalScores.pss10) doc.text(`PSS-10: ${additionalScores.pss10.total}/40 - ${additionalScores.pss10.interpretationText}`);
       doc.moveDown(0.5);
     }
 

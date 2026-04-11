@@ -225,6 +225,11 @@
   font-size: 0.9rem;
 }
 
+.settingsPriceHint {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
 .settingLabel {
   display: block;
   font-size: 0.9rem;

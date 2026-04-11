@@ -5,6 +5,7 @@ import { body, validationResult } from 'express-validator';
 import { PrismaClient, Role, PatientLifeStage } from '@prisma/client';
 import { authenticate, requireRole } from '../middleware/auth';
 import { parseDateOnly, isReasonableDob, isPatientLifeStage } from '../utils/patientProfile';
+import { normalizePaymentCurrency } from '../config/paymentCurrency';
 const router = Router();
 const prisma = new PrismaClient();
 
@@ -443,7 +444,14 @@ router.put('/default-assessments', async (req, res) => {
 });
 
 router.put('/settings', async (req, res) => {
-  const { payments_enabled, default_price_cents, therapist_discount, default_assessments, questionnaire_order } = req.body;
+  const { payments_enabled, default_price_cents, therapist_discount, default_assessments, questionnaire_order, payment_currency } = req.body;
+
+  if (payment_currency != null) {
+    const normalized = normalizePaymentCurrency(String(payment_currency));
+    if (!normalized) {
+      return res.status(400).json({ error: 'Invalid payment_currency' });
+    }
+  }
 
   // Normalize default_assessments: accept array or JSON string
   let daValue: string | null = null;
@@ -463,6 +471,10 @@ router.put('/settings', async (req, res) => {
   const updates = [
     payments_enabled != null && { key: 'payments_enabled', value: String(payments_enabled) },
     default_price_cents != null && { key: 'default_price_cents', value: String(default_price_cents) },
+    payment_currency != null && {
+      key: 'payment_currency',
+      value: normalizePaymentCurrency(String(payment_currency))!,
+    },
     therapist_discount != null && { key: 'therapist_discount', value: String(therapist_discount) },
     daValue != null && { key: 'default_assessments', value: daValue },
     questionnaire_order != null && ['specific', 'random'].includes(questionnaire_order) && { key: 'questionnaire_order', value: String(questionnaire_order) },

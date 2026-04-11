@@ -229,11 +229,66 @@ export interface StopbangResult {
   interpretationText: string;
 }
 
+export interface Cesd20Result {
+  total: number;
+  elevated: boolean;
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface TipiResult {
+  extraversion: number;
+  agreeableness: number;
+  conscientiousness: number;
+  emotionalStability: number;
+  openness: number;
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface PcPtsd5Result {
+  traumaExposed: boolean;
+  symptomSum: number | null;
+  provisionalPtsd: boolean;
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface Audit10Result {
+  total: number;
+  zone: 'low' | 'hazardous' | 'harmful' | 'dependence';
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface Minpip20Result {
+  extraversion: number;
+  agreeableness: number;
+  conscientiousness: number;
+  neuroticism: number;
+  openness: number;
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface Phq15Result {
+  total: number;
+  interpretation: 'lower' | 'moderate' | 'high';
+  interpretationText: string;
+}
+
+export interface Pss10Result {
+  total: number;
+  interpretation: 'low' | 'moderate' | 'high';
+  interpretationText: string;
+}
+
 export interface ClinicalFlags {
   suicideRisk?: boolean;      // PHQ-9 item 9 or ASQ positive
   highAce?: boolean;          // ACE >= 4
   combinedAnxietyDepression?: boolean;  // PHQ-9 and GAD-7 both elevated
   asqPositive?: boolean;      // ASQ any yes
+  provisionalPtsdScreen?: boolean;   // PC-PTSD-5 provisional positive
 }
 
 export interface CompositeMentalHealth {
@@ -291,6 +346,13 @@ export type AdditionalScores = {
   auditc?: AuditcResult;
   cage?: CageResult;
   stopbang?: StopbangResult;
+  cesd20?: Cesd20Result;
+  tipi?: TipiResult;
+  pcptsd5?: PcPtsd5Result;
+  audit10?: Audit10Result;
+  minipip20?: Minpip20Result;
+  phq15?: Phq15Result;
+  pss10?: Pss10Result;
   clinicalFlags?: ClinicalFlags;
   compositeMentalHealth?: CompositeMentalHealth;
   sensoryMentalHealthCorrelation?: SensoryMentalHealthCorrelation;
@@ -931,6 +993,170 @@ export function scoreStopbang(responses: Record<string, number>): StopbangResult
   };
 }
 
+export function scoreCesd20(responses: Record<string, number>): Cesd20Result | null {
+  const reverseIds = new Set(['cesd20_q4', 'cesd20_q8', 'cesd20_q12', 'cesd20_q16']);
+  let total = 0;
+  for (let i = 1; i <= 20; i++) {
+    const id = `cesd20_q${i}`;
+    const v = responses[id];
+    if (typeof v !== 'number' || v < 0 || v > 3) return null;
+    total += reverseIds.has(id) ? 3 - v : v;
+  }
+  const elevated = total >= 16;
+  return {
+    total,
+    elevated,
+    interpretation: elevated ? 'elevated' : 'lower',
+    interpretationText: elevated
+      ? 'CES-D ≥16 suggests clinically significant depressive symptoms — follow-up recommended.'
+      : 'Below common CES-D screening threshold.',
+  };
+}
+
+export function scoreTipi(responses: Record<string, number>): TipiResult | null {
+  for (let i = 1; i <= 10; i++) {
+    const v = responses[`tipi_q${i}`];
+    if (typeof v !== 'number' || v < 1 || v > 7) return null;
+  }
+  const q = (n: number) => responses[`tipi_q${n}`] as number;
+  const extraversion = (q(1) + (8 - q(6))) / 2;
+  const agreeableness = ((8 - q(2)) + q(7)) / 2;
+  const conscientiousness = (q(3) + (8 - q(8))) / 2;
+  const emotionalStability = ((8 - q(4)) + q(9)) / 2;
+  const openness = (q(5) + (8 - q(10))) / 2;
+  return {
+    extraversion,
+    agreeableness,
+    conscientiousness,
+    emotionalStability,
+    openness,
+    interpretation: 'profile',
+    interpretationText: `TIPI (1–7): Extraversion ${extraversion.toFixed(1)}, Agreeableness ${agreeableness.toFixed(1)}, Conscientiousness ${conscientiousness.toFixed(1)}, Emotional stability ${emotionalStability.toFixed(1)}, Openness ${openness.toFixed(1)}. Brief measure; not for clinical diagnosis.`,
+  };
+}
+
+export function scorePcPtsd5(responses: Record<string, number>): PcPtsd5Result | null {
+  const gate = responses['pcptsd5_q0'];
+  if (typeof gate !== 'number' || gate < 0 || gate > 1) return null;
+  for (let i = 1; i <= 5; i++) {
+    const v = responses[`pcptsd5_q${i}`];
+    if (typeof v !== 'number' || v < 0 || v > 4) return null;
+  }
+  if (gate === 0) {
+    return {
+      traumaExposed: false,
+      symptomSum: null,
+      provisionalPtsd: false,
+      interpretation: 'not_applicable',
+      interpretationText: 'No qualifying trauma endorsed — PC-PTSD-5 symptom score not interpreted.',
+    };
+  }
+  let symptomSum = 0;
+  for (let i = 1; i <= 5; i++) symptomSum += responses[`pcptsd5_q${i}`] as number;
+  const provisionalPtsd = symptomSum >= 4;
+  return {
+    traumaExposed: true,
+    symptomSum,
+    provisionalPtsd,
+    interpretation: provisionalPtsd ? 'provisional_positive' : 'negative',
+    interpretationText: provisionalPtsd
+      ? 'PC-PTSD-5: provisional positive screen (trauma + symptom sum ≥4) — consider PTSD assessment.'
+      : 'Below PC-PTSD-5 provisional threshold.',
+  };
+}
+
+export function scoreAudit10(responses: Record<string, number>): Audit10Result | null {
+  let total = 0;
+  for (let i = 1; i <= 8; i++) {
+    const v = responses[`audit10_q${i}`];
+    if (typeof v !== 'number' || v < 0 || v > 4) return null;
+    total += v;
+  }
+  for (const i of [9, 10] as const) {
+    const v = responses[`audit10_q${i}`];
+    if (typeof v !== 'number' || v < 0 || v > 2) return null;
+    total += v * 2;
+  }
+  let zone: Audit10Result['zone'] = 'low';
+  let interpretationText = 'AUDIT score suggests low-risk drinking.';
+  if (total >= 20) {
+    zone = 'dependence';
+    interpretationText = 'AUDIT ≥20 suggests possible dependence — comprehensive assessment recommended.';
+  } else if (total >= 16) {
+    zone = 'harmful';
+    interpretationText = 'AUDIT 16–19 suggests harmful/hazardous pattern — intervention warranted.';
+  } else if (total >= 8) {
+    zone = 'hazardous';
+    interpretationText = 'AUDIT 8–15 suggests hazardous drinking — brief intervention or further assessment.';
+  }
+  return { total, zone, interpretation: zone, interpretationText };
+}
+
+const MINIPIP20_REVERSE = new Set([6, 7, 8, 9, 10, 15, 16, 17, 18, 19]);
+
+export function scoreMinipip20(responses: Record<string, number>): Minpip20Result | null {
+  const scored: number[] = [];
+  for (let i = 1; i <= 20; i++) {
+    const v = responses[`minipip20_q${i}`];
+    if (typeof v !== 'number' || v < 1 || v > 5) return null;
+    scored[i] = MINIPIP20_REVERSE.has(i) ? 6 - v : v;
+  }
+  const mean4 = (a: number, b: number, c: number, d: number) => (scored[a] + scored[b] + scored[c] + scored[d]) / 4;
+  const extraversion = mean4(1, 6, 11, 16);
+  const agreeableness = mean4(2, 7, 12, 17);
+  const conscientiousness = mean4(3, 8, 13, 18);
+  const neuroticism = mean4(4, 9, 14, 19);
+  const openness = mean4(5, 10, 15, 20);
+  return {
+    extraversion,
+    agreeableness,
+    conscientiousness,
+    neuroticism,
+    openness,
+    interpretation: 'profile',
+    interpretationText: `Mini-IPIP (1–5 means): Extraversion ${extraversion.toFixed(2)}, Agreeableness ${agreeableness.toFixed(2)}, Conscientiousness ${conscientiousness.toFixed(2)}, Neuroticism ${neuroticism.toFixed(2)}, Openness ${openness.toFixed(2)}. Descriptive only.`,
+  };
+}
+
+export function scorePhq15(responses: Record<string, number>): Phq15Result | null {
+  let total = 0;
+  for (let i = 1; i <= 15; i++) {
+    const v = responses[`phq15_q${i}`];
+    if (typeof v !== 'number' || v < 0 || v > 2) return null;
+    total += v;
+  }
+  let interpretation: Phq15Result['interpretation'] = 'lower';
+  let interpretationText = 'PHQ-15 below common moderate somatic severity cutoff.';
+  if (total >= 15) {
+    interpretation = 'high';
+    interpretationText = 'PHQ-15 ≥15 suggests high somatic symptom severity — clinical follow-up recommended.';
+  } else if (total >= 10) {
+    interpretation = 'moderate';
+    interpretationText = 'PHQ-15 ≥10 suggests moderate somatic symptom burden — consider further assessment.';
+  }
+  return { total, interpretation, interpretationText };
+}
+
+export function scorePss10(responses: Record<string, number>): Pss10Result | null {
+  const reverse = new Set([4, 5, 7, 8]);
+  let total = 0;
+  for (let i = 1; i <= 10; i++) {
+    const v = responses[`pss10_q${i}`];
+    if (typeof v !== 'number' || v < 0 || v > 4) return null;
+    total += reverse.has(i) ? 4 - v : v;
+  }
+  let interpretation: Pss10Result['interpretation'] = 'low';
+  let interpretationText = 'PSS-10 suggests lower perceived stress.';
+  if (total >= 27) {
+    interpretation = 'high';
+    interpretationText = 'PSS-10 ≥27 suggests high perceived stress.';
+  } else if (total >= 14) {
+    interpretation = 'moderate';
+    interpretationText = 'PSS-10 14–26 suggests moderate perceived stress.';
+  }
+  return { total, interpretation, interpretationText };
+}
+
 export function computeClinicalFlags(scores: AdditionalScores): ClinicalFlags {
   const flags: ClinicalFlags = {};
   if (scores.phq9?.clinicalFlags?.some((f) => f.includes('suicidal'))) flags.suicideRisk = true;
@@ -942,6 +1168,7 @@ export function computeClinicalFlags(scores: AdditionalScores): ClinicalFlags {
   if (scores.phq9 && scores.gad7 && scores.phq9.total >= 10 && scores.gad7.total >= 10) {
     flags.combinedAnxietyDepression = true;
   }
+  if (scores.pcptsd5?.provisionalPtsd) flags.provisionalPtsdScreen = true;
   return flags;
 }
 
@@ -1221,6 +1448,34 @@ export function scoreStandardizedAssessments(
   if (assessments.includes('stopbang') && standardizedResponses.stopbang) {
     const r = scoreStopbang(standardizedResponses.stopbang);
     if (r) result.stopbang = r;
+  }
+  if (assessments.includes('cesd20') && standardizedResponses.cesd20) {
+    const r = scoreCesd20(standardizedResponses.cesd20);
+    if (r) result.cesd20 = r;
+  }
+  if (assessments.includes('tipi') && standardizedResponses.tipi) {
+    const r = scoreTipi(standardizedResponses.tipi);
+    if (r) result.tipi = r;
+  }
+  if (assessments.includes('pcptsd5') && standardizedResponses.pcptsd5) {
+    const r = scorePcPtsd5(standardizedResponses.pcptsd5);
+    if (r) result.pcptsd5 = r;
+  }
+  if (assessments.includes('audit10') && standardizedResponses.audit10) {
+    const r = scoreAudit10(standardizedResponses.audit10);
+    if (r) result.audit10 = r;
+  }
+  if (assessments.includes('minipip20') && standardizedResponses.minipip20) {
+    const r = scoreMinipip20(standardizedResponses.minipip20);
+    if (r) result.minipip20 = r;
+  }
+  if (assessments.includes('phq15') && standardizedResponses.phq15) {
+    const r = scorePhq15(standardizedResponses.phq15);
+    if (r) result.phq15 = r;
+  }
+  if (assessments.includes('pss10') && standardizedResponses.pss10) {
+    const r = scorePss10(standardizedResponses.pss10);
+    if (r) result.pss10 = r;
   }
   const flags = computeClinicalFlags(result);
   if (Object.keys(flags).length > 0) result.clinicalFlags = flags;

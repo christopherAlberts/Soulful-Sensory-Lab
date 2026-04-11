@@ -1,17 +1,36 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
 import { sensoryCategoryDisplayLabel } from '../config/sensoryCategoryLabels';
 import Toast from '../components/Toast';
-import AssessmentBatteryPicker from '../components/AssessmentBatteryPicker/AssessmentBatteryPicker';
+import AssessmentBatteryPicker, {
+  type BatteryQuestionPreviewItem,
+} from '../components/AssessmentBatteryPicker/AssessmentBatteryPicker';
 import Modal from '../components/Modal';
 import QuestionnaireQuestionPreview from '../components/QuestionnaireQuestionPreview/QuestionnaireQuestionPreview';
-import { ASSESSMENT_TYPES, ASSESSMENT_IDS, type AssessmentId } from '../config/assessments';
+import {
+  ASSESSMENT_TYPES,
+  ASSESSMENT_IDS,
+  STANDARDIZED_ASSESSMENT_MENU_GROUPS,
+  STANDARDIZED_ASSESSMENT_IDS,
+  type AssessmentId,
+} from '../config/assessments';
 import { PATIENT_LIFE_STAGE_OPTIONS, type PatientLifeStageValue } from '../config/patientProfile';
 import { toDateInputValue } from '../utils/patientDemographics';
+import {
+  formatMoneyFromCents,
+  majorAmountStringFromCents,
+  majorAmountStringToCents,
+} from '../utils/money';
+import {
+  PAYMENT_CURRENCY_OPTIONS,
+  DEFAULT_PAYMENT_CURRENCY,
+  DEFAULT_PRICE_CENTS_DISPLAY,
+} from '../config/paymentCurrencies';
 import { STANDARDIZED_QUESTIONS, getQuestionCountForAssessment } from '../config/standardizedAssessments';
+import { SENSORY_SCALE_PRESET_LABELS } from '../config/sensoryScalePresets';
 import styles from './AdminDashboard.module.css';
 
 const ADMIN_PREVIEW_RESUME_KEY = 'ss:admin-preview-resume';
@@ -77,6 +96,25 @@ interface Question {
   showIfQuestionId?: string | null;
   showIfOperator?: string | null;
   showIfValue?: number | null;
+}
+
+function sensoryScaleLabelsForPreview(q: Question): string[] {
+  let labels: string[];
+  if (q.scaleLabels) {
+    try {
+      const parsed = JSON.parse(q.scaleLabels) as unknown;
+      if (Array.isArray(parsed) && parsed.every((x) => typeof x === 'string')) {
+        labels = parsed as string[];
+      } else {
+        labels = SENSORY_SCALE_PRESET_LABELS[q.scalePreset || 'LIKERT'] ?? SENSORY_SCALE_PRESET_LABELS.LIKERT;
+      }
+    } catch {
+      labels = SENSORY_SCALE_PRESET_LABELS[q.scalePreset || 'LIKERT'] ?? SENSORY_SCALE_PRESET_LABELS.LIKERT;
+    }
+  } else {
+    labels = SENSORY_SCALE_PRESET_LABELS[q.scalePreset || 'LIKERT'] ?? SENSORY_SCALE_PRESET_LABELS.LIKERT;
+  }
+  return q.allowNotApplicable ? [...labels, 'Not applicable'] : labels;
 }
 
 interface TherapistWithPatients {
@@ -248,6 +286,8 @@ export default function AdminDashboard() {
     pendingCodeRequests: number;
   } | null>(null);
   const [settings, setSettings] = useState<Record<string, string>>({});
+  /** While editing default price as a major-unit string (e.g. 299.99); cleared on blur or when stored cents change. */
+  const [defaultPriceMajorDraft, setDefaultPriceMajorDraft] = useState<string | null>(null);
   const [newTherapist, setNewTherapist] = useState({ email: '', password: 'changeme123', firstName: '', lastName: '' });
   const [newAdmin, setNewAdmin] = useState({ email: '', password: 'changeme123', firstName: '', lastName: '' });
   const [adminsList, setAdminsList] = useState<AdminAccount[] | null>(null);
@@ -335,6 +375,40 @@ export default function AdminDashboard() {
   const [previewWizardResume, setPreviewWizardResume] = useState<{ returnPath: string } | null>(() =>
     readAdminPreviewResume()
   );
+
+  const sensoryQuestionPreviewItems = useMemo((): BatteryQuestionPreviewItem[] => {
+    const active = questions.filter((q) => q.isActive);
+    const parents = active.filter((q) => !q.parentQuestionId).sort((a, b) => a.orderIndex - b.orderIndex);
+    const subs = active.filter((q) => q.parentQuestionId);
+    const out: BatteryQuestionPreviewItem[] = [];
+    for (const p of parents) {
+      out.push({
+        questionText: p.questionText,
+        scale: sensoryScaleLabelsForPreview(p),
+      });
+      const childs = subs
+        .filter((s) => s.parentQuestionId === p.id)
+        .sort((a, b) => a.orderIndex - b.orderIndex);
+      for (const s of childs) {
+        out.push({
+          questionText: s.questionText,
+          scale: sensoryScaleLabelsForPreview(s),
+          indent: true,
+        });
+      }
+    }
+    return out;
+  }, [questions]);
+
+  const moodQuestionPreviewItems = useMemo((): BatteryQuestionPreviewItem[] => {
+    return moodQuestions
+      .filter((q) => q.isActive)
+      .sort((a, b) => a.orderIndex - b.orderIndex)
+      .map((q) => ({
+        questionText: q.questionText,
+        scale: q.scale,
+      }));
+  }, [moodQuestions]);
 
   const loadAdminTodos = useCallback(() => {
     api<AdminTodo[]>('/staff/todos')
@@ -523,6 +597,10 @@ export default function AdminDashboard() {
       setTodoDetailId(null);
     }
   }, [todoDetailId, adminTodos]);
+
+  useEffect(() => {
+    setDefaultPriceMajorDraft(null);
+  }, [settings.default_price_cents]);
 
   const updateSetting = async (key: string, value: string | string[]) => {
     await api('/admin/settings', {
@@ -1015,8 +1093,6 @@ export default function AdminDashboard() {
     { id: 'todos', label: 'Todo' },
     { id: 'settings', label: 'Settings' },
   ];
-
-  const standardizedIds = ['phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'ace', 'aq10', 'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'intero', 'burnout', 'asrs', 'tas20', 'ders16', 'minispin', 'asq', 'sheehan', 'dest', 'epworth', 'bps', 'rrs10', 'swls', 'dass21', 'scoff', 'auditc', 'cage', 'stopbang'] as const;
 
   return (
     <div className={styles.page}>
@@ -1541,12 +1617,47 @@ export default function AdminDashboard() {
                 </select>
               </label>
               <label>
-                Default price (cents)
+                Payment currency
+                <select
+                  value={(settings.payment_currency ?? DEFAULT_PAYMENT_CURRENCY).toLowerCase()}
+                  onChange={(e) => updateSetting('payment_currency', e.target.value)}
+                >
+                  {PAYMENT_CURRENCY_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Default price (in payment currency)
                 <input
-                  type="number"
-                  value={settings.default_price_cents ?? '2999'}
-                  onChange={(e) => updateSetting('default_price_cents', e.target.value)}
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={
+                    defaultPriceMajorDraft ??
+                    majorAmountStringFromCents(settings.default_price_cents, DEFAULT_PRICE_CENTS_DISPLAY)
+                  }
+                  onChange={(e) => setDefaultPriceMajorDraft(e.target.value)}
+                  onBlur={() => {
+                    const baseline = majorAmountStringFromCents(
+                      settings.default_price_cents,
+                      DEFAULT_PRICE_CENTS_DISPLAY,
+                    );
+                    const raw = (defaultPriceMajorDraft ?? baseline).trim();
+                    const cents = majorAmountStringToCents(raw);
+                    setDefaultPriceMajorDraft(null);
+                    if (cents === null) {
+                      setToast({ message: 'Enter a valid price (e.g. 299.99)', type: 'error' });
+                      return;
+                    }
+                    void updateSetting('default_price_cents', String(cents));
+                  }}
                 />
+                <span className={styles.settingsPriceHint}>
+                  {formatMoneyFromCents(settings.default_price_cents, settings.payment_currency)} per checkout unit
+                </span>
               </label>
             </div>
           </section>
@@ -2039,13 +2150,15 @@ export default function AdminDashboard() {
                   <option value="sensory">{ASSESSMENT_TYPES.sensory.label}</option>
                   <option value="sentiment">{ASSESSMENT_TYPES.sentiment.label}</option>
                 </optgroup>
-                <optgroup label="Standardized (fixed items — enable in Demo/Test)">
-                  {standardizedIds.map((id) => (
-                    <option key={id} value={id}>
-                      {ASSESSMENT_TYPES[id]?.label || id}
-                    </option>
-                  ))}
-                </optgroup>
+                {STANDARDIZED_ASSESSMENT_MENU_GROUPS.map((group) => (
+                  <optgroup key={group.label} label={`Standardized · ${group.label}`}>
+                    {group.ids.map((id) => (
+                      <option key={id} value={id}>
+                        {ASSESSMENT_TYPES[id]?.label || id}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
               </select>
             </div>
             <p className={styles.questionnaireTabHeaderHint}>
@@ -2529,7 +2642,7 @@ export default function AdminDashboard() {
           )}
 
           {(() => {
-            const subTab = standardizedIds.includes(questionnaireSubTab as typeof standardizedIds[number]) ? (questionnaireSubTab as typeof standardizedIds[number]) : null;
+            const subTab = STANDARDIZED_ASSESSMENT_IDS.includes(questionnaireSubTab) ? questionnaireSubTab : null;
             if (!subTab) return null;
             return (
             <section className={styles.card} key="std">
@@ -2626,6 +2739,8 @@ export default function AdminDashboard() {
                   onChange={setDefaultAssessments}
                   sensoryCount={questions.length}
                   moodCount={moodQuestions.length}
+                  sensoryQuestionPreviewItems={sensoryQuestionPreviewItems}
+                  moodQuestionPreviewItems={moodQuestionPreviewItems}
                 />
                 <div className={styles.previewReportRow}>
                   <p className={styles.previewReportLead}>Preview reports for the assessment selection above (each option opens in a new tab).</p>

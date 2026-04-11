@@ -452,6 +452,27 @@ export function generateReportRecommendations(
     concerns.push(`STOP-BANG ${sb.total}/8 — high OSA risk; consider sleep study.`);
     nextSteps.push('Discuss sleep apnea screening with primary care or sleep medicine.');
   }
+  const cesd = as.cesd20 as { elevated?: boolean; total?: number } | undefined;
+  if (cesd?.elevated) {
+    concerns.push(`CES-D ${cesd.total}/60 at or above common screening cutoff — follow up on mood.`);
+  }
+  const pcptsd = as.pcptsd5 as { provisionalPtsd?: boolean } | undefined;
+  if (pcptsd?.provisionalPtsd) {
+    concerns.push('PC-PTSD-5 provisional positive — consider structured PTSD assessment.');
+    nextSteps.push('Discuss trauma-informed evaluation or referral for PTSD screening.');
+  }
+  const auditFull = as.audit10 as { zone?: string; total?: number } | undefined;
+  if (auditFull && auditFull.zone !== 'low') {
+    concerns.push(`AUDIT (full) ${auditFull.total}/40 (${auditFull.zone}) — alcohol-related follow-up recommended.`);
+  }
+  const phq15s = as.phq15 as { total?: number; interpretation?: string } | undefined;
+  if (phq15s && (phq15s.total ?? 0) >= 10) {
+    concerns.push(`PHQ-15 somatic score ${phq15s.total}/30 elevated — consider medical and behavioral assessment of somatic symptoms.`);
+  }
+  const pss10s = as.pss10 as { total?: number; interpretation?: string } | undefined;
+  if (pss10s && (pss10s.total ?? 0) >= 14) {
+    concerns.push(`Perceived stress (PSS-10: ${pss10s.total}/40) suggests elevated stress — consider coping supports and stress reduction.`);
+  }
   const dass = as.dass21 as { depression?: number; anxiety?: number; stress?: number } | undefined;
   if (dass && (dass.depression ?? 0) >= 14) concerns.push(`DASS-21 depression subscale elevated (${dass.depression}/42 doubled).`);
   if (dass && (dass.anxiety ?? 0) >= 10) concerns.push(`DASS-21 anxiety subscale elevated (${dass.anxiety}/42 doubled).`);

@@ -10,6 +10,13 @@ import {
   AUDITC_QUESTIONS,
   CAGE_QUESTIONS,
   STOPBANG_QUESTIONS,
+  CESD20_QUESTIONS,
+  TIPI_QUESTIONS,
+  PCPTSD5_QUESTIONS,
+  AUDIT10_QUESTIONS,
+  MINIPIP20_QUESTIONS,
+  PHQ15_QUESTIONS,
+  PSS10_QUESTIONS,
 } from './integrativeAssessments';
 
 export interface StandardizedQuestion {
@@ -455,6 +462,13 @@ export function getQuestionsForAssessment(assessmentId: string): StandardizedQue
     case 'auditc': return AUDITC_QUESTIONS as StandardizedQuestion[];
     case 'cage': return CAGE_QUESTIONS as StandardizedQuestion[];
     case 'stopbang': return STOPBANG_QUESTIONS as StandardizedQuestion[];
+    case 'cesd20': return CESD20_QUESTIONS as StandardizedQuestion[];
+    case 'tipi': return TIPI_QUESTIONS as StandardizedQuestion[];
+    case 'pcptsd5': return PCPTSD5_QUESTIONS as StandardizedQuestion[];
+    case 'audit10': return AUDIT10_QUESTIONS as StandardizedQuestion[];
+    case 'minipip20': return MINIPIP20_QUESTIONS as StandardizedQuestion[];
+    case 'phq15': return PHQ15_QUESTIONS as StandardizedQuestion[];
+    case 'pss10': return PSS10_QUESTIONS as StandardizedQuestion[];
     default: return [];
   }
 }

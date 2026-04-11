@@ -117,8 +117,126 @@ export const ASSESSMENT_TYPES = {
   auditc: { id: 'auditc', label: 'AUDIT-C Alcohol', description: 'Alcohol consumption screen', required: false, estimatedMinutes: 1, detailedDescription: '3-item alcohol screen. Use sex-specific cutoffs in practice (often ≥4 men, ≥3 women).' },
   cage: { id: 'cage', label: 'CAGE Alcohol', description: 'Classic alcohol screen', required: false, estimatedMinutes: 1, detailedDescription: '4 yes/no items; ≥2 suggests possible alcohol use disorder.' },
   stopbang: { id: 'stopbang', label: 'STOP-BANG', description: 'Sleep apnea risk', required: false, estimatedMinutes: 2, detailedDescription: '8-item obstructive sleep apnea risk tool. ≥5 = high risk for OSA.' },
+  cesd20: {
+    id: 'cesd20',
+    label: 'CES-D Depression',
+    description: 'Epidemiologic depression scale (20 items)',
+    required: false,
+    estimatedMinutes: 5,
+    detailedDescription: 'NIMH CES-D: past-week frequency of depressive symptoms. Total 0–60; ≥16 is a common screening cutoff. Public-domain items; complements PHQ-9 in research settings.',
+  },
+  tipi: {
+    id: 'tipi',
+    label: 'TIPI (Big Five, brief)',
+    description: 'Ten-Item Personality Inventory',
+    required: false,
+    estimatedMinutes: 2,
+    detailedDescription: 'Very brief Big Five measure (Gosling et al.). Yields five 1–7 trait scores. For personality description, not diagnosis.',
+  },
+  pcptsd5: {
+    id: 'pcptsd5',
+    label: 'PC-PTSD-5',
+    description: 'Primary care PTSD screen (DSM-5)',
+    required: false,
+    estimatedMinutes: 2,
+    detailedDescription: 'VA/National Center for PTSD screen: trauma gate plus five past-month symptom items. Provisional positive when trauma endorsed and symptom sum ≥4. Screening only.',
+  },
+  audit10: {
+    id: 'audit10',
+    label: 'AUDIT (full)',
+    description: 'WHO 10-item alcohol screen',
+    required: false,
+    estimatedMinutes: 3,
+    detailedDescription: 'Full Alcohol Use Disorders Identification Test (WHO). Total 0–40; 8+ hazardous, 16+ harmful, 20+ suggests dependence — use clinical judgment. Extends AUDIT-C.',
+  },
+  minipip20: {
+    id: 'minipip20',
+    label: 'Mini-IPIP (Big Five)',
+    description: '20-item IPIP-based personality measure',
+    required: false,
+    estimatedMinutes: 4,
+    detailedDescription: 'Mini-IPIP (Donnellan et al.): five trait means (1–5) from International Personality Item Pool items. More reliable than 10-item TIPI; still descriptive, not diagnostic.',
+  },
+  phq15: {
+    id: 'phq15',
+    label: 'PHQ-15 (Somatic)',
+    description: 'Somatic symptom severity',
+    required: false,
+    estimatedMinutes: 3,
+    detailedDescription: 'PHQ-15: 15 physical symptoms over 4 weeks (0–2 each). Total 0–30; ≥10 and ≥15 are common moderate/high cutoffs. Same family as PHQ-9.',
+  },
+  pss10: {
+    id: 'pss10',
+    label: 'PSS-10 (Stress)',
+    description: 'Full Perceived Stress Scale',
+    required: false,
+    estimatedMinutes: 2,
+    detailedDescription: '10-item PSS (Cohen et al.): total 0–40 after reverse-scoring. Complements the 4-item PSS short form already in the battery.',
+  },
 } as const;
 
 export type AssessmentId = keyof typeof ASSESSMENT_TYPES;
 
 export const ASSESSMENT_IDS = Object.keys(ASSESSMENT_TYPES) as AssessmentId[];
+
+/** Sensory + mood — editable in admin; not listed under standardized menu groups. */
+export const CORE_ASSESSMENT_IDS: readonly AssessmentId[] = ['sensory', 'sentiment'];
+
+/**
+ * Non-core assessments grouped for select menus (admin questionnaire picker, battery picker).
+ * Order within each group matches the overall battery order used elsewhere.
+ */
+export const STANDARDIZED_ASSESSMENT_MENU_GROUPS: { label: string; ids: readonly AssessmentId[] }[] = [
+  {
+    label: 'Mood, anxiety & general mental health',
+    ids: [
+      'phq9',
+      'phq15',
+      'phq2',
+      'gad7',
+      'gad2',
+      'pss4',
+      'pss10',
+      'who5',
+      'k10',
+      'cesd20',
+      'dass21',
+      'rrs10',
+      'swls',
+      'rosenberg',
+      'bps',
+      'minispin',
+      'sheehan',
+    ],
+  },
+  {
+    label: 'Personality (brief)',
+    ids: ['tipi', 'minipip20'],
+  },
+  {
+    label: 'Autism, ADHD & sensory-related',
+    ids: ['aq10', 'catq', 'raads14', 'asrs', 'spsq10', 'overload', 'intero', 'tas20'],
+  },
+  {
+    label: 'Trauma, dissociation & resilience',
+    ids: ['ace', 'pcptsd5', 'dest', 'ders16', 'cdrisc10'],
+  },
+  {
+    label: 'Risk & safety',
+    ids: ['asq'],
+  },
+  {
+    label: 'Sleep',
+    ids: ['isi', 'epworth', 'stopbang'],
+  },
+  {
+    label: 'Substance use & eating',
+    ids: ['scoff', 'auditc', 'audit10', 'cage'],
+  },
+  {
+    label: 'Occupational stress',
+    ids: ['burnout'],
+  },
+];
+
+export const STANDARDIZED_ASSESSMENT_IDS: AssessmentId[] = STANDARDIZED_ASSESSMENT_MENU_GROUPS.flatMap((g) => [...g.ids]);

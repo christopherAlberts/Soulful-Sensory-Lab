@@ -114,6 +114,10 @@ export function reportToFhirBundle(
     ['rrs10', 'rrs10-total', 'RRS-10 Rumination Total'],
     ['swls', 'swls-total', 'SWLS Life Satisfaction Total'],
     ['auditc', 'auditc-total', 'AUDIT-C Total'],
+    ['audit10', 'audit10-total', 'AUDIT Full Total'],
+    ['cesd20', 'cesd20-total', 'CES-D Total'],
+    ['phq15', 'phq15-total', 'PHQ-15 Somatic Total'],
+    ['pss10', 'pss10-total', 'PSS-10 Total'],
     ['stopbang', 'stopbang-total', 'STOP-BANG Score'],
   ];
 
@@ -132,6 +136,20 @@ export function reportToFhirBundle(
   if (sc?.totalYes != null) addObs('scoff-yes', 'SCOFF Positive Items', sc.totalYes);
   const cg = add.cage as { totalYes?: number } | undefined;
   if (cg?.totalYes != null) addObs('cage-yes', 'CAGE Positive Items', cg.totalYes);
+  const pc = add.pcptsd5 as { symptomSum?: number | null } | undefined;
+  if (pc?.symptomSum != null) addObs('pcptsd5-symptoms', 'PC-PTSD-5 Symptom Sum', pc.symptomSum);
+  const mip = add.minipip20 as {
+    extraversion?: number;
+    agreeableness?: number;
+    conscientiousness?: number;
+    neuroticism?: number;
+    openness?: number;
+  } | undefined;
+  if (mip?.extraversion != null) addObs('minipip20-extraversion', 'Mini-IPIP Extraversion (1–5 mean)', Math.round(mip.extraversion * 100) / 100);
+  if (mip?.agreeableness != null) addObs('minipip20-agreeableness', 'Mini-IPIP Agreeableness (1–5 mean)', Math.round(mip.agreeableness * 100) / 100);
+  if (mip?.conscientiousness != null) addObs('minipip20-conscientiousness', 'Mini-IPIP Conscientiousness (1–5 mean)', Math.round(mip.conscientiousness * 100) / 100);
+  if (mip?.neuroticism != null) addObs('minipip20-neuroticism', 'Mini-IPIP Neuroticism (1–5 mean)', Math.round(mip.neuroticism * 100) / 100);
+  if (mip?.openness != null) addObs('minipip20-openness', 'Mini-IPIP Openness (1–5 mean)', Math.round(mip.openness * 100) / 100);
   // Composite mental health
   const composite = add.compositeMentalHealth as { index?: number } | undefined;
   if (composite?.index != null) {

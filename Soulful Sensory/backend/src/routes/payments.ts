@@ -6,8 +6,13 @@ import { PrismaClient } from '@prisma/client';
 import { authenticate, requireRole } from '../middleware/auth';
 import { Role } from '@prisma/client';
 import { sendCodeEmail } from '../services/email';
+import { paymentCurrencyOrDefault } from '../config/paymentCurrency';
 
 const router = Router();
+
+const DEFAULT_PRICE_CENTS_FALLBACK = process.env.DEFAULT_PRICE_CENTS || '29999';
+const DEFAULT_PAYMENT_CURRENCY_FALLBACK = process.env.PAYMENT_CURRENCY || 'zar';
+
 const prisma = new PrismaClient();
 
 const stripe = process.env.STRIPE_SECRET_KEY
@@ -18,6 +23,18 @@ async function getSetting(key: string, defaultValue: string): Promise<string> {
   const s = await prisma.systemSettings.findUnique({ where: { key } });
   return s?.value ?? defaultValue;
 }
+
+router.get('/pricing', async (_req, res) => {
+  const priceCentsRaw = await getSetting('default_price_cents', DEFAULT_PRICE_CENTS_FALLBACK);
+  let priceCents = parseInt(priceCentsRaw, 10);
+  if (!Number.isFinite(priceCents) || priceCents < 0) {
+    priceCents = parseInt(DEFAULT_PRICE_CENTS_FALLBACK, 10);
+  }
+  const currency = paymentCurrencyOrDefault(
+    await getSetting('payment_currency', DEFAULT_PAYMENT_CURRENCY_FALLBACK),
+  );
+  res.json({ priceCents, currency });
+});
 
 function generateCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -39,15 +56,17 @@ router.post('/create-checkout', authenticate, async (req, res) => {
   }
 
   const { quantity = 1, successUrl, cancelUrl } = req.body;
-  const priceCents = parseInt(await getSetting('default_price_cents', '2999'), 10);
-  const amount = priceCents * Math.min(quantity, 10);
+  const priceCents = parseInt(await getSetting('default_price_cents', DEFAULT_PRICE_CENTS_FALLBACK), 10);
+  const currency = paymentCurrencyOrDefault(
+    await getSetting('payment_currency', DEFAULT_PAYMENT_CURRENCY_FALLBACK),
+  );
 
   const session = await stripe.checkout.sessions.create({
     payment_method_types: ['card'],
     line_items: [
       {
         price_data: {
-          currency: 'usd',
+          currency,
           product_data: {
             name: 'Soulful Sensory Lab - Sensory Profile',
             description: `${quantity} questionnaire access code(s)`,
@@ -125,19 +144,28 @@ router.post('/admin-checkout', authenticate, requireRole(Role.ADMIN), async (req
     return res.status(503).json({ error: 'Payment system not configured' });
   }
 
-  const amount = (priceCents || 2999) * Math.min(quantity || 1, 50);
+  const currency = paymentCurrencyOrDefault(
+    await getSetting('payment_currency', DEFAULT_PAYMENT_CURRENCY_FALLBACK),
+  );
+  const resolvedCents = parseInt(
+    String(priceCents ?? (await getSetting('default_price_cents', DEFAULT_PRICE_CENTS_FALLBACK))),
+    10,
+  );
+  const unitAmount = Number.isFinite(resolvedCents) && resolvedCents >= 0
+    ? resolvedCents
+    : parseInt(DEFAULT_PRICE_CENTS_FALLBACK, 10);
 
   const session = await stripe.checkout.sessions.create({
     payment_method_types: ['card'],
     line_items: [
       {
         price_data: {
-          currency: 'usd',
+          currency,
           product_data: {
             name: 'Soulful Sensory Lab - Bulk Codes',
             description: `${quantity} access codes`,
           },
-          unit_amount: priceCents || 2999,
+          unit_amount: unitAmount,
         },
         quantity: quantity || 1,
       },

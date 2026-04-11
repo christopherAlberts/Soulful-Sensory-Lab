@@ -10,6 +10,13 @@ import {
   AUDITC_QUESTIONS,
   CAGE_QUESTIONS,
   STOPBANG_QUESTIONS,
+  CESD20_QUESTIONS,
+  TIPI_QUESTIONS,
+  PCPTSD5_QUESTIONS,
+  AUDIT10_QUESTIONS,
+  MINIPIP20_QUESTIONS,
+  PHQ15_QUESTIONS,
+  PSS10_QUESTIONS,
 } from './integrativeAssessments';
 
 export interface StandardizedQuestionDisplay {
@@ -373,6 +380,13 @@ export const STANDARDIZED_QUESTIONS = {
   auditc: AUDITC_QUESTIONS,
   cage: CAGE_QUESTIONS,
   stopbang: STOPBANG_QUESTIONS,
+  cesd20: CESD20_QUESTIONS,
+  tipi: TIPI_QUESTIONS,
+  pcptsd5: PCPTSD5_QUESTIONS,
+  audit10: AUDIT10_QUESTIONS,
+  minipip20: MINIPIP20_QUESTIONS,
+  phq15: PHQ15_QUESTIONS,
+  pss10: PSS10_QUESTIONS,
 } as const;
 
 /** Returns the number of questions for an assessment. For sensory/sentiment, pass counts from API. */
@@ -384,4 +398,10 @@ export function getQuestionCountForAssessment(
   if (id === 'sentiment') return options?.moodCount ?? 0;
   const q = STANDARDIZED_QUESTIONS[id as keyof typeof STANDARDIZED_QUESTIONS];
   return q?.length ?? 0;
+}
+
+/** Read-only question list for admin UI (e.g. battery preview). Empty for unknown ids. */
+export function getStandardizedQuestionsForDisplay(id: string): StandardizedQuestionDisplay[] {
+  const list = STANDARDIZED_QUESTIONS[id as keyof typeof STANDARDIZED_QUESTIONS];
+  return list ? [...list] : [];
 }

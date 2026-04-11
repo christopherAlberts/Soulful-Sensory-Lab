@@ -81,7 +81,12 @@ interface AdditionalScores {
   cdrisc10?: { total: number; interpretation: string; interpretationText: string };
   rosenberg?: { total: number; interpretation: string; interpretationText: string };
   ace?: { total: number; interpretation: string; interpretationText: string };
-  clinicalFlags?: { suicideRisk?: boolean; highAce?: boolean; combinedAnxietyDepression?: boolean };
+  clinicalFlags?: {
+    suicideRisk?: boolean;
+    highAce?: boolean;
+    combinedAnxietyDepression?: boolean;
+    provisionalPtsdScreen?: boolean;
+  };
   compositeMentalHealth?: { index: number; components: string[]; interpretation: string };
   sensoryMentalHealthCorrelation?: { insights?: string[]; summary: string };
 }
@@ -166,6 +171,27 @@ const ASSESSMENT_DISPLAY: Record<string, { label: string; format: (s: any) => st
   overload: { label: 'Sensory Overload', format: (s) => `Score: ${s.total} / 20` },
   intero: { label: 'Interoception', format: (s) => `Score: ${s.total} / 30` },
   burnout: { label: 'Burnout Brief', format: (s) => `Score: ${s.total} / 30` },
+  cesd20: { label: 'CES-D (Depression)', format: (s) => `Score: ${s.total} / 60` },
+  tipi: {
+    label: 'TIPI (Big Five)',
+    format: (s) =>
+      `E ${Number(s.extraversion).toFixed(1)}, A ${Number(s.agreeableness).toFixed(1)}, C ${Number(s.conscientiousness).toFixed(1)}, ES ${Number(s.emotionalStability).toFixed(1)}, O ${Number(s.openness).toFixed(1)} (1–7)`,
+  },
+  pcptsd5: {
+    label: 'PC-PTSD-5',
+    format: (s) =>
+      s.traumaExposed && s.symptomSum != null
+        ? `Symptom sum: ${s.symptomSum} / 20${s.provisionalPtsd ? ' • Provisional positive' : ''}`
+        : 'Trauma screen not endorsed',
+  },
+  audit10: { label: 'AUDIT (Alcohol, full)', format: (s) => `Score: ${s.total} / 40 (${s.zone})` },
+  minipip20: {
+    label: 'Mini-IPIP (Big Five)',
+    format: (s) =>
+      `E ${Number(s.extraversion).toFixed(2)}, A ${Number(s.agreeableness).toFixed(2)}, C ${Number(s.conscientiousness).toFixed(2)}, N ${Number(s.neuroticism).toFixed(2)}, O ${Number(s.openness).toFixed(2)} (1–5 means)`,
+  },
+  phq15: { label: 'PHQ-15 (Somatic)', format: (s) => `Score: ${s.total} / 30` },
+  pss10: { label: 'PSS-10 (Stress)', format: (s) => `Score: ${s.total} / 40 (${s.interpretation})` },
 };
 
 type ReportAuditMeta = {
@@ -422,7 +448,8 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
       r.additionalScores?.clinicalFlags &&
       (r.additionalScores.clinicalFlags.suicideRisk ||
         r.additionalScores.clinicalFlags.highAce ||
-        r.additionalScores.clinicalFlags.combinedAnxietyDepression)
+        r.additionalScores.clinicalFlags.combinedAnxietyDepression ||
+        r.additionalScores.clinicalFlags.provisionalPtsdScreen)
     ) {
       items.push({ id: 'clinical-flags', label: t('report.clinicalFlags') });
     }
@@ -512,7 +539,10 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
       report.recommendations.clinicalDiscussionParagraphs.forEach((p) => lines.push(p));
     }
     const flags = report.additionalScores?.clinicalFlags;
-    if (flags && (flags.suicideRisk || flags.highAce || flags.combinedAnxietyDepression)) {
+    if (
+      flags &&
+      (flags.suicideRisk || flags.highAce || flags.combinedAnxietyDepression || flags.provisionalPtsdScreen)
+    ) {
       lines.push('', `${t('report.clinicalFlags')}:`);
       if (flags.suicideRisk) {
         lines.push(
@@ -521,6 +551,7 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
       }
       if (flags.highAce) lines.push('- High ACE score — trauma-informed care recommended');
       if (flags.combinedAnxietyDepression) lines.push('- Combined anxiety and depression — comprehensive assessment recommended');
+      if (flags.provisionalPtsdScreen) lines.push('- PC-PTSD-5 provisional positive — consider PTSD assessment');
     }
     if (report.recommendations?.prioritizedRecommendations?.length) {
       lines.push('', `${t('report.startHereTitle')}:`);
@@ -1005,7 +1036,11 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         <div className={styles.previewBanner}>{t('report.previewBanner')}</div>
       )}
       {/* Prominent clinical flags banner when present */}
-      {report.additionalScores?.clinicalFlags && (report.additionalScores.clinicalFlags.suicideRisk || report.additionalScores.clinicalFlags.highAce || report.additionalScores.clinicalFlags.combinedAnxietyDepression) && (
+      {report.additionalScores?.clinicalFlags &&
+        (report.additionalScores.clinicalFlags.suicideRisk ||
+          report.additionalScores.clinicalFlags.highAce ||
+          report.additionalScores.clinicalFlags.combinedAnxietyDepression ||
+          report.additionalScores.clinicalFlags.provisionalPtsdScreen) && (
         <div className={styles.clinicalFlagsBanner} role="alert">
           <strong>⚠ {t('report.clinicalFlagsTitle')}</strong>
           <ul>
@@ -1047,6 +1082,9 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
                   </>
                 ) : null}
               </li>
+            )}
+            {report.additionalScores.clinicalFlags.provisionalPtsdScreen && (
+              <li>PC-PTSD-5 provisional positive — consider PTSD assessment</li>
             )}
           </ul>
         </div>
@@ -1203,7 +1241,10 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
               <span className={styles.atGlanceValue}>{report.additionalScores.gad7.total}/21</span>
             </div>
           )}
-          {report.additionalScores?.clinicalFlags && (report.additionalScores.clinicalFlags.suicideRisk || report.additionalScores.clinicalFlags.highAce) && (
+          {report.additionalScores?.clinicalFlags &&
+            (report.additionalScores.clinicalFlags.suicideRisk ||
+              report.additionalScores.clinicalFlags.highAce ||
+              report.additionalScores.clinicalFlags.provisionalPtsdScreen) && (
             <div className={styles.atGlanceItem}>
               <span className={styles.atGlanceLabel}>{t('report.atGlanceClinicalFlags')}</span>
               <span className={styles.atGlanceValue}>{t('report.atGlanceSeeBelow')}</span>
@@ -1945,7 +1986,11 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         </section>
       )}
 
-      {report.additionalScores?.clinicalFlags && (report.additionalScores.clinicalFlags.suicideRisk || report.additionalScores.clinicalFlags.highAce || report.additionalScores.clinicalFlags.combinedAnxietyDepression) && (
+      {report.additionalScores?.clinicalFlags &&
+        (report.additionalScores.clinicalFlags.suicideRisk ||
+          report.additionalScores.clinicalFlags.highAce ||
+          report.additionalScores.clinicalFlags.combinedAnxietyDepression ||
+          report.additionalScores.clinicalFlags.provisionalPtsdScreen) && (
         <section id="clinical-flags" className={styles.flagsCard}>
           <h2>{t('report.clinicalFlagsDashboardTitle')}</h2>
           <div className={styles.flagsDashboard}>
@@ -1988,6 +2033,11 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
                 ) : null}
               </div>
             )}
+            {report.additionalScores.clinicalFlags.provisionalPtsdScreen && (
+              <div className={styles.flagItem} data-status="high">
+                <span className={styles.flagDot} /> PC-PTSD-5 screen
+              </div>
+            )}
           </div>
           <ul className={styles.flagsList}>
             {report.additionalScores.clinicalFlags.suicideRisk && (
@@ -2028,6 +2078,9 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
                   </>
                 ) : null}
               </li>
+            )}
+            {report.additionalScores.clinicalFlags.provisionalPtsdScreen && (
+              <li>PC-PTSD-5 provisional positive — consider structured PTSD evaluation</li>
             )}
           </ul>
         </section>
@@ -2085,6 +2138,29 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
                 )}
                 {key === 'raads14' && (
                   <p className={styles.assessmentCutoffs}>≥14 suggests referral for autism assessment. 97% sensitivity.</p>
+                )}
+                {key === 'cesd20' && (
+                  <p className={styles.assessmentCutoffs}>0–60 total; ≥16 is a common screening cutoff for clinically significant symptoms.</p>
+                )}
+                {key === 'tipi' && (
+                  <p className={styles.assessmentCutoffs}>Each trait is scored 1–7 from two items. For description only; not diagnostic.</p>
+                )}
+                {key === 'pcptsd5' && (
+                  <p className={styles.assessmentCutoffs}>
+                    Provisional positive when trauma is endorsed and the sum of the five symptom items is ≥4. Screening only.
+                  </p>
+                )}
+                {key === 'audit10' && (
+                  <p className={styles.assessmentCutoffs}>WHO zones: 0–7 lower risk; 8–15 hazardous; 16–19 harmful; 20+ possible dependence.</p>
+                )}
+                {key === 'minipip20' && (
+                  <p className={styles.assessmentCutoffs}>Five trait means (1–5) from four items each, after reverse-scoring. For description; cite Donnellan et al. (2006).</p>
+                )}
+                {key === 'phq15' && (
+                  <p className={styles.assessmentCutoffs}>0–30 total; ≥10 moderate and ≥15 high somatic severity are common cutoffs in primary care.</p>
+                )}
+                {key === 'pss10' && (
+                  <p className={styles.assessmentCutoffs}>0–40 total (reverse-scored items). Approximate bands: 0–13 lower, 14–26 moderate, 27+ higher perceived stress.</p>
                 )}
                 {Array.isArray(s.clinicalFlags) && (s.clinicalFlags as string[]).length > 0 && (
                   <ul className={styles.clinicalFlagsInline}>
