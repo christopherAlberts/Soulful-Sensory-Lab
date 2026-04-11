@@ -60,10 +60,6 @@ export default function Login() {
         <p className={styles.footer}>
           Don't have an account? <Link to="/register">Register</Link>
         </p>
-        <details className={styles.demo}>
-          <summary>Demo credentials</summary>
-          <p>patient@soulfulsensory.com / password123</p>
-        </details>
       </div>
     </div>
   );

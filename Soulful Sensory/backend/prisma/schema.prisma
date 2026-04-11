@@ -44,6 +44,13 @@ enum ScoringType {
   AVOIDANCE
 }
 
+enum PatientLifeStage {
+  PROFESSIONAL
+  IN_SCHOOL
+  STUDYING
+  OTHER
+}
+
 model User {
   id            String    @id @default(cuid())
   email         String    @unique
@@ -69,6 +76,9 @@ model PatientProfile {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   therapistId String? @map("therapist_id")
   therapist TherapistProfile? @relation(fields: [therapistId], references: [id], onDelete: SetNull)
+  dateOfBirth DateTime? @map("date_of_birth") @db.Date
+  phone       String?   @map("phone")
+  lifeStage   PatientLifeStage? @map("life_stage")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 

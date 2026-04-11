@@ -740,17 +740,25 @@
   color: var(--text-muted);
 }
 
+.patientsSectionCard .patientsSectionTitle {
+  color: var(--text);
+  background: none;
+  background-image: none;
+  -webkit-text-fill-color: currentColor;
+}
+
 .patientsTableWrap {
   margin-top: 1rem;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  border: 1px solid var(--border);
+  border: 1px solid #e2e8f0;
   border-radius: var(--radius);
+  background: var(--bg-card);
 }
 
 .patientsTable {
   width: 100%;
-  min-width: 640px;
+  min-width: 720px;
   border-collapse: collapse;
   font-size: 0.9rem;
   background: var(--bg-card);
@@ -760,17 +768,29 @@
 .patientsTable td {
   text-align: left;
   padding: 0.65rem 0.85rem;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid #e2e8f0;
   vertical-align: top;
 }
 
-.patientsTable thead th {
+/*
+ * Patient table header: flat neutral fill only. Page body uses a fixed green gradient;
+ * without an opaque thead/tr background, some browsers paint the table header area
+ * as if it were transparent and the gradient reads through.
+ */
+.patientsTable .patientsTableHead,
+.patientsTable .patientsTableHead tr,
+.patientsTable .patientsTableHead th {
+  background-color: #f1f5f9 !important;
+  background-image: none !important;
+}
+
+.patientsTable .patientsTableHead th {
   font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--text-muted);
-  background: var(--bg);
+  color: #64748b;
+  border-bottom: 2px solid #cbd5e1;
 }
 
 .patientsTable tbody tr:last-child td {
@@ -786,6 +806,48 @@
 .patientsTableEmail {
   word-break: break-word;
   max-width: 14rem;
+}
+
+.patientsTableActions {
+  vertical-align: top;
+  min-width: 8.5rem;
+}
+
+.patientEditNameFields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.patientEditInput {
+  padding: 0.35rem 0.5rem;
+  font-size: 0.85rem;
+  border-radius: var(--radius);
+  border: 1px solid #cbd5e1;
+  font-family: inherit;
+  max-width: 100%;
+}
+
+.patientEditNameFields .patientEditInput {
+  min-width: 6rem;
+  flex: 1 1 6rem;
+}
+
+.patientEditActions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+  min-width: 10rem;
+}
+
+.patientEditActions .patientEditInput {
+  width: 100%;
+}
+
+.patientEditActions .smallBtn,
+.patientEditActions .adminEditCancelBtn {
+  width: 100%;
 }
 
 .unassignedSection {
@@ -820,6 +882,79 @@
 
 .assignRow strong {
   display: block;
+}
+
+.adminAccountsList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.adminAccountRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+  background: var(--bg);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.adminAccountInfo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.adminAccountFields {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.adminAccountFields input {
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  font-size: 0.9rem;
+  min-width: 140px;
+}
+
+.adminAccountActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+/* Secondary control next to Save — matches .smallBtn footprint, neutral (not mint .cancelBtn) */
+.adminEditCancelBtn {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-family: inherit;
+  line-height: 1.25;
+  background: var(--bg-card);
+  color: var(--text-muted);
+  border: 1px solid #cbd5e1;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.adminEditCancelBtn:hover {
+  background: #f1f5f9;
+  color: var(--text);
+  border-color: #94a3b8;
 }
 
 .assignActions {
@@ -1004,6 +1139,32 @@
     flex-direction: column;
     align-items: stretch;
     gap: 0.5rem;
+  }
+
+  .adminAccountRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .adminAccountActions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .adminAccountFields input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .patientEditActions .smallBtn,
+  .patientEditActions .adminEditCancelBtn {
+    width: auto;
+    flex: 1;
+  }
+
+  .patientEditActions {
+    flex-direction: row;
+    flex-wrap: wrap;
   }
 
   .assignActions {

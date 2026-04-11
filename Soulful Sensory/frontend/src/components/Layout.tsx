@@ -27,11 +27,14 @@ export default function Layout() {
               <Link to="/purchase">{t('nav.purchase')}</Link>
             </>
           )}
-          <Link to="/profile">{t('nav.profile')}</Link>
           <LanguageSelector />
-          <span className={styles.user}>
+          <Link
+            to="/profile"
+            className={styles.profileNameLink}
+            aria-label={t('nav.profile')}
+          >
             {user?.firstName} {user?.lastName}
-          </span>
+          </Link>
           <button onClick={logout} className={styles.logout}>
             {t('nav.logout')}
           </button>

@@ -2,8 +2,9 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { body, validationResult } from 'express-validator';
-import { PrismaClient, Role } from '@prisma/client';
+import { PrismaClient, Role, PatientLifeStage } from '@prisma/client';
 import { authenticate, requireRole } from '../middleware/auth';
+import { parseDateOnly, isReasonableDob, isPatientLifeStage } from '../utils/patientProfile';
 const router = Router();
 const prisma = new PrismaClient();
 
@@ -97,6 +98,322 @@ router.get('/users', async (req, res) => {
   });
   res.json(users);
 });
+
+router.get('/admins', async (_req, res) => {
+  const admins = await prisma.user.findMany({
+    where: { role: Role.ADMIN },
+    select: {
+      id: true,
+      email: true,
+      firstName: true,
+      lastName: true,
+      createdAt: true,
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+  res.json(admins);
+});
+
+router.patch(
+  '/admins/:id',
+  body('email').optional().isEmail().normalizeEmail(),
+  body('firstName').optional().trim().notEmpty(),
+  body('lastName').optional().trim().notEmpty(),
+  body('password').optional().isLength({ min: 8 }),
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const id = req.params?.id;
+    if (!id) {
+      return res.status(400).json({ error: 'Missing admin id' });
+    }
+    const existing = await prisma.user.findUnique({ where: { id } });
+    if (!existing || existing.role !== Role.ADMIN) {
+      return res.status(404).json({ error: 'Admin account not found' });
+    }
+
+    const { email, firstName, lastName, password } = req.body as {
+      email?: string;
+      firstName?: string;
+      lastName?: string;
+      password?: string;
+    };
+
+    if (
+      email === undefined &&
+      firstName === undefined &&
+      lastName === undefined &&
+      (password === undefined || password === '')
+    ) {
+      return res.status(400).json({ error: 'No changes provided' });
+    }
+
+    if (email && email !== existing.email) {
+      const taken = await prisma.user.findUnique({ where: { email } });
+      if (taken) {
+        return res.status(400).json({ error: 'Email already in use' });
+      }
+    }
+
+    const data: {
+      email?: string;
+      firstName?: string;
+      lastName?: string;
+      passwordHash?: string;
+    } = {};
+    if (email !== undefined) data.email = email;
+    if (firstName !== undefined) data.firstName = firstName;
+    if (lastName !== undefined) data.lastName = lastName;
+    if (password && String(password).length > 0) {
+      data.passwordHash = await bcrypt.hash(String(password), 12);
+    }
+
+    const user = await prisma.user.update({
+      where: { id },
+      data,
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        createdAt: true,
+      },
+    });
+    res.json(user);
+  }
+);
+
+router.delete('/admins/:id', async (req, res) => {
+  const id = req.params?.id;
+  if (!id) {
+    return res.status(400).json({ error: 'Missing admin id' });
+  }
+  const requesterId = req.user!.userId;
+
+  if (id === requesterId) {
+    return res.status(400).json({ error: 'You cannot remove your own admin account' });
+  }
+
+  const target = await prisma.user.findUnique({ where: { id } });
+  if (!target || target.role !== Role.ADMIN) {
+    return res.status(404).json({ error: 'Admin account not found' });
+  }
+
+  const adminCount = await prisma.user.count({ where: { role: Role.ADMIN } });
+  if (adminCount <= 1) {
+    return res.status(400).json({ error: 'Cannot remove the last admin account' });
+  }
+
+  const todoLinks = await prisma.adminTodo.count({
+    where: { OR: [{ assigneeId: id }, { assignerId: id }] },
+  });
+  if (todoLinks > 0) {
+    return res.status(400).json({
+      error:
+        'This admin is linked to team todos (assigner or assignee). Reassign or resolve those todos before removing the account.',
+    });
+  }
+
+  await prisma.user.delete({ where: { id } });
+  res.json({ success: true });
+});
+
+router.get('/patients', async (_req, res) => {
+  const patients = await prisma.user.findMany({
+    where: { role: Role.PATIENT },
+    select: {
+      id: true,
+      email: true,
+      firstName: true,
+      lastName: true,
+      createdAt: true,
+      patientProfile: {
+        select: {
+          id: true,
+          createdAt: true,
+          dateOfBirth: true,
+          phone: true,
+          lifeStage: true,
+          therapist: {
+            select: {
+              user: {
+                select: { firstName: true, lastName: true, email: true },
+              },
+            },
+          },
+          _count: { select: { reports: true } },
+        },
+      },
+      _count: {
+        select: {
+          questionnaireResponses: true,
+          accessCodes: true,
+        },
+      },
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+  res.json(patients);
+});
+
+router.patch(
+  '/patients/:id',
+  body('email').optional().isEmail().normalizeEmail(),
+  body('firstName').optional().trim().notEmpty(),
+  body('lastName').optional().trim().notEmpty(),
+  body('password').optional().isLength({ min: 8 }),
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const id = req.params?.id;
+    if (!id) {
+      return res.status(400).json({ error: 'Missing patient id' });
+    }
+
+    const existing = await prisma.user.findUnique({
+      where: { id },
+      include: { patientProfile: true },
+    });
+    if (!existing || existing.role !== Role.PATIENT) {
+      return res.status(404).json({ error: 'Patient account not found' });
+    }
+
+    const { email, firstName, lastName, password, dateOfBirth, phone, lifeStage } = req.body as {
+      email?: string;
+      firstName?: string;
+      lastName?: string;
+      password?: string;
+      dateOfBirth?: string | null;
+      phone?: string | null;
+      lifeStage?: string | null;
+    };
+
+    const hasUserUpdate =
+      email !== undefined ||
+      firstName !== undefined ||
+      lastName !== undefined ||
+      (password !== undefined && String(password).length > 0);
+
+    const hasProfileUpdate =
+      dateOfBirth !== undefined ||
+      phone !== undefined ||
+      lifeStage !== undefined;
+
+    if (!hasUserUpdate && !hasProfileUpdate) {
+      return res.status(400).json({ error: 'No changes provided' });
+    }
+
+    if (email && email !== existing.email) {
+      const taken = await prisma.user.findUnique({ where: { email } });
+      if (taken) {
+        return res.status(400).json({ error: 'Email already in use' });
+      }
+    }
+
+    const data: {
+      email?: string;
+      firstName?: string;
+      lastName?: string;
+      passwordHash?: string;
+    } = {};
+    if (email !== undefined) data.email = email;
+    if (firstName !== undefined) data.firstName = firstName;
+    if (lastName !== undefined) data.lastName = lastName;
+    if (password !== undefined && String(password).length > 0) {
+      data.passwordHash = await bcrypt.hash(String(password), 12);
+    }
+
+    const profileData: {
+      dateOfBirth?: Date | null;
+      phone?: string | null;
+      lifeStage?: PatientLifeStage | null;
+    } = {};
+
+    if (hasProfileUpdate && existing.patientProfile) {
+      if (dateOfBirth !== undefined) {
+        if (dateOfBirth === null || dateOfBirth === '') {
+          profileData.dateOfBirth = null;
+        } else {
+          const raw = String(dateOfBirth).slice(0, 10);
+          const dob = parseDateOnly(raw);
+          if (!dob || !isReasonableDob(dob)) {
+            return res.status(400).json({ error: 'Invalid date of birth' });
+          }
+          profileData.dateOfBirth = dob;
+        }
+      }
+      if (phone !== undefined) {
+        const p = phone == null ? '' : String(phone).trim();
+        profileData.phone = p.length > 0 ? p : null;
+        if (profileData.phone && (profileData.phone.length < 5 || profileData.phone.length > 40)) {
+          return res.status(400).json({ error: 'Phone must be 5–40 characters when set' });
+        }
+      }
+      if (lifeStage !== undefined) {
+        if (lifeStage === null || lifeStage === '') {
+          profileData.lifeStage = null;
+        } else if (!isPatientLifeStage(String(lifeStage))) {
+          return res.status(400).json({ error: 'Invalid life stage' });
+        } else {
+          profileData.lifeStage = lifeStage as PatientLifeStage;
+        }
+      }
+    }
+
+    await prisma.$transaction(async (tx) => {
+      if (Object.keys(data).length > 0) {
+        await tx.user.update({ where: { id }, data });
+      }
+      if (Object.keys(profileData).length > 0 && existing.patientProfile) {
+        await tx.patientProfile.update({
+          where: { userId: id },
+          data: profileData,
+        });
+      }
+    });
+
+    const patient = await prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        createdAt: true,
+        patientProfile: {
+          select: {
+            id: true,
+            createdAt: true,
+            dateOfBirth: true,
+            phone: true,
+            lifeStage: true,
+            therapist: {
+              select: {
+                user: {
+                  select: { firstName: true, lastName: true, email: true },
+                },
+              },
+            },
+            _count: { select: { reports: true } },
+          },
+        },
+        _count: {
+          select: {
+            questionnaireResponses: true,
+            accessCodes: true,
+          },
+        },
+      },
+    });
+    res.json(patient);
+  }
+);
 
 router.get('/settings', async (_req, res) => {
   const settings = await prisma.systemSettings.findMany();

@@ -50,9 +50,21 @@
   text-decoration: none;
 }
 
-.user {
-  color: rgba(255,255,255,0.85);
+/* Profile: name in header is the link (same affordance as other nav links) */
+.profileNameLink {
+  color: rgba(255,255,255,0.95);
+  text-decoration: none;
+  font-weight: 600;
   font-size: 0.9rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: var(--radius);
+  transition: all 0.2s;
+}
+
+.profileNameLink:hover {
+  color: white;
+  background: rgba(255,255,255,0.2);
+  text-decoration: none;
 }
 
 .logout {
@@ -117,12 +129,20 @@
     font-size: 0.9rem;
   }
 
-  .user {
+  .profileNameLink {
     font-size: 0.85rem;
     order: 10;
+    display: block;
     width: 100%;
-    padding-top: 0.25rem;
+    box-sizing: border-box;
+    padding-top: 0.35rem;
+    margin-top: 0.25rem;
     border-top: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 0;
+  }
+
+  .profileNameLink:hover {
+    border-radius: var(--radius);
   }
 
   .logout {
@@ -152,10 +172,15 @@
   }
 
   .nav a,
+  .profileNameLink,
   .logout {
     min-height: 44px;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+  }
+
+  .profileNameLink {
     justify-content: center;
   }
 }

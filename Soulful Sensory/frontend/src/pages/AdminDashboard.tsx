@@ -6,6 +6,8 @@ import Toast from '../components/Toast';
 import AssessmentBatteryPicker from '../components/AssessmentBatteryPicker/AssessmentBatteryPicker';
 import Modal from '../components/Modal';
 import { ASSESSMENT_TYPES, ASSESSMENT_IDS, type AssessmentId } from '../config/assessments';
+import { PATIENT_LIFE_STAGE_OPTIONS, type PatientLifeStageValue } from '../config/patientProfile';
+import { toDateInputValue } from '../utils/patientDemographics';
 import { STANDARDIZED_QUESTIONS, getQuestionCountForAssessment } from '../config/standardizedAssessments';
 import styles from './AdminDashboard.module.css';
 
@@ -113,6 +115,14 @@ interface AdminListUser {
   role: string;
 }
 
+interface AdminAccount {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  createdAt: string;
+}
+
 interface AdminPatientAccount {
   id: string;
   email: string;
@@ -122,6 +132,9 @@ interface AdminPatientAccount {
   patientProfile: {
     id: string;
     createdAt: string;
+    dateOfBirth?: string | null;
+    phone?: string | null;
+    lifeStage?: PatientLifeStageValue | null;
     therapist: { user: { firstName: string; lastName: string; email: string } } | null;
     _count: { reports: number };
   } | null;
@@ -197,7 +210,12 @@ export default function AdminDashboard() {
     pendingCodeRequests: number;
   } | null>(null);
   const [settings, setSettings] = useState<Record<string, string>>({});
-  const [newUser, setNewUser] = useState({ email: '', password: 'changeme123', firstName: '', lastName: '', role: 'THERAPIST' });
+  const [newTherapist, setNewTherapist] = useState({ email: '', password: 'changeme123', firstName: '', lastName: '' });
+  const [newAdmin, setNewAdmin] = useState({ email: '', password: 'changeme123', firstName: '', lastName: '' });
+  const [adminsList, setAdminsList] = useState<AdminAccount[] | null>(null);
+  const [adminsLoading, setAdminsLoading] = useState(false);
+  const [editingAdminId, setEditingAdminId] = useState<string | null>(null);
+  const [adminEditDraft, setAdminEditDraft] = useState({ email: '', firstName: '', lastName: '', password: '' });
   const [codes, setCodes] = useState<{ code: string; usedAt: string | null }[]>([]);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [therapistsData, setTherapistsData] = useState<{
@@ -223,7 +241,7 @@ export default function AdminDashboard() {
     showIfValue: 4 as number | null,
   });
   const [questionModalOpen, setQuestionModalOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'settings' | 'patients' | 'therapists' | 'codes' | 'requests' | 'todos' | 'questionnaire'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'settings' | 'patients' | 'therapists' | 'admins' | 'codes' | 'requests' | 'todos' | 'questionnaire'>('overview');
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [codeRequests, setCodeRequests] = useState<any[]>([]);
   const [questionCategoryFilter, setQuestionCategoryFilter] = useState<string>('');
@@ -259,6 +277,16 @@ export default function AdminDashboard() {
   const todoChatThreadRef = useRef<HTMLDivElement | null>(null);
   const [patientsList, setPatientsList] = useState<AdminPatientAccount[] | null>(null);
   const [patientsLoading, setPatientsLoading] = useState(false);
+  const [editingPatientId, setEditingPatientId] = useState<string | null>(null);
+  const [patientEditDraft, setPatientEditDraft] = useState({
+    email: '',
+    firstName: '',
+    lastName: '',
+    password: '',
+    phone: '',
+    dateOfBirth: '',
+    lifeStage: '' as PatientLifeStageValue | '',
+  });
 
   const loadAdminTodos = useCallback(() => {
     api<AdminTodo[]>('/staff/todos')
@@ -270,6 +298,14 @@ export default function AdminDashboard() {
     api<{ therapists: TherapistWithPatients[]; unassigned: UnassignedPatient[] }>('/admin/therapists-with-patients')
       .then(setTherapistsData)
       .catch(() => setTherapistsData({ therapists: [], unassigned: [] }));
+  }, []);
+
+  const loadPatientsList = useCallback(() => {
+    setPatientsLoading(true);
+    api<AdminPatientAccount[]>('/admin/patients')
+      .then(setPatientsList)
+      .catch(() => setPatientsList([]))
+      .finally(() => setPatientsLoading(false));
   }, []);
 
   const loadQuestions = () => {
@@ -349,18 +385,23 @@ export default function AdminDashboard() {
     }
     if (activeTab === 'todos') {
       loadAdminTodos();
-      api<AdminListUser[]>('/admin/users')
-        .then((users) => setAdminUsersForTodos(users.filter((u) => u.role === 'ADMIN')))
+      api<AdminAccount[]>('/admin/admins')
+        .then((admins) =>
+          setAdminUsersForTodos(admins.map((a) => ({ ...a, role: 'ADMIN' })))
+        )
         .catch(() => setAdminUsersForTodos([]));
     }
-    if (activeTab === 'patients') {
-      setPatientsLoading(true);
-      api<AdminPatientAccount[]>('/admin/patients')
-        .then(setPatientsList)
-        .catch(() => setPatientsList([]))
-        .finally(() => setPatientsLoading(false));
+    if (activeTab === 'admins') {
+      setAdminsLoading(true);
+      api<AdminAccount[]>('/admin/admins')
+        .then(setAdminsList)
+        .catch(() => setAdminsList([]))
+        .finally(() => setAdminsLoading(false));
     }
-  }, [activeTab, loadAdminTodos]);
+    if (activeTab === 'patients') {
+      loadPatientsList();
+    }
+  }, [activeTab, loadAdminTodos, loadPatientsList]);
 
   useEffect(() => {
     if (!todoDetailId) return;
@@ -440,17 +481,86 @@ export default function AdminDashboard() {
     }
   };
 
-  const createUser = async (e: React.FormEvent) => {
+  const createTherapist = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       await api('/admin/users', {
         method: 'POST',
-        body: JSON.stringify(newUser),
+        body: JSON.stringify({ ...newTherapist, role: 'THERAPIST' }),
       });
-      setToast({ message: 'User created successfully', type: 'success' });
-      setNewUser({ email: '', password: 'changeme123', firstName: '', lastName: '', role: 'THERAPIST' });
+      setToast({ message: 'Therapist created successfully', type: 'success' });
+      setNewTherapist({ email: '', password: 'changeme123', firstName: '', lastName: '' });
+      loadTherapistsData();
     } catch (err: any) {
-      setToast({ message: err.message || 'Failed to create user', type: 'error' });
+      setToast({ message: err.message || 'Failed to create therapist', type: 'error' });
+    }
+  };
+
+  const createAdminAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await api('/admin/users', {
+        method: 'POST',
+        body: JSON.stringify({ ...newAdmin, role: 'ADMIN' }),
+      });
+      setToast({ message: 'Admin created successfully', type: 'success' });
+      setNewAdmin({ email: '', password: 'changeme123', firstName: '', lastName: '' });
+      const list = await api<AdminAccount[]>('/admin/admins');
+      setAdminsList(list);
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to create admin', type: 'error' });
+    }
+  };
+
+  const startEditAdmin = (a: AdminAccount) => {
+    setEditingAdminId(a.id);
+    setAdminEditDraft({ email: a.email, firstName: a.firstName, lastName: a.lastName, password: '' });
+  };
+
+  const cancelEditAdmin = () => {
+    setEditingAdminId(null);
+    setAdminEditDraft({ email: '', firstName: '', lastName: '', password: '' });
+  };
+
+  const saveAdminEdit = async () => {
+    if (!editingAdminId) return;
+    const body: Record<string, string> = {
+      email: adminEditDraft.email.trim(),
+      firstName: adminEditDraft.firstName.trim(),
+      lastName: adminEditDraft.lastName.trim(),
+    };
+    const pw = adminEditDraft.password.trim();
+    if (pw) {
+      if (pw.length < 8) {
+        setToast({ message: 'New password must be at least 8 characters', type: 'error' });
+        return;
+      }
+      body.password = pw;
+    }
+    try {
+      await api(`/admin/admins/${editingAdminId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      });
+      setToast({ message: 'Admin updated', type: 'success' });
+      cancelEditAdmin();
+      const list = await api<AdminAccount[]>('/admin/admins');
+      setAdminsList(list);
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to update admin', type: 'error' });
+    }
+  };
+
+  const deleteAdminAccount = async (id: string) => {
+    if (!window.confirm('Remove this admin account? They will no longer be able to sign in.')) return;
+    try {
+      await api(`/admin/admins/${id}`, { method: 'DELETE' });
+      setToast({ message: 'Admin removed', type: 'success' });
+      if (editingAdminId === id) cancelEditAdmin();
+      const list = await api<AdminAccount[]>('/admin/admins');
+      setAdminsList(list);
+    } catch (err: any) {
+      setToast({ message: err.message || 'Could not remove admin', type: 'error' });
     }
   };
 
@@ -464,6 +574,66 @@ export default function AdminDashboard() {
       loadTherapistsData();
     } catch (err: any) {
       setToast({ message: err.message || 'Failed to assign patient', type: 'error' });
+    }
+  };
+
+  const startEditPatient = (p: AdminPatientAccount) => {
+    setEditingPatientId(p.id);
+    setPatientEditDraft({
+      email: p.email,
+      firstName: p.firstName,
+      lastName: p.lastName,
+      password: '',
+      phone: p.patientProfile?.phone ?? '',
+      dateOfBirth: toDateInputValue(p.patientProfile?.dateOfBirth ?? null),
+      lifeStage: (p.patientProfile?.lifeStage as PatientLifeStageValue | null | undefined) ?? '',
+    });
+  };
+
+  const cancelEditPatient = () => {
+    setEditingPatientId(null);
+    setPatientEditDraft({
+      email: '',
+      firstName: '',
+      lastName: '',
+      password: '',
+      phone: '',
+      dateOfBirth: '',
+      lifeStage: '',
+    });
+  };
+
+  const savePatientEdit = async () => {
+    if (!editingPatientId) return;
+    const record = patientsList?.find((x) => x.id === editingPatientId);
+    const body: Record<string, string> = {
+      email: patientEditDraft.email.trim(),
+      firstName: patientEditDraft.firstName.trim(),
+      lastName: patientEditDraft.lastName.trim(),
+    };
+    if (record?.patientProfile) {
+      body.phone = patientEditDraft.phone.trim();
+      body.dateOfBirth = patientEditDraft.dateOfBirth.trim();
+      body.lifeStage = patientEditDraft.lifeStage || '';
+    }
+    const pw = patientEditDraft.password.trim();
+    if (pw) {
+      if (pw.length < 8) {
+        setToast({ message: 'New password must be at least 8 characters', type: 'error' });
+        return;
+      }
+      body.password = pw;
+    }
+    try {
+      const updated = await api<AdminPatientAccount>(`/admin/patients/${editingPatientId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      });
+      setToast({ message: 'Patient updated', type: 'success' });
+      cancelEditPatient();
+      setPatientsList((list) => (list ? list.map((x) => (x.id === updated.id ? updated : x)) : [updated]));
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to update patient', type: 'error' });
     }
   };
 
@@ -754,17 +924,18 @@ export default function AdminDashboard() {
   const detailTodo = todoDetailId ? adminTodos.find((t) => t.id === todoDetailId) ?? null : null;
 
   const tabs: {
-    id: 'overview' | 'settings' | 'patients' | 'therapists' | 'codes' | 'requests' | 'todos' | 'questionnaire';
+    id: 'overview' | 'settings' | 'patients' | 'therapists' | 'admins' | 'codes' | 'requests' | 'todos' | 'questionnaire';
     label: string;
   }[] = [
     { id: 'overview', label: 'Overview' },
-    { id: 'settings', label: 'Settings' },
     { id: 'patients', label: 'Patients' },
     { id: 'therapists', label: 'Therapists' },
+    { id: 'admins', label: 'Admins' },
     { id: 'codes', label: 'Generate Codes' },
     { id: 'requests', label: stats.pendingCodeRequests ? `Code Requests (${stats.pendingCodeRequests})` : 'Code Requests' },
     { id: 'questionnaire', label: 'Questionnaire' },
     { id: 'todos', label: 'Todo' },
+    { id: 'settings', label: 'Settings' },
   ];
 
   const standardizedIds = ['phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'ace', 'aq10', 'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'intero', 'burnout', 'asrs', 'tas20', 'ders16', 'minispin', 'asq', 'sheehan', 'dest', 'epworth', 'bps', 'rrs10', 'swls', 'dass21', 'scoff', 'auditc', 'cage', 'stopbang'] as const;
@@ -834,10 +1005,10 @@ export default function AdminDashboard() {
 
       {activeTab === 'patients' && (
         <div className={styles.tabPanel}>
-          <section className={styles.card}>
-            <h2>All patient accounts</h2>
+          <section className={`${styles.card} ${styles.patientsSectionCard}`}>
+            <h2 className={styles.patientsSectionTitle}>All patient accounts</h2>
             <p className={styles.hint}>
-              Every registered patient account, therapist assignment, and activity summary. Use the Therapists tab to assign patients who have no therapist yet.
+              Every registered patient account, therapist assignment, and activity summary. Edit name, email, or reset password below. Use the Therapists tab to assign patients who have no therapist yet.
             </p>
             {patientsLoading && <p className={styles.hint}>Loading…</p>}
             {!patientsLoading && patientsList && patientsList.length === 0 && (
@@ -846,7 +1017,7 @@ export default function AdminDashboard() {
             {!patientsLoading && patientsList && patientsList.length > 0 && (
               <div className={styles.patientsTableWrap}>
                 <table className={styles.patientsTable}>
-                  <thead>
+                  <thead className={styles.patientsTableHead}>
                     <tr>
                       <th scope="col">Name</th>
                       <th scope="col">Email</th>
@@ -855,6 +1026,7 @@ export default function AdminDashboard() {
                       <th scope="col" className={styles.patientsTableNum}>Reports</th>
                       <th scope="col" className={styles.patientsTableNum}>Questionnaires</th>
                       <th scope="col" className={styles.patientsTableNum}>Codes used</th>
+                      <th scope="col" className={styles.patientsTableActions}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -865,13 +1037,43 @@ export default function AdminDashboard() {
                         : '';
                       const therapistDetail = therapistUser?.email;
                       const reports = p.patientProfile?._count.reports ?? 0;
+                      const isEditing = editingPatientId === p.id;
                       return (
                         <tr key={p.id}>
                           <td data-label="Name">
-                            <strong>{p.firstName} {p.lastName}</strong>
+                            {isEditing ? (
+                              <div className={styles.patientEditNameFields}>
+                                <input
+                                  className={styles.patientEditInput}
+                                  placeholder="First name"
+                                  value={patientEditDraft.firstName}
+                                  onChange={(e) => setPatientEditDraft((d) => ({ ...d, firstName: e.target.value }))}
+                                  aria-label="First name"
+                                />
+                                <input
+                                  className={styles.patientEditInput}
+                                  placeholder="Last name"
+                                  value={patientEditDraft.lastName}
+                                  onChange={(e) => setPatientEditDraft((d) => ({ ...d, lastName: e.target.value }))}
+                                  aria-label="Last name"
+                                />
+                              </div>
+                            ) : (
+                              <strong>{p.firstName} {p.lastName}</strong>
+                            )}
                           </td>
                           <td data-label="Email" className={styles.patientsTableEmail}>
-                            {p.email}
+                            {isEditing ? (
+                              <input
+                                className={styles.patientEditInput}
+                                type="email"
+                                value={patientEditDraft.email}
+                                onChange={(e) => setPatientEditDraft((d) => ({ ...d, email: e.target.value }))}
+                                aria-label="Email"
+                              />
+                            ) : (
+                              p.email
+                            )}
                           </td>
                           <td data-label="Joined">{formatChatTime(p.createdAt)}</td>
                           <td data-label="Therapist">
@@ -897,6 +1099,68 @@ export default function AdminDashboard() {
                           </td>
                           <td data-label="Codes used" className={styles.patientsTableNum}>
                             {p._count.accessCodes}
+                          </td>
+                          <td data-label="Actions" className={styles.patientsTableActions}>
+                            {isEditing ? (
+                              <div className={styles.patientEditActions}>
+                                {p.patientProfile && (
+                                  <>
+                                    <input
+                                      className={styles.patientEditInput}
+                                      type="tel"
+                                      placeholder="Phone"
+                                      value={patientEditDraft.phone}
+                                      onChange={(e) => setPatientEditDraft((d) => ({ ...d, phone: e.target.value }))}
+                                      aria-label="Phone"
+                                    />
+                                    <input
+                                      className={styles.patientEditInput}
+                                      type="date"
+                                      value={patientEditDraft.dateOfBirth}
+                                      onChange={(e) => setPatientEditDraft((d) => ({ ...d, dateOfBirth: e.target.value }))}
+                                      aria-label="Date of birth"
+                                    />
+                                    <select
+                                      className={styles.patientEditInput}
+                                      value={patientEditDraft.lifeStage}
+                                      onChange={(e) =>
+                                        setPatientEditDraft((d) => ({
+                                          ...d,
+                                          lifeStage: (e.target.value as PatientLifeStageValue) || '',
+                                        }))
+                                      }
+                                      aria-label="Life stage"
+                                    >
+                                      <option value="">Life stage…</option>
+                                      {PATIENT_LIFE_STAGE_OPTIONS.map((opt) => (
+                                        <option key={opt.value} value={opt.value}>
+                                          {opt.label}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </>
+                                )}
+                                <input
+                                  className={styles.patientEditInput}
+                                  type="password"
+                                  autoComplete="new-password"
+                                  placeholder="New password (optional)"
+                                  value={patientEditDraft.password}
+                                  onChange={(e) => setPatientEditDraft((d) => ({ ...d, password: e.target.value }))}
+                                  aria-label="New password"
+                                />
+                                <button type="button" className={styles.smallBtn} onClick={savePatientEdit}>
+                                  Save
+                                </button>
+                                <button type="button" className={styles.adminEditCancelBtn} onClick={cancelEditPatient}>
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <button type="button" className={styles.smallBtn} onClick={() => startEditPatient(p)}>
+                                Edit
+                              </button>
+                            )}
                           </td>
                         </tr>
                       );
@@ -989,32 +1253,34 @@ export default function AdminDashboard() {
       {activeTab === 'therapists' && (
         <div className={styles.tabPanel}>
           <section className={styles.card}>
-            <h2>Create Therapist/Admin</h2>
-            <form onSubmit={createUser} className={styles.form}>
+            <h2>Create therapist</h2>
+            <p className={styles.hint}>Adds a therapist account and profile. Manage admin accounts under the Admins tab.</p>
+            <form onSubmit={createTherapist} className={styles.form}>
               <input
                 placeholder="Email"
-                value={newUser.email}
-                onChange={(e) => setNewUser((u) => ({ ...u, email: e.target.value }))}
+                type="email"
+                value={newTherapist.email}
+                onChange={(e) => setNewTherapist((u) => ({ ...u, email: e.target.value }))}
                 required
               />
               <input
                 placeholder="First name"
-                value={newUser.firstName}
-                onChange={(e) => setNewUser((u) => ({ ...u, firstName: e.target.value }))}
+                value={newTherapist.firstName}
+                onChange={(e) => setNewTherapist((u) => ({ ...u, firstName: e.target.value }))}
               />
               <input
                 placeholder="Last name"
-                value={newUser.lastName}
-                onChange={(e) => setNewUser((u) => ({ ...u, lastName: e.target.value }))}
+                value={newTherapist.lastName}
+                onChange={(e) => setNewTherapist((u) => ({ ...u, lastName: e.target.value }))}
               />
-              <select
-                value={newUser.role}
-                onChange={(e) => setNewUser((u) => ({ ...u, role: e.target.value }))}
-              >
-                <option value="THERAPIST">Therapist</option>
-                <option value="ADMIN">Admin</option>
-              </select>
-              <button type="submit">Create</button>
+              <input
+                placeholder="Initial password"
+                type="password"
+                autoComplete="new-password"
+                value={newTherapist.password}
+                onChange={(e) => setNewTherapist((u) => ({ ...u, password: e.target.value }))}
+              />
+              <button type="submit">Create therapist</button>
             </form>
           </section>
 
@@ -1082,6 +1348,134 @@ export default function AdminDashboard() {
               )}
             </section>
           )}
+        </div>
+      )}
+
+      {activeTab === 'admins' && (
+        <div className={styles.tabPanel}>
+          <section className={styles.card}>
+            <h2>Create admin</h2>
+            <p className={styles.hint}>
+              Admin accounts can access this dashboard, settings, and team todos. You need at least one admin at all times.
+            </p>
+            <form onSubmit={createAdminAccount} className={styles.form}>
+              <input
+                placeholder="Email"
+                type="email"
+                value={newAdmin.email}
+                onChange={(e) => setNewAdmin((u) => ({ ...u, email: e.target.value }))}
+                required
+              />
+              <input
+                placeholder="First name"
+                value={newAdmin.firstName}
+                onChange={(e) => setNewAdmin((u) => ({ ...u, firstName: e.target.value }))}
+              />
+              <input
+                placeholder="Last name"
+                value={newAdmin.lastName}
+                onChange={(e) => setNewAdmin((u) => ({ ...u, lastName: e.target.value }))}
+              />
+              <input
+                placeholder="Initial password"
+                type="password"
+                autoComplete="new-password"
+                value={newAdmin.password}
+                onChange={(e) => setNewAdmin((u) => ({ ...u, password: e.target.value }))}
+              />
+              <button type="submit">Create admin</button>
+            </form>
+          </section>
+
+          <section className={styles.card}>
+            <h2>Admin accounts</h2>
+            {adminsLoading && <p className={styles.hint}>Loading…</p>}
+            {!adminsLoading && adminsList && adminsList.length === 0 && (
+              <p className={styles.hint}>No admin accounts yet.</p>
+            )}
+            {!adminsLoading && adminsList && adminsList.length > 0 && (
+              <div className={styles.adminAccountsList}>
+                {adminsList.map((a) => {
+                  const isSelf = currentUser?.id === a.id;
+                  const onlyAdmin = adminsList.length <= 1;
+                  const isEditing = editingAdminId === a.id;
+                  return (
+                    <div key={a.id} className={styles.adminAccountRow}>
+                      {isEditing ? (
+                        <>
+                          <div className={styles.adminAccountFields}>
+                            <input
+                              type="email"
+                              value={adminEditDraft.email}
+                              onChange={(e) => setAdminEditDraft((d) => ({ ...d, email: e.target.value }))}
+                              aria-label="Email"
+                            />
+                            <input
+                              placeholder="First name"
+                              value={adminEditDraft.firstName}
+                              onChange={(e) => setAdminEditDraft((d) => ({ ...d, firstName: e.target.value }))}
+                            />
+                            <input
+                              placeholder="Last name"
+                              value={adminEditDraft.lastName}
+                              onChange={(e) => setAdminEditDraft((d) => ({ ...d, lastName: e.target.value }))}
+                            />
+                            <input
+                              placeholder="New password (optional, min 8)"
+                              type="password"
+                              autoComplete="new-password"
+                              value={adminEditDraft.password}
+                              onChange={(e) => setAdminEditDraft((d) => ({ ...d, password: e.target.value }))}
+                            />
+                          </div>
+                          <div className={styles.adminAccountActions}>
+                            <button type="button" className={styles.smallBtn} onClick={saveAdminEdit}>
+                              Save
+                            </button>
+                            <button type="button" className={styles.adminEditCancelBtn} onClick={cancelEditAdmin}>
+                              Cancel
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className={styles.adminAccountInfo}>
+                            <strong>{formatAdminName(a)}</strong>
+                            <span className={styles.patientMeta}>
+                              {a.email}
+                              {isSelf ? ' · (you)' : ''}
+                              <br />
+                              Added {formatChatTime(a.createdAt)}
+                            </span>
+                          </div>
+                          <div className={styles.adminAccountActions}>
+                            <button type="button" className={styles.smallBtn} onClick={() => startEditAdmin(a)}>
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.dangerBtn}
+                              disabled={isSelf || onlyAdmin}
+                              title={
+                                isSelf
+                                  ? 'You cannot remove your own account here'
+                                  : onlyAdmin
+                                    ? 'Cannot remove the last admin'
+                                    : undefined
+                              }
+                              onClick={() => deleteAdminAccount(a.id)}
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </div>
       )}
 

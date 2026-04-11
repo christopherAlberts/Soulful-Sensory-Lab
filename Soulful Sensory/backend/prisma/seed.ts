@@ -1,4 +1,4 @@
-import { PrismaClient, Role, SensoryCategory, ScoringType } from '@prisma/client';
+import { PrismaClient, Role, SensoryCategory, ScoringType, PatientLifeStage } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
@@ -65,10 +65,21 @@ async function main() {
     },
   });
 
+  const demoDob = new Date('1992-06-01T12:00:00.000Z');
   await prisma.patientProfile.upsert({
     where: { userId: patient.id },
-    update: {},
-    create: { userId: patient.id, therapistId: (await prisma.therapistProfile.findUnique({ where: { userId: therapist.id } }))!.id },
+    update: {
+      dateOfBirth: demoDob,
+      phone: '+1 555 0101',
+      lifeStage: PatientLifeStage.STUDYING,
+    },
+    create: {
+      userId: patient.id,
+      therapistId: (await prisma.therapistProfile.findUnique({ where: { userId: therapist.id } }))!.id,
+      dateOfBirth: demoDob,
+      phone: '+1 555 0101',
+      lifeStage: PatientLifeStage.STUDYING,
+    },
   });
 
   const existingCount = await prisma.question.count();

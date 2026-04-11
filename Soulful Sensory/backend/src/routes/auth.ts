@@ -2,8 +2,9 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { body, validationResult } from 'express-validator';
-import { PrismaClient, Role } from '@prisma/client';
-import { authenticate, requireRole, AuthPayload } from '../middleware/auth';
+import { PrismaClient, Role, PatientLifeStage } from '@prisma/client';
+import { authenticate, AuthPayload } from '../middleware/auth';
+import { PATIENT_LIFE_STAGES, parseDateOnly, isReasonableDob } from '../utils/patientProfile';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -18,13 +19,29 @@ router.post('/register',
   body('password').isLength({ min: 8 }),
   body('firstName').trim().notEmpty(),
   body('lastName').trim().notEmpty(),
+  body('phone').trim().notEmpty().isLength({ min: 5, max: 40 }),
+  body('dateOfBirth').trim().notEmpty(),
+  body('lifeStage').isIn(PATIENT_LIFE_STAGES),
   async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { email, password, firstName, lastName } = req.body;
+    const { email, password, firstName, lastName, phone, dateOfBirth, lifeStage } = req.body as {
+      email: string;
+      password: string;
+      firstName: string;
+      lastName: string;
+      phone: string;
+      dateOfBirth: string;
+      lifeStage: PatientLifeStage;
+    };
+
+    const dob = parseDateOnly(String(dateOfBirth).slice(0, 10));
+    if (!dob || !isReasonableDob(dob)) {
+      return res.status(400).json({ error: 'Invalid date of birth' });
+    }
 
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
@@ -43,7 +60,12 @@ router.post('/register',
     });
 
     await prisma.patientProfile.create({
-      data: { userId: user.id },
+      data: {
+        userId: user.id,
+        phone: String(phone).trim(),
+        dateOfBirth: dob,
+        lifeStage,
+      },
     });
 
     const token = generateToken({
@@ -52,14 +74,29 @@ router.post('/register',
       role: user.role,
     });
 
-    res.status(201).json({
-      user: {
-        id: user.id,
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        role: user.role,
+    const full = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        role: true,
+        patientProfile: {
+          select: {
+            id: true,
+            therapistId: true,
+            dateOfBirth: true,
+            phone: true,
+            lifeStage: true,
+          },
+        },
+        therapistProfile: { select: { id: true } },
       },
+    });
+
+    res.status(201).json({
+      user: full,
       token,
     });
   }
@@ -87,14 +124,29 @@ router.post('/login',
       role: user.role,
     });
 
-    res.json({
-      user: {
-        id: user.id,
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        role: user.role,
+    const me = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        role: true,
+        patientProfile: {
+          select: {
+            id: true,
+            therapistId: true,
+            dateOfBirth: true,
+            phone: true,
+            lifeStage: true,
+          },
+        },
+        therapistProfile: { select: { id: true } },
       },
+    });
+
+    res.json({
+      user: me,
       token,
     });
   }
@@ -109,7 +161,15 @@ router.get('/me', authenticate, async (req, res) => {
       firstName: true,
       lastName: true,
       role: true,
-      patientProfile: { select: { id: true, therapistId: true } },
+      patientProfile: {
+        select: {
+          id: true,
+          therapistId: true,
+          dateOfBirth: true,
+          phone: true,
+          lifeStage: true,
+        },
+      },
       therapistProfile: { select: { id: true } },
     },
   });

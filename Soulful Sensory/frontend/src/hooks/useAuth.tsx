@@ -1,19 +1,39 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { api } from '../api/client';
 
+export interface PatientProfileSummary {
+  id: string;
+  therapistId: string | null;
+  dateOfBirth: string | null;
+  phone: string | null;
+  lifeStage: string | null;
+}
+
 export interface User {
   id: string;
   email: string;
   firstName: string;
   lastName: string;
   role: 'PATIENT' | 'THERAPIST' | 'ADMIN';
+  patientProfile?: PatientProfileSummary | null;
+  therapistProfile?: { id: string } | null;
 }
+
+export type RegisterPayload = {
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  dateOfBirth: string;
+  lifeStage: string;
+};
 
 const AuthContext = createContext<{
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (data: { email: string; password: string; firstName: string; lastName: string }) => Promise<void>;
+  register: (data: RegisterPayload) => Promise<void>;
   logout: () => void;
   refreshUser: () => Promise<void>;
 } | null>(null);
@@ -28,14 +48,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
       return;
     }
-    api<{
-      id: string;
-      email: string;
-      firstName: string;
-      lastName: string;
-      role: string;
-    }>('/auth/me')
-      .then((u) => setUser(u as User))
+    api<User>('/auth/me')
+      .then(setUser)
       .catch(() => {
         localStorage.removeItem('token');
       })
@@ -51,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(u);
   };
 
-  const register = async (data: { email: string; password: string; firstName: string; lastName: string }) => {
+  const register = async (data: RegisterPayload) => {
     const { user: u, token } = await api<{ user: User; token: string }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(data),

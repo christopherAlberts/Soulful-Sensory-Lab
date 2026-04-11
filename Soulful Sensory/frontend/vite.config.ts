@@ -31,9 +31,13 @@ export default defineConfig({
     host: '0.0.0.0',
     strictPort: true,
     allowedHosts: ['soulfulsensorylab.streblainnovations.com', '.streblainnovations.com'],
+    watch:
+      process.env.VITE_FORCE_POLLING === '1'
+        ? { usePolling: true, interval: 300 }
+        : undefined,
     proxy: {
       '/api': {
-        target: 'http://192.168.0.251:3011',
+        target: process.env.VITE_DEV_API_PROXY || 'http://127.0.0.1:4000',
         changeOrigin: true,
       },
     },
