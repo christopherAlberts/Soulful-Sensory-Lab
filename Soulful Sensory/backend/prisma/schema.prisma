@@ -22,6 +22,13 @@ enum AdminTodoStatus {
   RESOLVED
 }
 
+enum AdminTodoCategory {
+  GENERAL
+  IT_DEVELOPMENT
+  OPERATIONS
+  CLINICAL
+}
+
 enum SensoryCategory {
   VISUAL
   AUDITORY
@@ -208,11 +215,12 @@ model SystemSettings {
 }
 
 model AdminTodo {
-  id            String          @id @default(cuid())
-  displayNumber Int             @unique @default(autoincrement()) @map("display_number")
+  id            String            @id @default(cuid())
+  displayNumber Int               @unique @default(autoincrement()) @map("display_number")
   title         String
   description   String?
-  status        AdminTodoStatus @default(ASSIGNED)
+  category      AdminTodoCategory @default(GENERAL)
+  status        AdminTodoStatus   @default(ASSIGNED)
   assignerId  String          @map("assigner_id")
   assigner    User            @relation("AdminTodoAssigner", fields: [assignerId], references: [id], onDelete: Cascade)
   assigneeId  String          @map("assignee_id")

@@ -4,7 +4,7 @@
  */
 import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
-import { AdminTodoStatus, PrismaClient, Role } from '@prisma/client';
+import { AdminTodoCategory, AdminTodoStatus, PrismaClient, Role } from '@prisma/client';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -15,6 +15,13 @@ const ADMIN_TODO_STATUSES: AdminTodoStatus[] = [
   AdminTodoStatus.REJECTED,
   AdminTodoStatus.COMPLETED,
   AdminTodoStatus.RESOLVED,
+];
+
+const ADMIN_TODO_CATEGORIES: AdminTodoCategory[] = [
+  AdminTodoCategory.GENERAL,
+  AdminTodoCategory.IT_DEVELOPMENT,
+  AdminTodoCategory.OPERATIONS,
+  AdminTodoCategory.CLINICAL,
 ];
 
 async function assertUserIsAdmin(userId: string): Promise<boolean> {
@@ -39,17 +46,19 @@ router.post(
   body('assigneeId').trim().notEmpty(),
   body('description').optional({ nullable: true }).isString(),
   body('status').optional().isIn(ADMIN_TODO_STATUSES),
+  body('category').optional().isIn(ADMIN_TODO_CATEGORIES),
   async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return res.status(400).json({ errors: errors.array() });
     }
     const assignerId = req.user!.userId;
-    const { title, description, assigneeId, status } = req.body as {
+    const { title, description, assigneeId, status, category } = req.body as {
       title: string;
       description?: string | null;
       assigneeId: string;
       status?: AdminTodoStatus;
+      category?: AdminTodoCategory;
     };
 
     if (!(await assertUserIsAdmin(assignerId)) || !(await assertUserIsAdmin(assigneeId))) {
@@ -63,6 +72,8 @@ router.post(
         assignerId,
         assigneeId,
         status: status && ADMIN_TODO_STATUSES.includes(status) ? status : AdminTodoStatus.ASSIGNED,
+        category:
+          category && ADMIN_TODO_CATEGORIES.includes(category) ? category : AdminTodoCategory.GENERAL,
       },
       include: {
         assigner: { select: { id: true, email: true, firstName: true, lastName: true } },
@@ -133,6 +144,7 @@ router.patch(
   body('description').optional({ nullable: true }).isString(),
   body('status').optional().isIn(ADMIN_TODO_STATUSES),
   body('assigneeId').optional().trim().notEmpty(),
+  body('category').optional().isIn(ADMIN_TODO_CATEGORIES),
   async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -149,11 +161,12 @@ router.patch(
       return res.status(404).json({ error: 'Todo not found' });
     }
 
-    const { title, description, status, assigneeId } = req.body as {
+    const { title, description, status, assigneeId, category } = req.body as {
       title?: string;
       description?: string | null;
       status?: AdminTodoStatus;
       assigneeId?: string;
+      category?: AdminTodoCategory;
     };
 
     if (assigneeId != null && !(await assertUserIsAdmin(assigneeId))) {
@@ -165,11 +178,13 @@ router.patch(
       description?: string | null;
       status?: AdminTodoStatus;
       assigneeId?: string;
+      category?: AdminTodoCategory;
     } = {};
     if (title != null) data.title = title.trim();
     if (description !== undefined) data.description = description?.trim() || null;
     if (status != null && ADMIN_TODO_STATUSES.includes(status)) data.status = status;
     if (assigneeId != null) data.assigneeId = assigneeId;
+    if (category != null && ADMIN_TODO_CATEGORIES.includes(category)) data.category = category;
 
     if (Object.keys(data).length === 0) {
       return res.status(400).json({ error: 'No valid fields to update' });

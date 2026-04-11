@@ -61,11 +61,32 @@ interface UnassignedPatient {
 
 type AdminTodoStatus = 'ASSIGNED' | 'PENDING' | 'REJECTED' | 'COMPLETED' | 'RESOLVED';
 
+type AdminTodoCategory = 'GENERAL' | 'IT_DEVELOPMENT' | 'OPERATIONS' | 'CLINICAL';
+
+const ADMIN_TODO_CATEGORY_OPTIONS: { value: AdminTodoCategory; label: string }[] = [
+  { value: 'GENERAL', label: 'General' },
+  { value: 'IT_DEVELOPMENT', label: 'IT Development' },
+  { value: 'OPERATIONS', label: 'Operations' },
+  { value: 'CLINICAL', label: 'Clinical' },
+];
+
+function normalizeAdminTodoCategory(raw: string | undefined): AdminTodoCategory {
+  if (raw === 'IT_DEVELOPMENT' || raw === 'OPERATIONS' || raw === 'CLINICAL' || raw === 'GENERAL') {
+    return raw;
+  }
+  return 'GENERAL';
+}
+
+function formatAdminTodoCategory(c: AdminTodoCategory) {
+  return ADMIN_TODO_CATEGORY_OPTIONS.find((o) => o.value === c)?.label ?? 'General';
+}
+
 interface AdminTodo {
   id: string;
   displayNumber: number;
   title: string;
   description: string | null;
+  category?: AdminTodoCategory;
   status: AdminTodoStatus;
   assignerId: string;
   assigneeId: string;
@@ -90,6 +111,21 @@ interface AdminListUser {
   firstName: string;
   lastName: string;
   role: string;
+}
+
+interface AdminPatientAccount {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  createdAt: string;
+  patientProfile: {
+    id: string;
+    createdAt: string;
+    therapist: { user: { firstName: string; lastName: string; email: string } } | null;
+    _count: { reports: number };
+  } | null;
+  _count: { questionnaireResponses: number; accessCodes: number };
 }
 
 const ADMIN_TODO_COLUMNS: { status: AdminTodoStatus; label: string }[] = [
@@ -187,7 +223,7 @@ export default function AdminDashboard() {
     showIfValue: 4 as number | null,
   });
   const [questionModalOpen, setQuestionModalOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'settings' | 'therapists' | 'codes' | 'requests' | 'todos' | 'questionnaire'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'settings' | 'patients' | 'therapists' | 'codes' | 'requests' | 'todos' | 'questionnaire'>('overview');
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [codeRequests, setCodeRequests] = useState<any[]>([]);
   const [questionCategoryFilter, setQuestionCategoryFilter] = useState<string>('');
@@ -202,19 +238,27 @@ export default function AdminDashboard() {
   const [adminTodos, setAdminTodos] = useState<AdminTodo[]>([]);
   const [adminUsersForTodos, setAdminUsersForTodos] = useState<AdminListUser[]>([]);
   const [todoModalOpen, setTodoModalOpen] = useState(false);
-  const [newAdminTodo, setNewAdminTodo] = useState({ title: '', description: '', assigneeId: '' });
+  const [newAdminTodo, setNewAdminTodo] = useState({
+    title: '',
+    description: '',
+    assigneeId: '',
+    category: 'GENERAL' as AdminTodoCategory,
+  });
   const draggingTodoIdRef = useRef<string | null>(null);
   const [todoDetailId, setTodoDetailId] = useState<string | null>(null);
   const [detailForm, setDetailForm] = useState<{
     title: string;
     description: string;
     assigneeId: string;
+    category: AdminTodoCategory;
     status: AdminTodoStatus;
   } | null>(null);
   const [todoMessages, setTodoMessages] = useState<Record<string, AdminTodoMessage[]>>({});
   const [todoChatLoading, setTodoChatLoading] = useState<Record<string, boolean>>({});
   const [todoChatDraft, setTodoChatDraft] = useState<Record<string, string>>({});
   const todoChatThreadRef = useRef<HTMLDivElement | null>(null);
+  const [patientsList, setPatientsList] = useState<AdminPatientAccount[] | null>(null);
+  const [patientsLoading, setPatientsLoading] = useState(false);
 
   const loadAdminTodos = useCallback(() => {
     api<AdminTodo[]>('/staff/todos')
@@ -309,6 +353,13 @@ export default function AdminDashboard() {
         .then((users) => setAdminUsersForTodos(users.filter((u) => u.role === 'ADMIN')))
         .catch(() => setAdminUsersForTodos([]));
     }
+    if (activeTab === 'patients') {
+      setPatientsLoading(true);
+      api<AdminPatientAccount[]>('/admin/patients')
+        .then(setPatientsList)
+        .catch(() => setPatientsList([]))
+        .finally(() => setPatientsLoading(false));
+    }
   }, [activeTab, loadAdminTodos]);
 
   useEffect(() => {
@@ -342,6 +393,7 @@ export default function AdminDashboard() {
         title: t.title,
         description: t.description ?? '',
         assigneeId: t.assigneeId,
+        category: normalizeAdminTodoCategory(t.category),
         status: t.status,
       });
     }
@@ -551,7 +603,15 @@ export default function AdminDashboard() {
       });
       setAdminTodos((list) => list.map((t) => (t.id === id ? updated : t)));
       if (todoDetailId === id) {
-        setDetailForm((f) => (f ? { ...f, status: updated.status } : f));
+        setDetailForm((f) =>
+          f
+            ? {
+                ...f,
+                status: updated.status,
+                category: normalizeAdminTodoCategory(updated.category),
+              }
+            : f
+        );
       }
     } catch (err: any) {
       setAdminTodos(prev);
@@ -577,11 +637,12 @@ export default function AdminDashboard() {
           title,
           description: newAdminTodo.description.trim() || null,
           assigneeId: newAdminTodo.assigneeId,
+          category: newAdminTodo.category,
         }),
       });
       setAdminTodos((list) => [created, ...list]);
       setTodoModalOpen(false);
-      setNewAdminTodo({ title: '', description: '', assigneeId: '' });
+      setNewAdminTodo({ title: '', description: '', assigneeId: '', category: 'GENERAL' });
       setToast({ message: 'Todo assigned', type: 'success' });
     } catch (err: any) {
       setToast({ message: err.message || 'Failed to create todo', type: 'error' });
@@ -669,6 +730,7 @@ export default function AdminDashboard() {
           description: detailForm.description.trim() || null,
           assigneeId: detailForm.assigneeId,
           status: detailForm.status,
+          category: detailForm.category,
         }),
       });
       setAdminTodos((list) => list.map((t) => (t.id === todoDetailId ? updated : t)));
@@ -676,6 +738,7 @@ export default function AdminDashboard() {
         title: updated.title,
         description: updated.description ?? '',
         assigneeId: updated.assigneeId,
+        category: normalizeAdminTodoCategory(updated.category),
         status: updated.status,
       });
       setToast({ message: 'Todo saved', type: 'success' });
@@ -691,11 +754,12 @@ export default function AdminDashboard() {
   const detailTodo = todoDetailId ? adminTodos.find((t) => t.id === todoDetailId) ?? null : null;
 
   const tabs: {
-    id: 'overview' | 'settings' | 'therapists' | 'codes' | 'requests' | 'todos' | 'questionnaire';
+    id: 'overview' | 'settings' | 'patients' | 'therapists' | 'codes' | 'requests' | 'todos' | 'questionnaire';
     label: string;
   }[] = [
     { id: 'overview', label: 'Overview' },
     { id: 'settings', label: 'Settings' },
+    { id: 'patients', label: 'Patients' },
     { id: 'therapists', label: 'Therapists' },
     { id: 'codes', label: 'Generate Codes' },
     { id: 'requests', label: stats.pendingCodeRequests ? `Code Requests (${stats.pendingCodeRequests})` : 'Code Requests' },
@@ -765,6 +829,83 @@ export default function AdminDashboard() {
               <span>Used</span>
             </div>
           </div>
+        </div>
+      )}
+
+      {activeTab === 'patients' && (
+        <div className={styles.tabPanel}>
+          <section className={styles.card}>
+            <h2>All patient accounts</h2>
+            <p className={styles.hint}>
+              Every registered patient account, therapist assignment, and activity summary. Use the Therapists tab to assign patients who have no therapist yet.
+            </p>
+            {patientsLoading && <p className={styles.hint}>Loading…</p>}
+            {!patientsLoading && patientsList && patientsList.length === 0 && (
+              <p className={styles.hint}>No patient accounts yet.</p>
+            )}
+            {!patientsLoading && patientsList && patientsList.length > 0 && (
+              <div className={styles.patientsTableWrap}>
+                <table className={styles.patientsTable}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Name</th>
+                      <th scope="col">Email</th>
+                      <th scope="col">Joined</th>
+                      <th scope="col">Therapist</th>
+                      <th scope="col" className={styles.patientsTableNum}>Reports</th>
+                      <th scope="col" className={styles.patientsTableNum}>Questionnaires</th>
+                      <th scope="col" className={styles.patientsTableNum}>Codes used</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {patientsList.map((p) => {
+                      const therapistUser = p.patientProfile?.therapist?.user;
+                      const therapistName = therapistUser
+                        ? `${therapistUser.firstName} ${therapistUser.lastName}`.trim() || therapistUser.email
+                        : '';
+                      const therapistDetail = therapistUser?.email;
+                      const reports = p.patientProfile?._count.reports ?? 0;
+                      return (
+                        <tr key={p.id}>
+                          <td data-label="Name">
+                            <strong>{p.firstName} {p.lastName}</strong>
+                          </td>
+                          <td data-label="Email" className={styles.patientsTableEmail}>
+                            {p.email}
+                          </td>
+                          <td data-label="Joined">{formatChatTime(p.createdAt)}</td>
+                          <td data-label="Therapist">
+                            {!p.patientProfile && <span>No profile record</span>}
+                            {p.patientProfile && !therapistUser && <span>Unassigned</span>}
+                            {therapistUser && (
+                              <>
+                                <span>{therapistName}</span>
+                                {therapistDetail && (
+                                  <span className={styles.patientMeta}>
+                                    <br />
+                                    {therapistDetail}
+                                  </span>
+                                )}
+                              </>
+                            )}
+                          </td>
+                          <td data-label="Reports" className={styles.patientsTableNum}>
+                            {reports}
+                          </td>
+                          <td data-label="Questionnaires" className={styles.patientsTableNum}>
+                            {p._count.questionnaireResponses}
+                          </td>
+                          <td data-label="Codes used" className={styles.patientsTableNum}>
+                            {p._count.accessCodes}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
         </div>
       )}
 
@@ -1047,6 +1188,9 @@ export default function AdminDashboard() {
                               <span className={styles.kanbanCardTitleMinimal}>
                                 {truncateKanbanTitle(todo.title)}
                               </span>
+                              <span className={styles.kanbanTodoCategory}>
+                                {formatAdminTodoCategory(normalizeAdminTodoCategory(todo.category))}
+                              </span>
                             </div>
                           </div>
                         ))
@@ -1092,6 +1236,23 @@ export default function AdminDashboard() {
                       }
                       placeholder="Optional context or acceptance criteria"
                     />
+                  </div>
+                  <div className={styles.formGroup}>
+                    <label>Category</label>
+                    <select
+                      value={detailForm.category}
+                      onChange={(e) =>
+                        setDetailForm((f) =>
+                          f ? { ...f, category: e.target.value as AdminTodoCategory } : f
+                        )
+                      }
+                    >
+                      {ADMIN_TODO_CATEGORY_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div className={styles.todoDetailRow}>
                     <div className={styles.formGroup}>
@@ -1220,7 +1381,7 @@ export default function AdminDashboard() {
             isOpen={todoModalOpen}
             onClose={() => {
               setTodoModalOpen(false);
-              setNewAdminTodo({ title: '', description: '', assigneeId: '' });
+              setNewAdminTodo({ title: '', description: '', assigneeId: '', category: 'GENERAL' });
             }}
             title="Assign todo to admin"
           >
@@ -1260,6 +1421,21 @@ export default function AdminDashboard() {
                   ))}
                 </select>
               </div>
+              <div className={styles.formGroup}>
+                <label>Category</label>
+                <select
+                  value={newAdminTodo.category}
+                  onChange={(e) =>
+                    setNewAdminTodo((t) => ({ ...t, category: e.target.value as AdminTodoCategory }))
+                  }
+                >
+                  {ADMIN_TODO_CATEGORY_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div className={styles.formActions}>
                 <button type="submit" className={styles.smallBtn}>
                   Create
@@ -1269,7 +1445,7 @@ export default function AdminDashboard() {
                   className={`${styles.smallBtn} ${styles.cancelBtn}`}
                   onClick={() => {
                     setTodoModalOpen(false);
-                    setNewAdminTodo({ title: '', description: '', assigneeId: '' });
+                    setNewAdminTodo({ title: '', description: '', assigneeId: '', category: 'GENERAL' });
                   }}
                 >
                   Cancel
