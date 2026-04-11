@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth';
 import Toast from '../components/Toast';
 import AssessmentBatteryPicker from '../components/AssessmentBatteryPicker/AssessmentBatteryPicker';
 import Modal from '../components/Modal';
+import QuestionnaireQuestionPreview from '../components/QuestionnaireQuestionPreview/QuestionnaireQuestionPreview';
 import { ASSESSMENT_TYPES, ASSESSMENT_IDS, type AssessmentId } from '../config/assessments';
 import { PATIENT_LIFE_STAGE_OPTIONS, type PatientLifeStageValue } from '../config/patientProfile';
 import { toDateInputValue } from '../utils/patientDemographics';
@@ -12,7 +13,11 @@ import { STANDARDIZED_QUESTIONS, getQuestionCountForAssessment } from '../config
 import styles from './AdminDashboard.module.css';
 
 const CATEGORIES = ['VISUAL', 'AUDITORY', 'TACTILE', 'PROPRIOCEPTIVE', 'VESTIBULAR', 'OLFACTORY', 'GUSTATORY'];
-const SCORING_TYPES = ['SEEKING', 'AVOIDANCE'];
+const SCORING_TYPE_OPTIONS = [
+  { value: 'SEEKING', label: 'Seeking' },
+  { value: 'NEUTRAL', label: 'Neutral' },
+  { value: 'SENSITIVE', label: 'Sensitive' },
+] as const;
 const SCALE_PRESETS = [
   { value: 'LIKERT', label: 'Agreement (Strongly Disagree → Strongly Agree)' },
   { value: 'FREQUENCY', label: 'Frequency (Never → Always)' },
@@ -23,6 +28,19 @@ const BRANCH_OPERATORS = [
   { value: 'lte', label: '≤ (less or equal)' },
   { value: 'eq', label: '= (equal)' },
   { value: 'neq', label: '≠ (not equal)' },
+];
+
+const QUESTION_ORDER_OPTIONS = [
+  {
+    value: 'specific' as const,
+    short: 'Specific order',
+    listLabel: 'Specific order (Sensory → Mood → PHQ-9 → GAD-7 → PSS-4 → WHO-5)',
+  },
+  {
+    value: 'random' as const,
+    short: 'Random order',
+    listLabel: 'Random order (assessment sections shuffled)',
+  },
 ];
 
 interface Question {
@@ -241,13 +259,19 @@ export default function AdminDashboard() {
     showIfValue: 4 as number | null,
   });
   const [questionModalOpen, setQuestionModalOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'settings' | 'patients' | 'therapists' | 'admins' | 'codes' | 'requests' | 'todos' | 'questionnaire'>('overview');
+  const [activeTab, setActiveTab] = useState<
+    'overview' | 'settings' | 'users' | 'codes' | 'todos' | 'questionnaire' | 'demoTest'
+  >('overview');
+  const [usersSubTab, setUsersSubTab] = useState<'patients' | 'therapists' | 'admins'>('patients');
+  const [codesSubTab, setCodesSubTab] = useState<'generate' | 'requests'>('generate');
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [codeRequests, setCodeRequests] = useState<any[]>([]);
   const [questionCategoryFilter, setQuestionCategoryFilter] = useState<string>('');
   const [questionStatusFilter, setQuestionStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [defaultAssessments, setDefaultAssessments] = useState<AssessmentId[]>(['sensory', 'sentiment']);
   const [questionnaireOrder, setQuestionnaireOrder] = useState<'specific' | 'random'>('specific');
+  const [questionOrderMenuOpen, setQuestionOrderMenuOpen] = useState(false);
+  const questionOrderMenuRef = useRef<HTMLDivElement>(null);
   const [questionnaireSubTab, setQuestionnaireSubTab] = useState<AssessmentId>('sensory');
   const [moodQuestions, setMoodQuestions] = useState<{ id: string; questionText: string; scale: string[]; scoringKey?: string | null; orderIndex: number; isActive: boolean }[]>([]);
   const [moodQuestionModalOpen, setMoodQuestionModalOpen] = useState(false);
@@ -347,9 +371,9 @@ export default function AdminDashboard() {
     loadTherapistsData();
   }, [loadTherapistsData]);
 
-  // Refetch settings when switching to Settings tab (ensures fresh data)
+  // Refetch settings when switching to Settings or Demo/Test (ensures fresh data for assessments / order)
   useEffect(() => {
-    if (activeTab !== 'settings') return;
+    if (activeTab !== 'settings' && activeTab !== 'demoTest') return;
     (async () => {
       try {
         const st = await api<Record<string, string>>('/admin/settings');
@@ -376,10 +400,32 @@ export default function AdminDashboard() {
   }, [activeTab]);
 
   useEffect(() => {
-    if (activeTab === 'requests') {
+    if (activeTab !== 'demoTest') setQuestionOrderMenuOpen(false);
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (!questionOrderMenuOpen) return;
+    const onDoc = (e: MouseEvent) => {
+      if (questionOrderMenuRef.current && !questionOrderMenuRef.current.contains(e.target as Node)) {
+        setQuestionOrderMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setQuestionOrderMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [questionOrderMenuOpen]);
+
+  useEffect(() => {
+    if (activeTab === 'codes' && codesSubTab === 'requests') {
       api<any[]>('/admin/code-requests').then(setCodeRequests).catch(() => setCodeRequests([]));
     }
-    if (activeTab === 'questionnaire') {
+    if (activeTab === 'questionnaire' || activeTab === 'demoTest') {
       loadQuestions();
       loadMoodQuestions();
     }
@@ -391,17 +437,20 @@ export default function AdminDashboard() {
         )
         .catch(() => setAdminUsersForTodos([]));
     }
-    if (activeTab === 'admins') {
+    if (activeTab === 'users' && usersSubTab === 'admins') {
       setAdminsLoading(true);
       api<AdminAccount[]>('/admin/admins')
         .then(setAdminsList)
         .catch(() => setAdminsList([]))
         .finally(() => setAdminsLoading(false));
     }
-    if (activeTab === 'patients') {
+    if (activeTab === 'users' && usersSubTab === 'patients') {
       loadPatientsList();
     }
-  }, [activeTab, loadAdminTodos, loadPatientsList]);
+    if (activeTab === 'users' && usersSubTab === 'therapists') {
+      loadTherapistsData();
+    }
+  }, [activeTab, codesSubTab, usersSubTab, loadAdminTodos, loadPatientsList, loadTherapistsData]);
 
   useEffect(() => {
     if (!todoDetailId) return;
@@ -924,16 +973,17 @@ export default function AdminDashboard() {
   const detailTodo = todoDetailId ? adminTodos.find((t) => t.id === todoDetailId) ?? null : null;
 
   const tabs: {
-    id: 'overview' | 'settings' | 'patients' | 'therapists' | 'admins' | 'codes' | 'requests' | 'todos' | 'questionnaire';
+    id: 'overview' | 'settings' | 'users' | 'codes' | 'todos' | 'questionnaire' | 'demoTest';
     label: string;
   }[] = [
     { id: 'overview', label: 'Overview' },
-    { id: 'patients', label: 'Patients' },
-    { id: 'therapists', label: 'Therapists' },
-    { id: 'admins', label: 'Admins' },
-    { id: 'codes', label: 'Generate Codes' },
-    { id: 'requests', label: stats.pendingCodeRequests ? `Code Requests (${stats.pendingCodeRequests})` : 'Code Requests' },
+    { id: 'users', label: 'Users' },
+    {
+      id: 'codes',
+      label: stats.pendingCodeRequests ? `Codes (${stats.pendingCodeRequests})` : 'Codes',
+    },
     { id: 'questionnaire', label: 'Questionnaire' },
+    { id: 'demoTest', label: 'Demo/Test' },
     { id: 'todos', label: 'Todo' },
     { id: 'settings', label: 'Settings' },
   ];
@@ -1003,12 +1053,31 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {activeTab === 'patients' && (
+      {activeTab === 'users' && (
         <div className={styles.tabPanel}>
+          <div className={styles.questionnaireTabHeader}>
+            <div className={styles.questionnaireTypePicker}>
+              <label htmlFor="admin-users-section" className={styles.questionnaireTypeLabel}>
+                Users
+              </label>
+              <select
+                id="admin-users-section"
+                value={usersSubTab}
+                onChange={(e) => setUsersSubTab(e.target.value as typeof usersSubTab)}
+                aria-label="Users: patients, therapists, or admins"
+                className={styles.questionnaireTypeSelect}
+              >
+                <option value="patients">Patients</option>
+                <option value="therapists">Therapists</option>
+                <option value="admins">Admins</option>
+              </select>
+            </div>
+          </div>
+          {usersSubTab === 'patients' && (
           <section className={`${styles.card} ${styles.patientsSectionCard}`}>
             <h2 className={styles.patientsSectionTitle}>All patient accounts</h2>
             <p className={styles.hint}>
-              Every registered patient account, therapist assignment, and activity summary. Edit name, email, or reset password below. Use the Therapists tab to assign patients who have no therapist yet.
+              Every registered patient account, therapist assignment, and activity summary. Edit name, email, or reset password below. Open <strong>Users → Therapists</strong> to assign patients who have no therapist yet.
             </p>
             {patientsLoading && <p className={styles.hint}>Loading…</p>}
             {!patientsLoading && patientsList && patientsList.length === 0 && (
@@ -1170,91 +1239,13 @@ export default function AdminDashboard() {
               </div>
             )}
           </section>
-        </div>
-      )}
+          )}
 
-      {activeTab === 'settings' && (
-        <div className={styles.tabPanel}>
-          <section className={styles.card}>
-            <h2>Settings</h2>
-            <div className={styles.settings}>
-              <label>
-                Payments enabled
-                <select
-                  value={settings.payments_enabled ?? 'true'}
-                  onChange={(e) => updateSetting('payments_enabled', e.target.value)}
-                >
-                  <option value="true">Yes</option>
-                  <option value="false">No</option>
-                </select>
-              </label>
-              <label>
-                Default price (cents)
-                <input
-                  type="number"
-                  value={settings.default_price_cents ?? '2999'}
-                  onChange={(e) => updateSetting('default_price_cents', e.target.value)}
-                />
-              </label>
-              <div className={styles.assessmentSetting}>
-                <h3 className={styles.assessmentSettingTitle}>Default assessments for general questionnaire</h3>
-                <p className={styles.assessmentSettingHint}>Select which assessments patients receive when they purchase or redeem codes. At least one must be selected.</p>
-                <p className={styles.questionCountSummary}>
-                  <strong>
-                    {defaultAssessments.reduce((sum, id) => sum + getQuestionCountForAssessment(id, { sensoryCount: questions.length, moodCount: moodQuestions.length }), 0)}
-                  </strong> questions in questionnaire
-                </p>
-                <div className={styles.questionnaireOrderRow}>
-                  <span className={styles.settingLabel}>Question order</span>
-                  <select
-                    value={questionnaireOrder}
-                    onChange={(e) => {
-                      const v = e.target.value as 'specific' | 'random';
-                      setQuestionnaireOrder(v);
-                      updateSetting('questionnaire_order', v);
-                    }}
-                    className={styles.orderSelect}
-                  >
-                    <option value="specific">Specific order (Sensory → Mood → PHQ-9 → GAD-7 → PSS-4 → WHO-5)</option>
-                    <option value="random">Random order (assessment sections shuffled)</option>
-                  </select>
-                </div>
-                <div className={styles.assessmentActionsRow}>
-                  <button type="button" onClick={selectAllAssessments} className={styles.assessmentActionBtn}>
-                    Select All
-                  </button>
-                  <button type="button" onClick={saveDefaultAssessments} className={styles.saveAssessmentsBtn}>
-                    Save assessment selection
-                  </button>
-                </div>
-                <AssessmentBatteryPicker
-                  selected={defaultAssessments}
-                  onChange={setDefaultAssessments}
-                  sensoryCount={questions.length}
-                  moodCount={moodQuestions.length}
-                />
-                <div className={styles.previewReportRow}>
-                  <Link
-                    to={`/report/preview?assessments=${defaultAssessments.join(',')}`}
-                    className={styles.previewReportBtn}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Preview Report
-                  </Link>
-                  <span className={styles.previewReportHint}>See how a report will look with the selected assessments (opens in new tab)</span>
-                </div>
-              </div>
-            </div>
-          </section>
-        </div>
-      )}
-
-      {activeTab === 'therapists' && (
-        <div className={styles.tabPanel}>
+          {usersSubTab === 'therapists' && (
+            <>
           <section className={styles.card}>
             <h2>Create therapist</h2>
-            <p className={styles.hint}>Adds a therapist account and profile. Manage admin accounts under the Admins tab.</p>
+            <p className={styles.hint}>Adds a therapist account and profile. Manage admin accounts under <strong>Users → Admins</strong>.</p>
             <form onSubmit={createTherapist} className={styles.form}>
               <input
                 placeholder="Email"
@@ -1348,11 +1339,11 @@ export default function AdminDashboard() {
               )}
             </section>
           )}
-        </div>
-      )}
+            </>
+          )}
 
-      {activeTab === 'admins' && (
-        <div className={styles.tabPanel}>
+          {usersSubTab === 'admins' && (
+            <>
           <section className={styles.card}>
             <h2>Create admin</h2>
             <p className={styles.hint}>
@@ -1476,35 +1467,35 @@ export default function AdminDashboard() {
               </div>
             )}
           </section>
+            </>
+          )}
         </div>
       )}
 
-      {activeTab === 'requests' && (
+      {activeTab === 'settings' && (
         <div className={styles.tabPanel}>
           <section className={styles.card}>
-            <h2>Pending Code Requests</h2>
-            {codeRequests.length === 0 ? (
-              <p className={styles.hint}>No pending code requests.</p>
-            ) : (
-              <div className={styles.requestList}>
-                {codeRequests.map((req) => (
-                  <div key={req.id} className={styles.requestRow}>
-                    <div>
-                      <strong>{req.therapist?.user?.firstName} {req.therapist?.user?.lastName}</strong>
-                      <span className={styles.patientMeta}>{req.therapist?.user?.email}</span>
-                      <span>Requested {req.quantity} codes</span>
-                    </div>
-                    <button
-                      type="button"
-                      className={styles.smallBtn}
-                      onClick={() => fulfillCodeRequest(req.id)}
-                    >
-                      Fulfill
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+            <h2>Settings</h2>
+            <div className={styles.settings}>
+              <label>
+                Payments enabled
+                <select
+                  value={settings.payments_enabled ?? 'true'}
+                  onChange={(e) => updateSetting('payments_enabled', e.target.value)}
+                >
+                  <option value="true">Yes</option>
+                  <option value="false">No</option>
+                </select>
+              </label>
+              <label>
+                Default price (cents)
+                <input
+                  type="number"
+                  value={settings.default_price_cents ?? '2999'}
+                  onChange={(e) => updateSetting('default_price_cents', e.target.value)}
+                />
+              </label>
+            </div>
           </section>
         </div>
       )}
@@ -1852,19 +1843,69 @@ export default function AdminDashboard() {
 
       {activeTab === 'codes' && (
         <div className={styles.tabPanel}>
-          <section className={styles.card}>
-            <h2>Generate Codes</h2>
-            <p className={styles.hint}>Uses default assessments from Settings. Generated codes are for general use (not patient-specific).</p>
-            <button onClick={generateCodes}>Generate 5 Codes</button>
-            <div className={styles.codeList}>
-              {codes.map((c: any, i) => (
-                <div key={i} className={styles.codeRow}>
-                  <code>{c.code}</code>
-                  <span>{c.usedAt ? 'Used' : 'Available'}</span>
-                </div>
-              ))}
+          <div className={styles.questionnaireTabHeader}>
+            <div className={styles.questionnaireTypePicker}>
+              <label htmlFor="admin-codes-section" className={styles.questionnaireTypeLabel}>
+                Codes
+              </label>
+              <select
+                id="admin-codes-section"
+                value={codesSubTab}
+                onChange={(e) => setCodesSubTab(e.target.value as typeof codesSubTab)}
+                aria-label="Codes: generate or review requests"
+                className={styles.questionnaireTypeSelect}
+              >
+                <option value="generate">Generate codes</option>
+                <option value="requests">
+                  {stats.pendingCodeRequests
+                    ? `Code requests (${stats.pendingCodeRequests})`
+                    : 'Code requests'}
+                </option>
+              </select>
             </div>
-          </section>
+          </div>
+          {codesSubTab === 'generate' && (
+            <section className={styles.card}>
+              <h2>Generate Codes</h2>
+              <p className={styles.hint}>Uses default assessments from Demo/Test (Demo Assessment). Generated codes are for general use (not patient-specific).</p>
+              <button onClick={generateCodes}>Generate 5 Codes</button>
+              <div className={styles.codeList}>
+                {codes.map((c: any, i) => (
+                  <div key={i} className={styles.codeRow}>
+                    <code>{c.code}</code>
+                    <span>{c.usedAt ? 'Used' : 'Available'}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          {codesSubTab === 'requests' && (
+            <section className={styles.card}>
+              <h2>Pending Code Requests</h2>
+              {codeRequests.length === 0 ? (
+                <p className={styles.hint}>No pending code requests.</p>
+              ) : (
+                <div className={styles.requestList}>
+                  {codeRequests.map((req) => (
+                    <div key={req.id} className={styles.requestRow}>
+                      <div>
+                        <strong>{req.therapist?.user?.firstName} {req.therapist?.user?.lastName}</strong>
+                        <span className={styles.patientMeta}>{req.therapist?.user?.email}</span>
+                        <span>Requested {req.quantity} codes</span>
+                      </div>
+                      <button
+                        type="button"
+                        className={styles.smallBtn}
+                        onClick={() => fulfillCodeRequest(req.id)}
+                      >
+                        Fulfill
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
         </div>
       )}
 
@@ -1886,7 +1927,7 @@ export default function AdminDashboard() {
                   <option value="sensory">{ASSESSMENT_TYPES.sensory.label}</option>
                   <option value="sentiment">{ASSESSMENT_TYPES.sentiment.label}</option>
                 </optgroup>
-                <optgroup label="Standardized (fixed items — enable in Settings)">
+                <optgroup label="Standardized (fixed items — enable in Demo/Test)">
                   {standardizedIds.map((id) => (
                     <option key={id} value={id}>
                       {ASSESSMENT_TYPES[id]?.label || id}
@@ -1897,7 +1938,7 @@ export default function AdminDashboard() {
             </div>
             <p className={styles.questionnaireTabHeaderHint}>
               Use the menu above to switch sections. Standardized scales are preview-only here; turn them on for patients under{' '}
-              <strong>Settings → Default assessments</strong>.
+              <strong>Demo/Test → Demo Assessment</strong>.
             </p>
           </div>
           {questionnaireSubTab === 'sensory' && (
@@ -1949,6 +1990,7 @@ export default function AdminDashboard() {
                 setEditingQuestion(null);
               }}
               title={editingQuestion ? 'Edit Question' : 'Add Question'}
+              wide
             >
               <form onSubmit={saveQuestion} className={styles.questionModalForm}>
                 <div className={styles.formGroup}>
@@ -2003,8 +2045,8 @@ export default function AdminDashboard() {
                           : setNewQuestion((q) => ({ ...q, scoringType: e.target.value }))
                       }
                     >
-                      {SCORING_TYPES.map((t) => (
-                        <option key={t} value={t}>{t}</option>
+                      {SCORING_TYPE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
                       ))}
                     </select>
                   </div>
@@ -2164,6 +2206,23 @@ export default function AdminDashboard() {
                     </select>
                   </div>
                 </div>
+                <div className={styles.questionPreviewSection}>
+                  <h4 className={styles.questionPreviewHeading}>Patient preview</h4>
+                  <p className={styles.hint}>
+                    How this question appears in the sensory questionnaire. Options are shown for layout only.
+                  </p>
+                  <QuestionnaireQuestionPreview
+                    questionText={
+                      (editingQuestion?.questionText ?? newQuestion.questionText).trim() ||
+                      'Your question text will appear here'
+                    }
+                    helpText={editingQuestion?.helpText ?? newQuestion.helpText}
+                    category={editingQuestion?.category ?? newQuestion.category}
+                    scalePreset={editingQuestion?.scalePreset ?? newQuestion.scalePreset}
+                    allowNotApplicable={editingQuestion?.allowNotApplicable ?? newQuestion.allowNotApplicable}
+                    allowFollowUp={editingQuestion?.allowFollowUp ?? newQuestion.allowFollowUp}
+                  />
+                </div>
                 <div className={styles.formActions}>
                   <button type="submit">{editingQuestion ? 'Update' : 'Add'} Question</button>
                   <button
@@ -2199,21 +2258,29 @@ export default function AdminDashboard() {
                   const list = byCategory[cat];
                   if (list.length === 0) return null;
                   return (
-                    <div key={cat} className={styles.questionCategory}>
-                      <h3 className={styles.categoryHeading}>{cat}</h3>
-                      {list.map((q) => (
-                        <div key={q.id} className={`${styles.questionRow} ${!q.isActive ? styles.inactive : ''}`}>
-                          <div className={styles.questionContent}>
-                            <strong>{q.questionText}</strong>
-                            <span className={styles.questionMeta}>{q.scoringType} • w:{q.weight} {q.reverseScoring && '• Rev'}</span>
+                    <details key={cat} className={styles.questionCategory}>
+                      <summary className={styles.categorySummary}>
+                        <span className={styles.categorySummaryLabel}>{cat}</span>
+                        <span className={styles.categorySummaryCount}>{list.length}</span>
+                      </summary>
+                      <div className={styles.categoryQuestionBody}>
+                        {list.map((q) => (
+                          <div key={q.id} className={`${styles.questionRow} ${!q.isActive ? styles.inactive : ''}`}>
+                            <div className={styles.questionContent}>
+                              <strong>{q.questionText}</strong>
+                              <span className={styles.questionMeta}>
+                                {SCORING_TYPE_OPTIONS.find((o) => o.value === q.scoringType)?.label ?? q.scoringType} • w:{q.weight}{' '}
+                                {q.reverseScoring && '• Rev'}
+                              </span>
+                            </div>
+                            <div className={styles.questionActions}>
+                              <button onClick={() => { setEditingQuestion(q); setQuestionModalOpen(true); }} className={styles.smallBtn}>Edit</button>
+                              <button onClick={() => deleteQuestion(q.id)} className={styles.dangerBtn}>Delete</button>
+                            </div>
                           </div>
-                          <div className={styles.questionActions}>
-                            <button onClick={() => { setEditingQuestion(q); setQuestionModalOpen(true); }} className={styles.smallBtn}>Edit</button>
-                            <button onClick={() => deleteQuestion(q.id)} className={styles.dangerBtn}>Delete</button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
+                    </details>
                   );
                 });
               })()}
@@ -2350,7 +2417,7 @@ export default function AdminDashboard() {
             <section className={styles.card} key="std">
               <h2 className={styles.sectionHeading}>{ASSESSMENT_TYPES[subTab]?.label || subTab}</h2>
               <p className={styles.hint}>
-                Standardized assessment — questions are fixed and cannot be edited. Enable/disable per patient code in Settings (default assessments) or when therapists generate codes.
+                Standardized assessment — questions are fixed and cannot be edited. Enable/disable per patient code in Demo/Test (Demo Assessment) or when therapists generate codes.
               </p>
               <div className={styles.questionList}>
                 {(STANDARDIZED_QUESTIONS as Record<string, { id: string; questionText: string; scale: string[] }[]>)[subTab]?.map((q, i) => (
@@ -2365,6 +2432,97 @@ export default function AdminDashboard() {
             </section>
             );
           })()}
+        </div>
+      )}
+
+      {activeTab === 'demoTest' && (
+        <div className={styles.tabPanel}>
+          <section className={styles.card}>
+            <h2>Demo Assessment</h2>
+            <div className={styles.settings}>
+              <div className={styles.assessmentSetting}>
+                <p className={styles.assessmentSettingHint}>Select which assessments patients receive when they purchase or redeem codes. At least one must be selected.</p>
+                <p className={styles.questionCountSummary}>
+                  <strong>
+                    {defaultAssessments.reduce((sum, id) => sum + getQuestionCountForAssessment(id, { sensoryCount: questions.length, moodCount: moodQuestions.length }), 0)}
+                  </strong> questions in questionnaire
+                </p>
+                <div className={styles.questionnaireOrderRow}>
+                  <span className={styles.settingLabel} id="question-order-label">
+                    Question order
+                  </span>
+                  <div
+                    className={`${styles.orderSelectWrap} ${questionOrderMenuOpen ? styles.orderSelectWrapOpen : ''}`}
+                    ref={questionOrderMenuRef}
+                  >
+                    <button
+                      type="button"
+                      className={styles.orderSelectButton}
+                      aria-haspopup="listbox"
+                      aria-expanded={questionOrderMenuOpen}
+                      aria-controls="question-order-listbox"
+                      id="question-order-trigger"
+                      onClick={() => setQuestionOrderMenuOpen((o) => !o)}
+                    >
+                      <span>{QUESTION_ORDER_OPTIONS.find((o) => o.value === questionnaireOrder)?.short}</span>
+                      <span className={styles.orderSelectChevron} aria-hidden />
+                    </button>
+                    {questionOrderMenuOpen && (
+                      <ul
+                        className={styles.orderSelectList}
+                        id="question-order-listbox"
+                        role="listbox"
+                        aria-labelledby="question-order-label"
+                      >
+                        {QUESTION_ORDER_OPTIONS.map((opt) => (
+                          <li key={opt.value} className={styles.orderSelectListItem} role="presentation">
+                            <button
+                              type="button"
+                              role="option"
+                              aria-selected={questionnaireOrder === opt.value}
+                              className={`${styles.orderSelectOption} ${questionnaireOrder === opt.value ? styles.orderSelectOptionSelected : ''}`}
+                              onClick={() => {
+                                setQuestionnaireOrder(opt.value);
+                                void updateSetting('questionnaire_order', opt.value);
+                                setQuestionOrderMenuOpen(false);
+                              }}
+                            >
+                              {opt.listLabel}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+                <div className={styles.assessmentActionsRow}>
+                  <button type="button" onClick={selectAllAssessments} className={styles.assessmentActionBtn}>
+                    Select All
+                  </button>
+                  <button type="button" onClick={saveDefaultAssessments} className={styles.saveAssessmentsBtn}>
+                    Save assessment selection
+                  </button>
+                </div>
+                <AssessmentBatteryPicker
+                  selected={defaultAssessments}
+                  onChange={setDefaultAssessments}
+                  sensoryCount={questions.length}
+                  moodCount={moodQuestions.length}
+                />
+                <div className={styles.previewReportRow}>
+                  <Link
+                    to={`/report/preview?assessments=${defaultAssessments.join(',')}`}
+                    className={styles.previewReportBtn}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Preview Report
+                  </Link>
+                  <span className={styles.previewReportHint}>See how a report will look with the selected assessments (opens in new tab)</span>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
       )}
     </div>

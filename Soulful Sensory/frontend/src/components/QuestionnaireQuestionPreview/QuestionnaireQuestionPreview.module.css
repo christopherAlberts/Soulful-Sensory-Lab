@@ -1,0 +1,10 @@
+.previewChrome {
+  pointer-events: none;
+  user-select: none;
+}
+
+.previewCard {
+  margin: 0;
+  padding: 1.25rem 1.5rem;
+  box-shadow: var(--shadow);
+}

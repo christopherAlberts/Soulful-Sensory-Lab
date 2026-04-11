@@ -8,9 +8,11 @@ interface ModalProps {
   children: React.ReactNode;
   /** Wider layout for forms with chat / long content */
   wide?: boolean;
+  /** Extra class on the modal panel (e.g. tinted background) */
+  modalClassName?: string;
 }
 
-export default function Modal({ isOpen, onClose, title, children, wide }: ModalProps) {
+export default function Modal({ isOpen, onClose, title, children, wide, modalClassName }: ModalProps) {
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -29,7 +31,10 @@ export default function Modal({ isOpen, onClose, title, children, wide }: ModalP
 
   return (
     <div className={styles.overlay} onClick={onClose}>
-      <div className={`${styles.modal} ${wide ? styles.modalWide : ''}`} onClick={(e) => e.stopPropagation()}>
+      <div
+        className={`${styles.modal} ${wide ? styles.modalWide : ''} ${modalClassName ?? ''}`.trim()}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className={styles.header}>
           <h2 className={styles.title}>{title}</h2>
           <button type="button" onClick={onClose} className={styles.close} aria-label="Close">

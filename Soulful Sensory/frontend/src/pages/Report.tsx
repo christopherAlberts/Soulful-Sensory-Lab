@@ -29,6 +29,7 @@ import QuestionnaireResponsesExplorer, {
 } from '../components/QuestionnaireResponsesExplorer/QuestionnaireResponsesExplorer';
 import SupportingAnswers from '../components/SupportingAnswers/SupportingAnswers';
 import { ASSESSMENT_IDS, ASSESSMENT_TYPES } from '../config/assessments';
+import { sensoryScoringTypeLabel } from '../utils/sensoryScoringTypeLabel';
 import styles from './Report.module.css';
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -1651,12 +1652,7 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
                     rows={(responseEvidence.sensoryByCategory[row.cat] ?? []).map((e) => ({
                       questionText: e.questionText,
                       answerLabel: e.responseLabel,
-                      meta:
-                        e.scoringType === 'SEEKING'
-                          ? t('report.scoringSeeking')
-                          : e.scoringType === 'AVOIDANCE'
-                            ? t('report.scoringAvoidance')
-                            : e.scoringType,
+                      meta: sensoryScoringTypeLabel(e.scoringType, t),
                       rationale: e.rationale,
                     }))}
                   />
@@ -1899,12 +1895,7 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
                   rows={(responseEvidence.sensoryByCategory[cat] ?? []).map((e) => ({
                     questionText: e.questionText,
                     answerLabel: e.responseLabel,
-                    meta:
-                      e.scoringType === 'SEEKING'
-                        ? t('report.scoringSeeking')
-                        : e.scoringType === 'AVOIDANCE'
-                          ? t('report.scoringAvoidance')
-                          : e.scoringType,
+                    meta: sensoryScoringTypeLabel(e.scoringType, t),
                     rationale: e.rationale,
                   }))}
                 />

@@ -5,19 +5,19 @@ const prisma = new PrismaClient();
 
 const SAMPLE_QUESTIONS = [
   { text: 'I enjoy bright, colorful environments', category: SensoryCategory.VISUAL, scoringType: ScoringType.SEEKING, weight: 1, reverse: false },
-  { text: 'I avoid fluorescent lights', category: SensoryCategory.VISUAL, scoringType: ScoringType.AVOIDANCE, weight: 1, reverse: false },
+  { text: 'I avoid fluorescent lights', category: SensoryCategory.VISUAL, scoringType: ScoringType.SENSITIVE, weight: 1, reverse: false },
   { text: 'I like listening to music at high volume', category: SensoryCategory.AUDITORY, scoringType: ScoringType.SEEKING, weight: 1, reverse: false },
-  { text: 'Loud noises bother me easily', category: SensoryCategory.AUDITORY, scoringType: ScoringType.AVOIDANCE, weight: 1, reverse: false },
+  { text: 'Loud noises bother me easily', category: SensoryCategory.AUDITORY, scoringType: ScoringType.SENSITIVE, weight: 1, reverse: false },
   { text: 'I seek out hugs and physical touch', category: SensoryCategory.TACTILE, scoringType: ScoringType.SEEKING, weight: 1, reverse: false },
-  { text: 'I avoid certain textures of clothing', category: SensoryCategory.TACTILE, scoringType: ScoringType.AVOIDANCE, weight: 1, reverse: false },
+  { text: 'I avoid certain textures of clothing', category: SensoryCategory.TACTILE, scoringType: ScoringType.SENSITIVE, weight: 1, reverse: false },
   { text: 'I enjoy jumping and rough play', category: SensoryCategory.PROPRIOCEPTIVE, scoringType: ScoringType.SEEKING, weight: 1, reverse: false },
-  { text: 'I prefer gentle movement', category: SensoryCategory.PROPRIOCEPTIVE, scoringType: ScoringType.AVOIDANCE, weight: 1, reverse: true },
+  { text: 'I prefer gentle movement', category: SensoryCategory.PROPRIOCEPTIVE, scoringType: ScoringType.SENSITIVE, weight: 1, reverse: true },
   { text: 'I love spinning and swinging', category: SensoryCategory.VESTIBULAR, scoringType: ScoringType.SEEKING, weight: 1, reverse: false },
-  { text: 'I get motion sickness easily', category: SensoryCategory.VESTIBULAR, scoringType: ScoringType.AVOIDANCE, weight: 1, reverse: false },
+  { text: 'I get motion sickness easily', category: SensoryCategory.VESTIBULAR, scoringType: ScoringType.SENSITIVE, weight: 1, reverse: false },
   { text: 'I enjoy strong smells', category: SensoryCategory.OLFACTORY, scoringType: ScoringType.SEEKING, weight: 1, reverse: false },
-  { text: 'I am sensitive to perfumes and scents', category: SensoryCategory.OLFACTORY, scoringType: ScoringType.AVOIDANCE, weight: 1, reverse: false },
+  { text: 'I am sensitive to perfumes and scents', category: SensoryCategory.OLFACTORY, scoringType: ScoringType.SENSITIVE, weight: 1, reverse: false },
   { text: 'I like trying new and bold flavors', category: SensoryCategory.GUSTATORY, scoringType: ScoringType.SEEKING, weight: 1, reverse: false },
-  { text: 'I avoid spicy or strong-tasting foods', category: SensoryCategory.GUSTATORY, scoringType: ScoringType.AVOIDANCE, weight: 1, reverse: false },
+  { text: 'I avoid spicy or strong-tasting foods', category: SensoryCategory.GUSTATORY, scoringType: ScoringType.SENSITIVE, weight: 1, reverse: false },
 ];
 
 async function main() {

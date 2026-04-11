@@ -50,11 +50,17 @@ function adjustedSensoryValue(response: number, reverseScoring: boolean): number
 
 function sensoryRationale(question: Question, response: number): string {
   if (response === 6) {
-    return 'Not applicable — this item is omitted from category seeking and avoidance totals.';
+    return 'Not applicable — this item is omitted from category seeking and sensitivity totals.';
   }
   const adj = adjustedSensoryValue(response, question.reverseScoring);
   const weighted = adj * question.weight;
-  const axis = question.scoringType === 'SEEKING' ? 'seeking' : 'avoidance';
+  if (question.scoringType === 'NEUTRAL') {
+    return (
+      `Likert ${response} → adjusted ${adj} (${question.reverseScoring ? 'reverse-scored; higher endorsement flips to lower numeric contribution' : 'direct scoring'}) ` +
+      `× weight ${question.weight}. Neutral scoring items are not counted toward seeking or sensitivity subtotals.`
+    );
+  }
+  const axis = question.scoringType === 'SEEKING' ? 'seeking' : 'sensitivity';
   return (
     `Likert ${response} → adjusted ${adj} (${question.reverseScoring ? 'reverse-scored; higher endorsement flips to lower numeric contribution' : 'direct scoring'}) ` +
     `× weight ${question.weight} = ${weighted.toFixed(2)} toward this category’s ${axis} subtotal. ` +
@@ -227,13 +233,13 @@ export function buildSampleResponseEvidence(assessments: string[]): ReportRespon
             'Example: Likert 4 → adjusted 4 × weight 1.0 toward seeking subtotal for this category. Real reports use your actual weights and reverse-scoring flags from each question.',
         },
         {
-          questionId: `sample-avoid-${c}`,
-          questionText: 'Sample: I avoid or am bothered by this type of input.',
-          scoringType: 'AVOIDANCE',
+          questionId: `sample-sensitive-${c}`,
+          questionText: 'Sample: I am sensitive to or bothered by this type of input.',
+          scoringType: 'SENSITIVE',
           response: 2,
           responseLabel: 'Disagree',
           rationale:
-            'Example: contributes adjusted value × weight toward avoidance subtotal. Category bars and Dunn-style quadrants aggregate all items this way.',
+            'Example: contributes adjusted value × weight toward sensitivity subtotal. Category bars and Dunn-style quadrants aggregate all items this way.',
         },
       ];
     }

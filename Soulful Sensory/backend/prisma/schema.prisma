@@ -41,7 +41,8 @@ enum SensoryCategory {
 
 enum ScoringType {
   SEEKING
-  AVOIDANCE
+  NEUTRAL
+  SENSITIVE
 }
 
 enum PatientLifeStage {

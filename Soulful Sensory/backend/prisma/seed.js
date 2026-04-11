@@ -8,19 +8,19 @@ const bcryptjs_1 = __importDefault(require("bcryptjs"));
 const prisma = new client_1.PrismaClient();
 const SAMPLE_QUESTIONS = [
     { text: 'I enjoy bright, colorful environments', category: client_1.SensoryCategory.VISUAL, scoringType: client_1.ScoringType.SEEKING, weight: 1, reverse: false },
-    { text: 'I avoid fluorescent lights', category: client_1.SensoryCategory.VISUAL, scoringType: client_1.ScoringType.AVOIDANCE, weight: 1, reverse: false },
+    { text: 'I avoid fluorescent lights', category: client_1.SensoryCategory.VISUAL, scoringType: client_1.ScoringType.SENSITIVE, weight: 1, reverse: false },
     { text: 'I like listening to music at high volume', category: client_1.SensoryCategory.AUDITORY, scoringType: client_1.ScoringType.SEEKING, weight: 1, reverse: false },
-    { text: 'Loud noises bother me easily', category: client_1.SensoryCategory.AUDITORY, scoringType: client_1.ScoringType.AVOIDANCE, weight: 1, reverse: false },
+    { text: 'Loud noises bother me easily', category: client_1.SensoryCategory.AUDITORY, scoringType: client_1.ScoringType.SENSITIVE, weight: 1, reverse: false },
     { text: 'I seek out hugs and physical touch', category: client_1.SensoryCategory.TACTILE, scoringType: client_1.ScoringType.SEEKING, weight: 1, reverse: false },
-    { text: 'I avoid certain textures of clothing', category: client_1.SensoryCategory.TACTILE, scoringType: client_1.ScoringType.AVOIDANCE, weight: 1, reverse: false },
+    { text: 'I avoid certain textures of clothing', category: client_1.SensoryCategory.TACTILE, scoringType: client_1.ScoringType.SENSITIVE, weight: 1, reverse: false },
     { text: 'I enjoy jumping and rough play', category: client_1.SensoryCategory.PROPRIOCEPTIVE, scoringType: client_1.ScoringType.SEEKING, weight: 1, reverse: false },
-    { text: 'I prefer gentle movement', category: client_1.SensoryCategory.PROPRIOCEPTIVE, scoringType: client_1.ScoringType.AVOIDANCE, weight: 1, reverse: true },
+    { text: 'I prefer gentle movement', category: client_1.SensoryCategory.PROPRIOCEPTIVE, scoringType: client_1.ScoringType.SENSITIVE, weight: 1, reverse: true },
     { text: 'I love spinning and swinging', category: client_1.SensoryCategory.VESTIBULAR, scoringType: client_1.ScoringType.SEEKING, weight: 1, reverse: false },
-    { text: 'I get motion sickness easily', category: client_1.SensoryCategory.VESTIBULAR, scoringType: client_1.ScoringType.AVOIDANCE, weight: 1, reverse: false },
+    { text: 'I get motion sickness easily', category: client_1.SensoryCategory.VESTIBULAR, scoringType: client_1.ScoringType.SENSITIVE, weight: 1, reverse: false },
     { text: 'I enjoy strong smells', category: client_1.SensoryCategory.OLFACTORY, scoringType: client_1.ScoringType.SEEKING, weight: 1, reverse: false },
-    { text: 'I am sensitive to perfumes and scents', category: client_1.SensoryCategory.OLFACTORY, scoringType: client_1.ScoringType.AVOIDANCE, weight: 1, reverse: false },
+    { text: 'I am sensitive to perfumes and scents', category: client_1.SensoryCategory.OLFACTORY, scoringType: client_1.ScoringType.SENSITIVE, weight: 1, reverse: false },
     { text: 'I like trying new and bold flavors', category: client_1.SensoryCategory.GUSTATORY, scoringType: client_1.ScoringType.SEEKING, weight: 1, reverse: false },
-    { text: 'I avoid spicy or strong-tasting foods', category: client_1.SensoryCategory.GUSTATORY, scoringType: client_1.ScoringType.AVOIDANCE, weight: 1, reverse: false },
+    { text: 'I avoid spicy or strong-tasting foods', category: client_1.SensoryCategory.GUSTATORY, scoringType: client_1.ScoringType.SENSITIVE, weight: 1, reverse: false },
 ];
 async function main() {
     const hash = await bcryptjs_1.default.hash('password123', 12);

@@ -5,6 +5,7 @@ import { api } from '../api/client';
 import { ASSESSMENT_TYPES } from '../config/assessments';
 import { hintForStandardizedItem } from '../config/questionnaireItemHints';
 import { CompletionFeedbackModal, RiskAcknowledgmentModal } from '../components/Questionnaire/QuestionnaireGates';
+import { SENSORY_SCALE_PRESET_LABELS } from '../config/sensoryScalePresets';
 import styles from './Questionnaire.module.css';
 
 function isHighRiskStandardized(aid: string, qid: string, value: number | null): boolean {
@@ -13,12 +14,6 @@ function isHighRiskStandardized(aid: string, qid: string, value: number | null):
   if (aid === 'asq' && qid.startsWith('asq_') && value >= 1) return true;
   return false;
 }
-
-const SCALE_PRESETS: Record<string, string[]> = {
-  LIKERT: ['Strongly Disagree', 'Disagree', 'Neutral', 'Agree', 'Strongly Agree'],
-  FREQUENCY: ['Never', 'Rarely', 'Sometimes', 'Often', 'Always'],
-  INTENSITY: ['Not at all', 'Slightly', 'Moderately', 'Quite a bit', 'Extremely'],
-};
 
 const STANDARDIZED_IDS = ['phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'ace', 'aq10', 'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'intero', 'burnout', 'asrs', 'tas20', 'ders16', 'minispin', 'asq', 'sheehan', 'dest', 'epworth', 'bps', 'rrs10', 'swls', 'dass21', 'scoff', 'auditc', 'cage', 'stopbang'] as const;
 const DEFAULT_SECTION_ORDER = ['sensory', 'sentiment', 'phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'ace', 'aq10', 'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'intero', 'burnout'];
@@ -731,7 +726,8 @@ export default function Questionnaire() {
   const q = allQuestions[currentIndex];
   const prevQ = currentIndex > 0 ? allQuestions[currentIndex - 1] : null;
   const isNewCategory = !prevQ || prevQ.category !== q.category;
-  const scaleLabels = SCALE_PRESETS[q.scalePreset || 'LIKERT'] ?? SCALE_PRESETS.LIKERT;
+  const scaleLabels =
+    SENSORY_SCALE_PRESET_LABELS[q.scalePreset || 'LIKERT'] ?? SENSORY_SCALE_PRESET_LABELS.LIKERT;
   const options = q.allowNotApplicable ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5];
 
   return (

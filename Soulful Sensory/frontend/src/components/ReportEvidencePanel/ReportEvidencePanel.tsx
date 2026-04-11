@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ASSESSMENT_TYPES } from '../../config/assessments';
+import { sensoryScoringTypeLabel } from '../../utils/sensoryScoringTypeLabel';
 import styles from './ReportEvidencePanel.module.css';
 
 const SENSORY_CATEGORY_ORDER = [
@@ -93,13 +94,7 @@ export default function ReportEvidencePanel({ evidence }: { evidence: ReportResp
                     <li key={row.questionId} className={styles.item}>
                       <p className={styles.question}>{row.questionText}</p>
                       <p className={styles.meta}>
-                        <span>
-                          {row.scoringType === 'SEEKING'
-                            ? t('report.scoringSeeking')
-                            : row.scoringType === 'AVOIDANCE'
-                              ? t('report.scoringAvoidance')
-                              : row.scoringType}
-                        </span>
+                        <span>{sensoryScoringTypeLabel(row.scoringType, t)}</span>
                       </p>
                       <p className={styles.answer}>
                         <span className={styles.answerLabel}>{t('report.selectedAnswer')}:</span> {row.responseLabel}

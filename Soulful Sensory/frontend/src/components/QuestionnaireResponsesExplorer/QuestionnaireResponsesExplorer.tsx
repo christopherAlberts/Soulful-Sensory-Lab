@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ASSESSMENT_TYPES } from '../../config/assessments';
+import { sensoryScoringTypeLabel } from '../../utils/sensoryScoringTypeLabel';
 import type {
   MoodAnswerEvidence,
   ReportResponseEvidence,
@@ -92,11 +93,7 @@ export default function QuestionnaireResponsesExplorer({
       <li key={row.questionId} className={styles.item}>
         <p className={styles.question}>{row.questionText}</p>
         <p className={styles.meta}>
-          {row.scoringType === 'SEEKING'
-            ? t('report.scoringSeeking')
-            : row.scoringType === 'AVOIDANCE'
-              ? t('report.scoringAvoidance')
-              : row.scoringType}
+          {sensoryScoringTypeLabel(row.scoringType, t)}
         </p>
         <p className={styles.answer}>
           <span className={styles.answerLabel}>{t('report.selectedAnswer')}:</span> {row.responseLabel}

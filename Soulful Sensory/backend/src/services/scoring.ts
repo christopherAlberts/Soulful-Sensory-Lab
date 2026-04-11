@@ -72,11 +72,11 @@ export function calculateScores(questions: QuestionWithResponse[]): ScoringResul
     const maxForQuestion = 5 * q.weight;
 
     result[q.category].seekingMax += q.scoringType === 'SEEKING' ? maxForQuestion : 0;
-    result[q.category].avoidanceMax += q.scoringType === 'AVOIDANCE' ? maxForQuestion : 0;
+    result[q.category].avoidanceMax += q.scoringType === 'SENSITIVE' ? maxForQuestion : 0;
 
     if (q.scoringType === 'SEEKING') {
       result[q.category].seeking += weighted;
-    } else {
+    } else if (q.scoringType === 'SENSITIVE') {
       result[q.category].avoidance += weighted;
     }
   }
