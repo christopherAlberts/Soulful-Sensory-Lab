@@ -99,6 +99,15 @@ export const ASSESSMENT_TYPES = {
   raads14: { id: 'raads14', label: 'RAADS-14 Autism', description: '14-item autism screening', required: false, estimatedMinutes: 5, detailedDescription: 'Eriksson et al. 14-item autism screen. ≥14 suggests referral. 97% sensitivity.' },
   spsq10: { id: 'spsq10', label: 'SPSQ-10 Sensitivity', description: 'Brief sensory processing sensitivity', required: false, estimatedMinutes: 3, detailedDescription: '10-item sensory sensitivity scale. Measures HSP-like traits.' },
   overload: { id: 'overload', label: 'Sensory Overload Brief', description: 'Self-reported sensory overload', required: false, estimatedMinutes: 2, detailedDescription: '5-item custom scale for sensory overload frequency and impact.' },
+  spq35: {
+    id: 'spq35',
+    label: 'SPQ-35 (Sensory Perception)',
+    description: 'Basic sensory detection and discrimination — 35-item short form',
+    required: false,
+    estimatedMinutes: 8,
+    detailedDescription:
+      'Sensory Perception Quotient short form (Tavassoli et al., Molecular Autism 2014, CC BY 2.0). Measures self-reported basic sensory sensitivity across vision, hearing, touch, smell, and taste (perception-focused, not affective overload). Scoring follows the Autism Research Centre SPQ adult key. Higher totals indicate more sensitivity-indicative responses. Complements Dunn sensory profile, SPSQ-10, and the overload brief.',
+  },
   intero: { id: 'intero', label: 'Interoception Brief', description: 'Body awareness', required: false, estimatedMinutes: 2, detailedDescription: '6-item body awareness scale. Links to emotional regulation.' },
   burnout: { id: 'burnout', label: 'Burnout Brief', description: 'Emotional exhaustion (MBI-GS based)', required: false, estimatedMinutes: 2, detailedDescription: '5-item burnout scale. Differentiates from depression.' },
   asrs: { id: 'asrs', label: 'ASRS ADHD Screening', description: 'WHO Adult ADHD Self-Report Scale (6-item)', required: false, estimatedMinutes: 2, detailedDescription: '6-item Part A screener for adult ADHD. ≥4 items in Often/Very often suggests referral. Common comorbidity with autism and sensory profiles.' },
@@ -215,7 +224,7 @@ export const STANDARDIZED_ASSESSMENT_MENU_GROUPS: { label: string; ids: readonly
   },
   {
     label: 'Autism, ADHD & sensory-related',
-    ids: ['aq10', 'catq', 'raads14', 'asrs', 'spsq10', 'overload', 'intero', 'tas20'],
+    ids: ['aq10', 'catq', 'raads14', 'asrs', 'spsq10', 'overload', 'spq35', 'intero', 'tas20'],
   },
   {
     label: 'Trauma, dissociation & resilience',

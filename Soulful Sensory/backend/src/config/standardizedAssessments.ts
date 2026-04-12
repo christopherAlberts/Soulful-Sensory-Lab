@@ -18,6 +18,7 @@ import {
   PHQ15_QUESTIONS,
   PSS10_QUESTIONS,
 } from './integrativeAssessments';
+import { SPQ35_QUESTIONS } from './spq35Assessments';
 
 export interface StandardizedQuestion {
   id: string;
@@ -444,6 +445,7 @@ export function getQuestionsForAssessment(assessmentId: string): StandardizedQue
     case 'raads14': return RAADS14_QUESTIONS;
     case 'spsq10': return SPSQ10_QUESTIONS;
     case 'overload': return OVERLOAD_QUESTIONS;
+    case 'spq35': return SPQ35_QUESTIONS as StandardizedQuestion[];
     case 'intero': return INTERO_QUESTIONS;
     case 'burnout': return BURNOUT_QUESTIONS;
     case 'asrs': return ASRS_QUESTIONS;

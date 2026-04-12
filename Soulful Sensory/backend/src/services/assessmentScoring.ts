@@ -3,6 +3,8 @@
  * Includes clinical flags, composite indices, and advanced algorithms.
  */
 
+import { SPQ35_RESPONSE_SCORES } from '../config/spq35Assessments';
+
 export interface Phq9Result {
   total: number;       // 0-27
   interpretation: 'minimal' | 'mild' | 'moderate' | 'moderately_severe' | 'severe';
@@ -102,6 +104,12 @@ export interface Spsq10Result {
 
 export interface OverloadResult {
   total: number;       // 0-20
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface Spq35Result {
+  total: number;       // 0-35 (ARC key sum; higher = more basic sensory sensitivity)
   interpretation: string;
   interpretationText: string;
 }
@@ -328,6 +336,7 @@ export type AdditionalScores = {
   raads14?: Raads14Result;
   spsq10?: Spsq10Result;
   overload?: OverloadResult;
+  spq35?: Spq35Result;
   intero?: InteroResult;
   burnout?: BurnoutResult;
   asrs?: AsrsResult;
@@ -663,6 +672,28 @@ export function scoreOverload(responses: Record<string, number>): OverloadResult
   }
   const elevated = total >= 12;
   return { total, interpretation: elevated ? 'elevated' : 'moderate', interpretationText: elevated ? 'Frequent sensory overload reported. Consider environmental modifications and recovery strategies.' : 'Moderate sensory overload.' };
+}
+
+export function scoreSpq35(responses: Record<string, number>): Spq35Result | null {
+  let total = 0;
+  for (let i = 0; i < 35; i++) {
+    const v = responses[`spq35_q${i + 1}`];
+    if (typeof v !== 'number' || v < 0 || v > 3) return null;
+    total += SPQ35_RESPONSE_SCORES[i][v];
+  }
+  let interpretation: Spq35Result['interpretation'];
+  let interpretationText: string;
+  if (total >= 25) {
+    interpretation = 'elevated';
+    interpretationText = 'Elevated SPQ-35 score — more self-reported basic sensory sensitivity (detection/discrimination). Complements overload and sensory-profile measures; not a substitute for clinical assessment.';
+  } else if (total >= 17) {
+    interpretation = 'moderate';
+    interpretationText = 'Mid-range SPQ-35 score.';
+  } else {
+    interpretation = 'lower';
+    interpretationText = 'Lower SPQ-35 score — fewer sensitivity-indicative responses on this perception-focused form.';
+  }
+  return { total, interpretation, interpretationText };
 }
 
 export function scoreIntero(responses: Record<string, number>): InteroResult | null {
@@ -1262,6 +1293,9 @@ export function computeSensoryMentalHealthCorrelation(
   if (as.overload && as.overload.total >= 12 && as.isi && as.isi.total >= 8) {
     insights.push('Sensory overload with sleep disturbance suggests addressing sensory environment before bed.');
   }
+  if (as.spq35 && as.spq35.total >= 25 && as.isi && as.isi.total >= 8) {
+    insights.push('High basic sensory sensitivity (SPQ-35) with sleep disturbance may warrant a calmer evening sensory environment.');
+  }
   if (as.asrs?.suggestReferral && (d === 'sensationSeeking' || d === 'lowRegistration')) {
     insights.push('ASRS positive with sensation seeking/low registration — ADHD and sensory overlap common; consider combined assessment.');
   }
@@ -1376,6 +1410,10 @@ export function scoreStandardizedAssessments(
   if (assessments.includes('overload') && standardizedResponses.overload) {
     const r = scoreOverload(standardizedResponses.overload);
     if (r) result.overload = r;
+  }
+  if (assessments.includes('spq35') && standardizedResponses.spq35) {
+    const r = scoreSpq35(standardizedResponses.spq35);
+    if (r) result.spq35 = r;
   }
   if (assessments.includes('intero') && standardizedResponses.intero) {
     const r = scoreIntero(standardizedResponses.intero);

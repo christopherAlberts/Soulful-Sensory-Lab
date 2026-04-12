@@ -18,6 +18,7 @@ import {
   PHQ15_QUESTIONS,
   PSS10_QUESTIONS,
 } from './integrativeAssessments';
+import { SPQ35_QUESTIONS } from './spq35Assessments';
 
 export interface StandardizedQuestionDisplay {
   id: string;
@@ -362,6 +363,7 @@ export const STANDARDIZED_QUESTIONS = {
   raads14: RAADS14_QUESTIONS,
   spsq10: SPSQ10_QUESTIONS,
   overload: OVERLOAD_QUESTIONS,
+  spq35: SPQ35_QUESTIONS,
   intero: INTERO_QUESTIONS,
   burnout: BURNOUT_QUESTIONS,
   asrs: ASRS_QUESTIONS,

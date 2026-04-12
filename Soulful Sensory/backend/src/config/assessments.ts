@@ -130,6 +130,13 @@ export const ASSESSMENT_TYPES = {
     required: false,
     estimatedMinutes: 2,
   },
+  spq35: {
+    id: 'spq35',
+    label: 'SPQ-35 (Sensory Perception)',
+    description: 'Basic sensory hyper/hypo sensitivity — 35-item short form',
+    required: false,
+    estimatedMinutes: 8,
+  },
   intero: {
     id: 'intero',
     label: 'Interoception Brief',
@@ -334,7 +341,7 @@ export function includesAssessment(assessments: AssessmentId[], id: AssessmentId
 const SECTION_ORDER: AssessmentId[] = [
   'sensory', 'sentiment', 'phq9', 'gad7', 'pss4', 'who5',
   'k10', 'cdrisc10', 'rosenberg', 'ace', 'aq10',
-  'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'intero', 'burnout',
+  'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'spq35', 'intero', 'burnout',
   'asrs', 'tas20', 'ders16', 'minispin', 'asq', 'sheehan', 'dest', 'epworth', 'bps', 'rrs10',
   'swls', 'dass21', 'scoff', 'auditc', 'cage', 'stopbang', 'cesd20', 'tipi', 'pcptsd5', 'audit10',
   'minipip20', 'phq15', 'pss10',

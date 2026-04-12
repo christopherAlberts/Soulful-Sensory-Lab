@@ -1,21 +1,12 @@
 import { Router } from 'express';
-import crypto from 'crypto';
 import { PrismaClient } from '@prisma/client';
 import { authenticate, requireRole } from '../middleware/auth';
 import { Role } from '@prisma/client';
 import { parseAssessmentsJson, ASSESSMENT_IDS } from '../config/assessments';
+import { accessCodeToQuestionnaireDto } from '../utils/questionnaireAssignmentDto';
 
 const router = Router();
 const prisma = new PrismaClient();
-
-function generateCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = '';
-  for (let i = 0; i < 8; i++) {
-    code += chars[crypto.randomInt(0, chars.length)];
-  }
-  return `${code.slice(0, 4)}-${code.slice(4)}`;
-}
 
 router.use(authenticate);
 router.use(requireRole(Role.THERAPIST));
@@ -46,6 +37,29 @@ router.get('/patients', async (req, res) => {
     },
   });
 
+  const userIds = patients.map((p) => p.userId);
+  const patientAccessCodes =
+    userIds.length === 0
+      ? []
+      : await prisma.accessCode.findMany({
+          where: { userId: { in: userIds } },
+          include: {
+            questionnaireResponses: {
+              orderBy: { createdAt: 'desc' },
+              include: { report: { select: { id: true, createdAt: true } } },
+            },
+          },
+          orderBy: [{ assignedAt: 'desc' }, { createdAt: 'desc' }],
+        });
+
+  const codesByUserId = new Map<string, typeof patientAccessCodes>();
+  for (const ac of patientAccessCodes) {
+    if (!ac.userId) continue;
+    const list = codesByUserId.get(ac.userId) ?? [];
+    list.push(ac);
+    codesByUserId.set(ac.userId, list);
+  }
+
   res.json(
     patients.map((p) => {
       const lastReport = p.reports[0] ?? null;
@@ -62,6 +76,10 @@ router.get('/patients', async (req, res) => {
           summary = 'Report available';
         }
       }
+      const questionnaires = (codesByUserId.get(p.userId) ?? []).map((c) =>
+        accessCodeToQuestionnaireDto(c)
+      );
+
       return {
         id: p.id,
         user: p.user,
@@ -73,6 +91,7 @@ router.get('/patients', async (req, res) => {
         lastReport,
         questionnaireTaken: p.reports.length > 0,
         reportSummary: summary,
+        questionnaires,
       };
     })
   );
@@ -202,7 +221,11 @@ router.post('/code-request', async (req, res) => {
 });
 
 router.post('/generate-code-for-patient', async (req, res) => {
-  const { patientId, assessments } = req.body;
+  const { patientId, assessments, poolAccessCodeId } = req.body as {
+    patientId?: string;
+    assessments?: string[];
+    poolAccessCodeId?: string;
+  };
 
   const tp = await prisma.therapistProfile.findUnique({
     where: { userId: req.user!.userId },
@@ -212,6 +235,13 @@ router.post('/generate-code-for-patient', async (req, res) => {
     return res.status(404).json({ error: 'Therapist profile not found' });
   }
 
+  if (!poolAccessCodeId || typeof poolAccessCodeId !== 'string') {
+    return res.status(400).json({
+      error:
+        'Select a code from your pool (Codes tab). Request codes from admin if you have none available.',
+    });
+  }
+
   const patient = await prisma.patientProfile.findFirst({
     where: { id: patientId, therapistId: tp.id },
     include: { user: { select: { id: true, firstName: true, lastName: true } } },
@@ -219,6 +249,23 @@ router.post('/generate-code-for-patient', async (req, res) => {
 
   if (!patient) {
     return res.status(404).json({ error: 'Patient not found or not assigned to you' });
+  }
+
+  const poolCode = await prisma.accessCode.findFirst({
+    where: {
+      id: poolAccessCodeId,
+      therapistProfileId: tp.id,
+      userId: null,
+    },
+    include: {
+      _count: { select: { questionnaireResponses: true } },
+    },
+  });
+
+  if (!poolCode || poolCode._count.questionnaireResponses > 0) {
+    return res.status(404).json({
+      error: 'That pool code is not available. Choose an unassigned code from your Codes tab.',
+    });
   }
 
   const assessmentsList = Array.isArray(assessments) && assessments.length > 0
@@ -231,23 +278,18 @@ router.post('/generate-code-for-patient', async (req, res) => {
     return res.status(400).json({ error: 'At least one assessment must be selected' });
   }
 
-  let code = generateCode();
-  while (await prisma.accessCode.findUnique({ where: { code } })) {
-    code = generateCode();
-  }
-
-  const accessCode = await prisma.accessCode.create({
+  const accessCode = await prisma.accessCode.update({
+    where: { id: poolCode.id },
     data: {
-      code,
-      userId: patient.user.id,
-      therapistProfileId: tp.id,
       assessmentsJson: JSON.stringify(assessmentsList),
+      userId: patient.user.id,
       assignedAt: new Date(),
     },
   });
 
   res.status(201).json({
     code: accessCode.code,
+    accessCodeId: accessCode.id,
     patientName: `${patient.user.firstName} ${patient.user.lastName}`,
     assessments: assessmentsList,
   });

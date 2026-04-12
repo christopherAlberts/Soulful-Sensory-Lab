@@ -18,6 +18,23 @@ interface Analytics {
   reportsLast30Days: number;
 }
 
+interface QuestionnaireAssignment {
+  accessCodeId: string;
+  code: string;
+  assessments: string[];
+  assignedAt: string;
+  status: 'pending' | 'in_progress' | 'completed';
+  completedSessionCount: number;
+  totalSessionsStarted: number;
+  sessions: Array<{
+    questionnaireResponseId: string;
+    startedAt: string;
+    completedAt: string | null;
+    reportId: string | null;
+    reportCreatedAt: string | null;
+  }>;
+}
+
 interface Patient {
   id: string;
   user: { id: string; email: string; firstName: string; lastName: string };
@@ -29,6 +46,7 @@ interface Patient {
   lastReport: { id: string; createdAt: string } | null;
   questionnaireTaken: boolean;
   reportSummary: string;
+  questionnaires?: QuestionnaireAssignment[];
 }
 
 type CodeStatus = 'unassigned' | 'assigned' | 'in_progress' | 'completed';
@@ -99,6 +117,7 @@ export default function TherapistDashboard() {
   const [codesLoading, setCodesLoading] = useState(false);
   const [assignSelect, setAssignSelect] = useState<Record<string, string>>({});
   const [assigningId, setAssigningId] = useState<string | null>(null);
+  const [poolCodeByPatient, setPoolCodeByPatient] = useState<Record<string, string>>({});
 
   const { t } = useTranslation();
 
@@ -128,7 +147,7 @@ export default function TherapistDashboard() {
   }, [t]);
 
   useEffect(() => {
-    if (tab === 'codeRequests') {
+    if (tab === 'codeRequests' || tab === 'patients') {
       loadCodes();
     }
   }, [tab, loadCodes]);
@@ -161,20 +180,30 @@ export default function TherapistDashboard() {
     patientAssessments[patientId] ?? ['sensory', 'sentiment'];
 
   const generateCodeForPatient = async (patientId: string) => {
+    const poolAccessCodeId = poolCodeByPatient[patientId];
+    if (!poolAccessCodeId) {
+      setToast({ message: t('therapist.poolCodeRequired'), type: 'error' });
+      return;
+    }
     setGenerating(true);
     setGeneratingForPatient(patientId);
     try {
       const assessments = getAssessmentsForPatient(patientId);
       const r = await api<{ code: string; patientName: string }>('/therapist/generate-code-for-patient', {
         method: 'POST',
-        body: JSON.stringify({ patientId, assessments }),
+        body: JSON.stringify({ patientId, assessments, poolAccessCodeId }),
       });
       setGeneratedCode({ code: r.code, patientName: r.patientName });
-      setToast({ message: `Code generated for ${r.patientName}`, type: 'success' });
+      setToast({ message: t('therapist.assignmentCreatedToast', { name: r.patientName }), type: 'success' });
+      setPoolCodeByPatient((prev) => {
+        const next = { ...prev };
+        delete next[patientId];
+        return next;
+      });
       await loadPatients();
-      if (tab === 'codeRequests') await loadCodes();
+      await loadCodes();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to generate code';
+      const message = err instanceof Error ? err.message : t('therapist.assignmentFailed');
       setToast({ message, type: 'error' });
     } finally {
       setGenerating(false);
@@ -271,6 +300,15 @@ export default function TherapistDashboard() {
       assigned: 'therapist.codesStatusAssigned',
       in_progress: 'therapist.codesStatusInProgress',
       completed: 'therapist.codesStatusCompleted',
+    };
+    return t(map[status]);
+  };
+
+  const qnAssignmentStatusLabel = (status: QuestionnaireAssignment['status']) => {
+    const map: Record<QuestionnaireAssignment['status'], string> = {
+      pending: 'therapist.qnStatusPending',
+      in_progress: 'therapist.qnStatusInProgress',
+      completed: 'therapist.qnStatusCompleted',
     };
     return t(map[status]);
   };
@@ -621,6 +659,11 @@ export default function TherapistDashboard() {
                               ? t('therapist.completedSessionsShort', { count: p.reports.length })
                               : t('therapist.notYetTaken')}
                           </span>
+                          {(p.questionnaires?.length ?? 0) > 0 && (
+                            <span className={styles.assignmentsBadge}>
+                              {t('therapist.nAssignments', { count: p.questionnaires!.length })}
+                            </span>
+                          )}
                           <span className={styles.expandIcon} aria-hidden>
                             {open ? '▾' : '▸'}
                           </span>
@@ -648,22 +691,96 @@ export default function TherapistDashboard() {
                               <p>{p.reportSummary}</p>
                             </div>
                           )}
-                          {p.reports.length > 0 && (
-                            <div className={styles.reportRounds}>
-                              <span className={styles.reportRoundsLabel}>{t('therapist.questionnaireSessions')}</span>
-                              <ol className={styles.reportRoundsList}>
-                                {p.reports.map((r, idx) => (
-                                  <li key={r.id}>
-                                    <Link to={`/report/${r.id}`} className={styles.reportRoundLink}>
-                                      {t('therapist.questionnaireSessionN', { n: p.reports.length - idx })} — {formatDateTime(r.createdAt)}
-                                    </Link>
+                          {(p.questionnaires?.length ?? 0) > 0 ? (
+                            <div className={styles.questionnairesBlock}>
+                              <span className={styles.reportRoundsLabel}>{t('therapist.patientQuestionnaires')}</span>
+                              <ul className={styles.questionnaireAssignList}>
+                                {p.questionnaires!.map((qn) => (
+                                  <li key={qn.accessCodeId} className={styles.questionnaireAssignCard}>
+                                    <div className={styles.qnHeader}>
+                                      <code className={styles.qnCode}>{qn.code}</code>
+                                      <span className={styles.qnStatus}>{qnAssignmentStatusLabel(qn.status)}</span>
+                                    </div>
+                                    <p className={styles.qnMeta}>
+                                      {t('therapist.qnAssessments')}: {qn.assessments.join(', ') || '—'}
+                                    </p>
+                                    <p className={styles.qnMeta}>
+                                      {t('therapist.qnAssigned')}: {formatDateTime(qn.assignedAt)}
+                                      {' · '}
+                                      {t('therapist.qnSessionsDone', {
+                                        done: qn.completedSessionCount,
+                                        started: qn.totalSessionsStarted,
+                                      })}
+                                    </p>
+                                    {qn.sessions.filter((s) => s.reportId).length > 0 && (
+                                      <ul className={styles.qnSessionLinks}>
+                                        {qn.sessions
+                                          .filter((s) => s.reportId)
+                                          .map((s) => (
+                                            <li key={s.questionnaireResponseId}>
+                                              <Link to={`/report/${s.reportId}`} className={styles.reportRoundLink}>
+                                                {t('therapist.viewReport')}{' '}
+                                                {s.reportCreatedAt ? `· ${formatDateTime(s.reportCreatedAt)}` : ''}
+                                              </Link>
+                                            </li>
+                                          ))}
+                                      </ul>
+                                    )}
+                                    {qn.status === 'pending' && (
+                                      <p className={styles.qnHint}>{t('therapist.qnPendingHint')}</p>
+                                    )}
                                   </li>
                                 ))}
-                              </ol>
+                              </ul>
                             </div>
+                          ) : (
+                            p.reports.length > 0 && (
+                              <div className={styles.reportRounds}>
+                                <span className={styles.reportRoundsLabel}>{t('therapist.questionnaireSessions')}</span>
+                                <ol className={styles.reportRoundsList}>
+                                  {p.reports.map((r, idx) => (
+                                    <li key={r.id}>
+                                      <Link to={`/report/${r.id}`} className={styles.reportRoundLink}>
+                                        {t('therapist.questionnaireSessionN', { n: p.reports.length - idx })} —{' '}
+                                        {formatDateTime(r.createdAt)}
+                                      </Link>
+                                    </li>
+                                  ))}
+                                </ol>
+                              </div>
+                            )
                           )}
                           <div className={styles.patientCodeSection}>
-                            <span className={styles.patientCodeLabel}>{t('therapist.generateCodeForPatient')}</span>
+                            <span className={styles.patientCodeLabel}>{t('therapist.createAssignmentFromPool')}</span>
+                            <p className={styles.poolHint}>{t('therapist.poolCodeExplain')}</p>
+                            <label className={styles.poolSelectLabel}>
+                              {t('therapist.selectPoolCode')}
+                              <select
+                                value={poolCodeByPatient[p.id] ?? ''}
+                                onChange={(e) =>
+                                  setPoolCodeByPatient((prev) => ({
+                                    ...prev,
+                                    [p.id]: e.target.value,
+                                  }))
+                                }
+                                aria-label={t('therapist.selectPoolCode')}
+                              >
+                                <option value="">{t('therapist.selectPoolCodePlaceholder')}</option>
+                                {(codesPayload?.codes.filter((c) => c.status === 'unassigned') ?? []).map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {c.code}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            {(codesPayload?.codes.filter((c) => c.status === 'unassigned').length ?? 0) === 0 && (
+                              <p className={styles.hint}>
+                                <button type="button" className={styles.inlineTabLink} onClick={() => setTab('codeRequests')}>
+                                  {t('therapist.goRequestPoolCodes')}
+                                </button>
+                              </p>
+                            )}
+                            <span className={styles.patientCodeLabelSecondary}>{t('therapist.selectAssessments')}</span>
                             <AssessmentBatteryPicker
                               selected={getAssessmentsForPatient(p.id)}
                               onChange={(next) =>
@@ -678,10 +795,14 @@ export default function TherapistDashboard() {
                             <button
                               type="button"
                               onClick={() => generateCodeForPatient(p.id)}
-                              disabled={generating}
+                              disabled={
+                                generating || !poolCodeByPatient[p.id] || !getAssessmentsForPatient(p.id).length
+                              }
                               className={styles.generateCodeBtn}
                             >
-                              {generatingForPatient === p.id ? t('therapist.generating') : t('therapist.generateCode')}
+                              {generatingForPatient === p.id
+                                ? t('therapist.generating')
+                                : t('therapist.assignQuestionnaire')}
                             </button>
                           </div>
                           <div className={styles.patientDetailActions}>

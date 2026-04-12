@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import crypto from 'crypto';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Role } from '@prisma/client';
 import { authenticate, requireRole } from '../middleware/auth';
-import { Role } from '@prisma/client';
 import { parseAssessmentsJson, buildSectionOrder } from '../config/assessments';
+import { accessCodeToQuestionnaireDto } from '../utils/questionnaireAssignmentDto';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -107,6 +107,27 @@ router.get('/my', authenticate, async (req, res) => {
     orderBy: { createdAt: 'desc' },
   });
   res.json(codes);
+});
+
+router.get('/my-questionnaires', authenticate, async (req, res) => {
+  if (req.user!.role !== Role.PATIENT) {
+    return res.status(403).json({ error: 'Only patients can view this list' });
+  }
+
+  const codes = await prisma.accessCode.findMany({
+    where: { userId: req.user!.userId },
+    include: {
+      questionnaireResponses: {
+        orderBy: { createdAt: 'desc' },
+        include: { report: { select: { id: true, createdAt: true } } },
+      },
+    },
+    orderBy: [{ assignedAt: 'desc' }, { createdAt: 'desc' }],
+  });
+
+  res.json({
+    questionnaires: codes.map((c) => accessCodeToQuestionnaireDto(c)),
+  });
 });
 
 router.post('/generate', authenticate, requireRole(Role.ADMIN), async (req, res) => {

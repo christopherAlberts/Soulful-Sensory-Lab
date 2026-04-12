@@ -21,7 +21,7 @@ import { batteryFingerprint, QUESTIONNAIRE_SCHEMA_VERSION } from '../config/repo
 
 export const PREVIEW_STANDARDIZED_IDS = [
   'phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'ace', 'aq10', 'isi', 'phq2', 'gad2',
-  'catq', 'raads14', 'spsq10', 'overload', 'intero', 'burnout', 'asrs', 'tas20', 'ders16', 'minispin',
+  'catq', 'raads14', 'spsq10', 'overload', 'spq35', 'intero', 'burnout', 'asrs', 'tas20', 'ders16', 'minispin',
   'asq', 'sheehan', 'dest', 'epworth', 'bps', 'rrs10', 'swls', 'dass21', 'scoff', 'auditc', 'cage', 'stopbang',
   'cesd20', 'tipi', 'pcptsd5', 'audit10', 'minipip20', 'phq15', 'pss10',
 ] as const;

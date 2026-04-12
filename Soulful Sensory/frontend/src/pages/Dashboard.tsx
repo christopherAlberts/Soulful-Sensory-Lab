@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../hooks/useAuth';
 import { api } from '../api/client';
+import { PatientQuestionnairesList, type PatientQuestionnaireItem } from '../components/PatientQuestionnairesList';
 import styles from './Dashboard.module.css';
 
 const RESUME_LATER_PREFIX = 'ss:qq-resume-later:';
@@ -33,6 +34,7 @@ export default function Dashboard() {
   const { t } = useTranslation();
   const [reports, setReports] = useState<Report[]>([]);
   const [codes, setCodes] = useState<{ id: string; code: string; usedAt: string | null }[]>([]);
+  const [questionnaires, setQuestionnaires] = useState<PatientQuestionnaireItem[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [resumeQuestionnaireIds, setResumeQuestionnaireIds] = useState<string[]>(() => scanResumeLaterIds());
 
@@ -42,10 +44,12 @@ export default function Dashboard() {
     Promise.all([
       api<Report[]>('/reports'),
       api<{ id: string; code: string; usedAt: string | null }[]>('/codes/my'),
+      api<{ questionnaires: PatientQuestionnaireItem[] }>('/codes/my-questionnaires'),
     ])
-      .then(([r, c]) => {
+      .then(([r, c, q]) => {
         setReports(r);
         setCodes(c);
+        setQuestionnaires(q.questionnaires);
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -91,6 +95,17 @@ export default function Dashboard() {
           </div>
         </div>
       ))}
+      <section className={styles.section}>
+        <h2>{t('dashboard.yourQuestionnaires')}</h2>
+        <p className={styles.sectionIntro}>{t('dashboard.questionnairesIntro')}</p>
+        {questionnaires === null ? (
+          <div className={styles.loading}>{t('common.loading')}</div>
+        ) : questionnaires.length === 0 ? (
+          <p className={styles.empty}>{t('dashboard.noCodes')}</p>
+        ) : (
+          <PatientQuestionnairesList items={questionnaires} t={t} />
+        )}
+      </section>
       <section className={styles.section}>
         <h2>{t('dashboard.yourReports')}</h2>
         {loading ? (

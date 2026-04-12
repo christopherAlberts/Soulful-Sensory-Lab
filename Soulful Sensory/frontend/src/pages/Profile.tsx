@@ -1,12 +1,15 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../hooks/useAuth';
 import { api, apiForm } from '../api/client';
+import { PatientQuestionnairesList, type PatientQuestionnaireItem } from '../components/PatientQuestionnairesList';
 import { useStaffProfileAvatarObjectUrl } from '../hooks/useStaffProfileAvatarObjectUrl';
 import { PATIENT_LIFE_STAGE_OPTIONS } from '../config/patientProfile';
 import { toDateInputValue, ageFromDateInput } from '../utils/patientDemographics';
 import styles from './Profile.module.css';
 
 export default function Profile() {
+  const { t } = useTranslation();
   const { user, refreshUser } = useAuth();
   const [profile, setProfile] = useState({ firstName: '', lastName: '' });
   const [patientExtra, setPatientExtra] = useState({
@@ -18,6 +21,7 @@ export default function Profile() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [questionnaires, setQuestionnaires] = useState<PatientQuestionnaireItem[] | null>(null);
 
   const isPatient = user?.role === 'PATIENT';
   const isStaff = user?.role === 'ADMIN' || user?.role === 'THERAPIST';
@@ -41,6 +45,24 @@ export default function Profile() {
         setPatientExtra({ phone: '', dateOfBirth: '', lifeStage: '' });
       }
     }
+  }, [user]);
+
+  useEffect(() => {
+    if (!user || user.role !== 'PATIENT') {
+      setQuestionnaires(null);
+      return;
+    }
+    let cancelled = false;
+    api<{ questionnaires: PatientQuestionnaireItem[] }>('/codes/my-questionnaires')
+      .then((r) => {
+        if (!cancelled) setQuestionnaires(r.questionnaires);
+      })
+      .catch(() => {
+        if (!cancelled) setQuestionnaires([]);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
   const saveProfile = async (e: React.FormEvent) => {
@@ -296,6 +318,22 @@ export default function Profile() {
           </button>
         </form>
       </section>
+
+      {isPatient && user.patientProfile && (
+        <section className={styles.card}>
+          <h2>{t('dashboard.profileQuestionnaires')}</h2>
+          <p className={styles.photoHint}>{t('dashboard.profileQuestionnairesIntro')}</p>
+          <p className={styles.photoHint}>{t('dashboard.questionnairesIntro')}</p>
+          {questionnaires === null ? (
+            <p className={styles.ageHint}>{t('common.loading')}</p>
+          ) : (
+            <PatientQuestionnairesList items={questionnaires} t={t} />
+          )}
+          {questionnaires && questionnaires.length === 0 && (
+            <p className={styles.ageHint}>{t('dashboard.noCodes')}</p>
+          )}
+        </section>
+      )}
 
       <section className={styles.card}>
         <h2>Change Password</h2>

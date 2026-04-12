@@ -127,6 +127,9 @@ export function buildSampleReportData(assessments: string[]): {
   if (assessments.includes('overload')) {
     additionalScores.overload = { total: 8, interpretation: 'moderate', interpretationText: 'Moderate sensory overload.' };
   }
+  if (assessments.includes('spq35')) {
+    additionalScores.spq35 = { total: 20, interpretation: 'moderate', interpretationText: 'Mid-range SPQ-35 score.' };
+  }
   if (assessments.includes('intero')) {
     additionalScores.intero = { total: 18, interpretation: 'moderate', interpretationText: 'Moderate body awareness.' };
   }

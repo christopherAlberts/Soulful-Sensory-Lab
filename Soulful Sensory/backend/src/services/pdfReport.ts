@@ -70,6 +70,7 @@ export interface AdditionalScores {
   raads14?: { total: number; interpretation: string; interpretationText: string; suggestReferral?: boolean };
   spsq10?: { total: number; interpretation: string; interpretationText: string };
   overload?: { total: number; interpretation: string; interpretationText: string };
+  spq35?: { total: number; interpretation: string; interpretationText: string };
   intero?: { total: number; interpretation: string; interpretationText: string };
   burnout?: { total: number; interpretation: string; interpretationText: string };
   asrs?: { total: number; interpretation: string; interpretationText: string; suggestReferral?: boolean };
@@ -431,6 +432,7 @@ export function generatePDF(
       if (additionalScores.minipip20) doc.text(`Mini-IPIP: ${additionalScores.minipip20.interpretationText}`);
       if (additionalScores.phq15) doc.text(`PHQ-15: ${additionalScores.phq15.total}/30 - ${additionalScores.phq15.interpretationText}`);
       if (additionalScores.pss10) doc.text(`PSS-10: ${additionalScores.pss10.total}/40 - ${additionalScores.pss10.interpretationText}`);
+      if (additionalScores.spq35) doc.text(`SPQ-35: ${additionalScores.spq35.total}/35 - ${additionalScores.spq35.interpretationText}`);
       doc.moveDown(0.5);
     }
 

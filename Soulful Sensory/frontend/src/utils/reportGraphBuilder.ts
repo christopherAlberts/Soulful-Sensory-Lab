@@ -136,6 +136,7 @@ export function buildReportGraph(report: {
     ['ace', 'ACE (Trauma)', (v: unknown) => `${(v as { total?: number })?.total ?? 0}/10`],
     ['isi', 'ISI (Insomnia)', (v: unknown) => `${(v as { total?: number })?.total ?? 0}/28`],
     ['overload', 'Sensory Overload', (v: unknown) => `${(v as { total?: number })?.total ?? 0}/20`],
+    ['spq35', 'SPQ-35', (v: unknown) => `${(v as { total?: number })?.total ?? 0}/35`],
     ['burnout', 'Burnout Brief', (v: unknown) => `${(v as { total?: number })?.total ?? 0}/30`],
   ];
 

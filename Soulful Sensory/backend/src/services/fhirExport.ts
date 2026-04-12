@@ -100,6 +100,7 @@ export function reportToFhirBundle(
     ['raads14', 'raads14-total', 'RAADS-14 Autism Total'],
     ['spsq10', 'spsq10-total', 'SPSQ-10 Sensitivity Total'],
     ['overload', 'overload-total', 'Sensory Overload Total'],
+    ['spq35', 'spq35-total', 'SPQ-35 Sensory Perception Total'],
     ['intero', 'intero-total', 'Interoception Total'],
     ['burnout', 'burnout-total', 'Burnout Brief Total'],
     ['asrs', 'asrs-total', 'ASRS ADHD Total'],

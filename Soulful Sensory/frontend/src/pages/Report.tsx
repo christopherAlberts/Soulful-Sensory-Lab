@@ -169,6 +169,7 @@ const ASSESSMENT_DISPLAY: Record<string, { label: string; format: (s: any) => st
   raads14: { label: 'RAADS-14 (Autism)', format: (s) => `Score: ${s.total} / 42${s.suggestReferral ? ' • Referral suggested' : ''}` },
   spsq10: { label: 'SPSQ-10 (Sensitivity)', format: (s) => `Score: ${s.total} / 60` },
   overload: { label: 'Sensory Overload', format: (s) => `Score: ${s.total} / 20` },
+  spq35: { label: 'SPQ-35 (Sensory Perception)', format: (s) => `Score: ${s.total} / 35` },
   intero: { label: 'Interoception', format: (s) => `Score: ${s.total} / 30` },
   burnout: { label: 'Burnout Brief', format: (s) => `Score: ${s.total} / 30` },
   cesd20: { label: 'CES-D (Depression)', format: (s) => `Score: ${s.total} / 60` },

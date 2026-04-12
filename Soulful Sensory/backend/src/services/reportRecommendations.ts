@@ -349,6 +349,12 @@ export function generateReportRecommendations(
     sensoryInterventions.push('Schedule recovery time after busy environments.');
   }
 
+  const spq35 = as.spq35 as { total: number } | undefined;
+  if (spq35 && spq35.total >= 25) {
+    concerns.push(`Elevated basic sensory sensitivity (SPQ-35: ${spq35.total}/35).`);
+    sensoryInterventions.push('SPQ-35 reflects perception thresholds; use alongside Dunn profile and overload items for planning graded exposure and recovery.');
+  }
+
   // --- Burnout ---
   const burnout = as.burnout as { total: number } | undefined;
   if (burnout && burnout.total >= 18) {
@@ -565,6 +571,10 @@ export function generateReportRecommendations(
   if (ovld) {
     mentalHealthNarrative.push(`Sensory overload scale: ${ovld.total}/20 — ${ovld.interpretationText || ''}`);
   }
+  const spq35d = as.spq35 as { total: number; interpretationText?: string } | undefined;
+  if (spq35d) {
+    mentalHealthNarrative.push(`SPQ-35 (Sensory Perception Quotient, short form): ${spq35d.total}/35 — ${spq35d.interpretationText || ''}`);
+  }
   const intd = as.intero as { total: number; interpretationText?: string } | undefined;
   if (intd) {
     mentalHealthNarrative.push(`Interoception brief scale: ${intd.total}/30 — ${intd.interpretationText || ''}`);
@@ -625,6 +635,12 @@ export function generateReportRecommendations(
   if (spsd && spsd.total >= 36 && quadrants?.dominantQuadrant === 'sensorySensitivity') {
     clinicalSynthesis.push(
       'SPSQ-10 and Dunn sensory sensitivity quadrant align: the person likely registers subtle input strongly—interventions should emphasize control, pacing, and recovery after high-input settings.'
+    );
+  }
+  const spq35tot = (as.spq35 as { total?: number } | undefined)?.total;
+  if (spq35tot != null && spq35tot >= 25 && spsd && spsd.total >= 36) {
+    clinicalSynthesis.push(
+      'SPQ-35 and SPSQ-10 both suggest heightened sensory reactivity—cross-check with environment-specific triggers and recovery needs.'
     );
   }
   if (intd && intd.total < 15 && p9 != null && p9 >= 5) {
@@ -724,6 +740,7 @@ export function generateReportRecommendations(
   if (phq9 && phq9.total >= 15) priorityScore += 15;
   if (gad7 && gad7.total >= 15) priorityScore += 15;
   if (overload && overload.total >= 12) priorityScore += 5;
+  if (spq35 && spq35.total >= 25) priorityScore += 3;
   if (isi && isi.total >= 15) priorityScore += 5;
   priorityScore = Math.min(100, priorityScore);
   const priorityLabel = priorityScore >= 50 ? 'High' : priorityScore >= 25 ? 'Moderate' : 'Routine';
