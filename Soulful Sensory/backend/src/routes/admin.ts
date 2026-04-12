@@ -6,6 +6,7 @@ import { PrismaClient, Role, PatientLifeStage } from '@prisma/client';
 import { authenticate, requireRole } from '../middleware/auth';
 import { parseDateOnly, isReasonableDob, isPatientLifeStage } from '../utils/patientProfile';
 import { normalizePaymentCurrency } from '../config/paymentCurrency';
+import { ASSESSMENT_IDS } from '../config/assessments';
 const router = Router();
 const prisma = new PrismaClient();
 
@@ -32,6 +33,9 @@ router.get('/dashboard', async (_req, res) => {
 
   const usedCodes = await prisma.accessCode.count({ where: { usedAt: { not: null } } });
 
+  /** Instrument types registered for the questionnaire (sensory, mood, PHQ-9, GAD-7, …). */
+  const totalAssessments = ASSESSMENT_IDS.length;
+
   res.json({
     totalUsers: users,
     totalQuestions: questions,
@@ -39,6 +43,7 @@ router.get('/dashboard', async (_req, res) => {
     usedCodes,
     totalReports: reports,
     pendingCodeRequests: codeRequests,
+    totalAssessments,
   });
 });
 
@@ -570,7 +575,13 @@ router.post('/code-requests/:id/fulfill', async (req, res) => {
       code = generateCode();
     }
     codes.push(code);
-    await prisma.accessCode.create({ data: { code, assessmentsJson } });
+    await prisma.accessCode.create({
+      data: {
+        code,
+        assessmentsJson,
+        therapistProfileId: request.therapistId,
+      },
+    });
   }
 
   await prisma.codeRequest.update({

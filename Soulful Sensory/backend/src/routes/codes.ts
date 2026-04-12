@@ -38,10 +38,6 @@ router.post('/redeem',
       return res.status(404).json({ error: 'Invalid code' });
     }
 
-    if (accessCode.usedAt) {
-      return res.status(400).json({ error: 'Code already used' });
-    }
-
     if (accessCode.expiresAt && accessCode.expiresAt < new Date()) {
       return res.status(400).json({ error: 'Code expired' });
     }
@@ -50,20 +46,29 @@ router.post('/redeem',
       return res.status(403).json({ error: 'Code assigned to another user' });
     }
 
+    const assignData: { userId: string; assignedAt?: Date } = { userId: req.user!.userId };
+    if (!accessCode.userId) {
+      assignData.assignedAt = new Date();
+    }
+
     await prisma.accessCode.update({
       where: { id: accessCode.id },
-      data: { userId: req.user!.userId },
+      data: assignData,
     });
 
-    const existingResponse = await prisma.questionnaireResponse.findFirst({
-      where: { accessCodeId: accessCode.id },
+    const inProgress = await prisma.questionnaireResponse.findFirst({
+      where: {
+        accessCodeId: accessCode.id,
+        userId: req.user!.userId,
+        completedAt: null,
+      },
     });
 
-    if (existingResponse) {
+    if (inProgress) {
       return res.json({
         success: true,
-        questionnaireResponseId: existingResponse.id,
-        completed: !!existingResponse.completedAt,
+        questionnaireResponseId: inProgress.id,
+        completed: false,
       });
     }
 

@@ -283,6 +283,7 @@ export default function AdminDashboard() {
     totalCodes: number;
     usedCodes: number;
     totalReports: number;
+    totalAssessments: number;
     pendingCodeRequests: number;
   } | null>(null);
   const [settings, setSettings] = useState<Record<string, string>>({});
@@ -1164,19 +1165,23 @@ export default function AdminDashboard() {
           <div className={styles.stats}>
             <div className={styles.statCard}>
               <span className={styles.statNum}>{stats.totalUsers}</span>
-              <span>Users</span>
+              <span className={styles.statLabel}>Users</span>
             </div>
             <div className={styles.statCard}>
               <span className={styles.statNum}>{stats.totalReports}</span>
-              <span>Reports</span>
+              <span className={styles.statLabel}>Reports</span>
             </div>
             <div className={styles.statCard}>
               <span className={styles.statNum}>{stats.totalCodes}</span>
-              <span>Codes</span>
+              <span className={styles.statLabel}>Codes</span>
             </div>
             <div className={styles.statCard}>
               <span className={styles.statNum}>{stats.usedCodes}</span>
-              <span>Used</span>
+              <span className={styles.statLabel}>Used</span>
+            </div>
+            <div className={styles.statCard}>
+              <span className={styles.statNum}>{stats.totalAssessments}</span>
+              <span className={styles.statLabel}>Assessment types</span>
             </div>
           </div>
         </div>

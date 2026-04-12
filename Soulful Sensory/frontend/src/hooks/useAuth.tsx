@@ -21,15 +21,24 @@ export interface User {
   therapistProfile?: { id: string } | null;
 }
 
-export type RegisterPayload = {
-  email: string;
-  password: string;
-  firstName: string;
-  lastName: string;
-  phone: string;
-  dateOfBirth: string;
-  lifeStage: string;
-};
+export type RegisterPayload =
+  | {
+      accountType: 'PATIENT';
+      email: string;
+      password: string;
+      firstName: string;
+      lastName: string;
+      phone: string;
+      dateOfBirth: string;
+      lifeStage: string;
+    }
+  | {
+      accountType: 'THERAPIST';
+      email: string;
+      password: string;
+      firstName: string;
+      lastName: string;
+    };
 
 const AuthContext = createContext<{
   user: User | null;

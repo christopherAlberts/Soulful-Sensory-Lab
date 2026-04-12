@@ -96,6 +96,7 @@ model TherapistProfile {
 
   patients PatientProfile[]
   codeRequests CodeRequest[]
+  accessCodes AccessCode[]
 }
 
 model Question {
@@ -130,20 +131,23 @@ model AccessCode {
   code            String    @unique
   userId          String?   @map("user_id")
   user            User?     @relation("CodeRedeemer", fields: [userId], references: [id])
+  therapistProfileId String? @map("therapist_profile_id")
+  therapist       TherapistProfile? @relation(fields: [therapistProfileId], references: [id], onDelete: SetNull)
   assessmentsJson String?   @map("assessments_json")
   expiresAt       DateTime? @map("expires_at")
   usedAt          DateTime? @map("used_at")
+  assignedAt      DateTime? @map("assigned_at")
   createdAt       DateTime  @default(now()) @map("created_at")
 
-  questionnaireResponse QuestionnaireResponse?
-  report Report?
+  questionnaireResponses QuestionnaireResponse[]
+  reports Report[]
 }
 
 model QuestionnaireResponse {
   id                     String   @id @default(cuid())
   userId                 String   @map("user_id")
   user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  accessCodeId          String   @unique @map("access_code_id")
+  accessCodeId          String   @map("access_code_id")
   accessCode            AccessCode @relation(fields: [accessCodeId], references: [id])
   assessmentsJson       String?  @map("assessments_json")
   sectionOrderJson      String?  @map("section_order_json")
@@ -155,6 +159,8 @@ model QuestionnaireResponse {
 
   questionResponses QuestionResponse[]
   report Report?
+
+  @@index([accessCodeId])
 }
 
 model QuestionResponse {
@@ -177,7 +183,7 @@ model Report {
   patientProfile         PatientProfile @relation(fields: [patientProfileId], references: [id], onDelete: Cascade)
   questionnaireResponseId String @unique @map("questionnaire_response_id")
   questionnaireResponse QuestionnaireResponse @relation(fields: [questionnaireResponseId], references: [id], onDelete: Cascade)
-  accessCodeId           String   @unique @map("access_code_id")
+  accessCodeId           String   @map("access_code_id")
   accessCode             AccessCode @relation(fields: [accessCodeId], references: [id])
   scoresJson             String   @map("scores_json")
   sentimentScoresJson    String?  @map("sentiment_scores_json")

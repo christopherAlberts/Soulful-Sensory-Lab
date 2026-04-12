@@ -15,33 +15,34 @@ function generateToken(payload: AuthPayload): string {
 }
 
 router.post('/register',
+  body('accountType').isIn(['PATIENT', 'THERAPIST']),
   body('email').isEmail().normalizeEmail(),
   body('password').isLength({ min: 8 }),
   body('firstName').trim().notEmpty(),
   body('lastName').trim().notEmpty(),
-  body('phone').trim().notEmpty().isLength({ min: 5, max: 40 }),
-  body('dateOfBirth').trim().notEmpty(),
-  body('lifeStage').isIn(PATIENT_LIFE_STAGES),
+  body('phone')
+    .if(body('accountType').equals('PATIENT'))
+    .trim()
+    .notEmpty()
+    .isLength({ min: 5, max: 40 }),
+  body('dateOfBirth').if(body('accountType').equals('PATIENT')).trim().notEmpty(),
+  body('lifeStage').if(body('accountType').equals('PATIENT')).isIn(PATIENT_LIFE_STAGES),
   async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { email, password, firstName, lastName, phone, dateOfBirth, lifeStage } = req.body as {
+    const { accountType, email, password, firstName, lastName, phone, dateOfBirth, lifeStage } = req.body as {
+      accountType: 'PATIENT' | 'THERAPIST';
       email: string;
       password: string;
       firstName: string;
       lastName: string;
-      phone: string;
-      dateOfBirth: string;
-      lifeStage: PatientLifeStage;
+      phone?: string;
+      dateOfBirth?: string;
+      lifeStage?: PatientLifeStage;
     };
-
-    const dob = parseDateOnly(String(dateOfBirth).slice(0, 10));
-    if (!dob || !isReasonableDob(dob)) {
-      return res.status(400).json({ error: 'Invalid date of birth' });
-    }
 
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
@@ -49,6 +50,62 @@ router.post('/register',
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
+
+    if (accountType === 'THERAPIST') {
+      const user = await prisma.user.create({
+        data: {
+          email,
+          passwordHash,
+          firstName,
+          lastName,
+          role: Role.THERAPIST,
+        },
+      });
+
+      await prisma.therapistProfile.create({
+        data: { userId: user.id },
+      });
+
+      const token = generateToken({
+        userId: user.id,
+        email: user.email,
+        role: user.role,
+      });
+
+      const full = await prisma.user.findUnique({
+        where: { id: user.id },
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          role: true,
+          profileImageUrl: true,
+          updatedAt: true,
+          patientProfile: {
+            select: {
+              id: true,
+              therapistId: true,
+              dateOfBirth: true,
+              phone: true,
+              lifeStage: true,
+            },
+          },
+          therapistProfile: { select: { id: true } },
+        },
+      });
+
+      return res.status(201).json({
+        user: full,
+        token,
+      });
+    }
+
+    const dob = parseDateOnly(String(dateOfBirth).slice(0, 10));
+    if (!dob || !isReasonableDob(dob)) {
+      return res.status(400).json({ error: 'Invalid date of birth' });
+    }
+
     const user = await prisma.user.create({
       data: {
         email,
@@ -64,7 +121,7 @@ router.post('/register',
         userId: user.id,
         phone: String(phone).trim(),
         dateOfBirth: dob,
-        lifeStage,
+        lifeStage: lifeStage!,
       },
     });
 
