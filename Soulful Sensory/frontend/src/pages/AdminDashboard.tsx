@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { api } from '../api/client';
+import { api, apiForm } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
 import { sensoryCategoryDisplayLabel } from '../config/sensoryCategoryLabels';
 import Toast from '../components/Toast';
@@ -47,7 +47,7 @@ function readAdminPreviewResume(): { returnPath: string } | null {
   }
 }
 
-const CATEGORIES = ['VISUAL', 'AUDITORY', 'TACTILE', 'PROPRIOCEPTIVE', 'VESTIBULAR', 'OLFACTORY', 'GUSTATORY'];
+const CATEGORIES = ['VISUAL', 'AUDITORY', 'TACTILE', 'PROPRIOCEPTIVE', 'VESTIBULAR', 'OLFACTORY', 'GUSTATORY', 'COMBINED_SENSORY_INPUT'];
 const SCORING_TYPE_OPTIONS = [
   { value: 'SEEKING', label: 'Seeking' },
   { value: 'NEUTRAL', label: 'Neutral' },
@@ -58,6 +58,11 @@ const SCALE_PRESETS = [
   { value: 'FREQUENCY', label: 'Frequency (Never → Always)' },
   { value: 'INTENSITY', label: 'Intensity (Not at all → Extremely)' },
 ];
+const RESPONSE_FORMAT_OPTIONS = [
+  { value: 'Likert', label: 'Scale preset (1-5)' },
+  { value: 'FreeText', label: 'Free text answer' },
+  { value: 'ImageChoice', label: 'Choose between pictures' },
+] as const;
 const BRANCH_OPERATORS = [
   { value: 'gte', label: '≥ (greater or equal)' },
   { value: 'lte', label: '≤ (less or equal)' },
@@ -96,6 +101,76 @@ interface Question {
   showIfQuestionId?: string | null;
   showIfOperator?: string | null;
   showIfValue?: number | null;
+  scaleType?: string | null;
+}
+
+type ImageChoiceOption = {
+  id: string;
+  label: string;
+  imageUrl: string;
+  score: number;
+  meaning: string;
+  category?: string;
+  scoringType?: string;
+};
+
+function makeImageChoiceOption(partial: Partial<ImageChoiceOption> = {}): ImageChoiceOption {
+  return {
+    id: partial.id || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    label: partial.label || '',
+    imageUrl: partial.imageUrl || '',
+    score: typeof partial.score === 'number' ? partial.score : 3,
+    meaning: partial.meaning || '',
+    category: partial.category || 'VISUAL',
+    scoringType: partial.scoringType || 'SENSITIVE',
+  };
+}
+
+function parseImageChoiceOptions(scaleLabels?: string | null): ImageChoiceOption[] {
+  if (!scaleLabels) return [];
+  try {
+    const parsed = JSON.parse(scaleLabels) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((row) => (row && typeof row === 'object' ? row as Record<string, unknown> : null))
+      .filter((row): row is Record<string, unknown> => !!row && typeof row.label === 'string' && typeof row.imageUrl === 'string')
+      .map((row, idx) => {
+        const numericScore = typeof row.score === 'number' ? row.score : Number(row.score);
+        const score = Number.isFinite(numericScore) ? numericScore : idx + 1;
+        return makeImageChoiceOption({
+          id: `${idx + 1}`,
+          label: String(row.label).trim(),
+          imageUrl: String(row.imageUrl).trim(),
+          score: Math.max(1, Math.min(5, Math.round(score))),
+          meaning: typeof row.meaning === 'string' ? row.meaning.trim() : '',
+          category: typeof row.category === 'string' ? row.category : 'VISUAL',
+          scoringType: typeof row.scoringType === 'string' ? row.scoringType : 'SENSITIVE',
+        });
+      })
+      .filter((row) => row.label.length > 0 && row.imageUrl.length > 0);
+  } catch {
+    return [];
+  }
+}
+
+function defaultNewQuestion() {
+  return {
+    questionText: '',
+    helpText: '',
+    category: 'VISUAL',
+    scoringType: 'SEEKING',
+    weight: 1,
+    reverseScoring: false,
+    orderIndex: 0,
+    scalePreset: 'LIKERT',
+    allowNotApplicable: false,
+    allowFollowUp: false,
+    parentQuestionId: '' as string | null,
+    showIfQuestionId: '' as string | null,
+    showIfOperator: 'gte' as string | null,
+    showIfValue: 4 as number | null,
+    scaleType: 'Likert',
+  };
 }
 
 function sensoryScaleLabelsForPreview(q: Question): string[] {
@@ -303,22 +378,16 @@ export default function AdminDashboard() {
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
-  const [newQuestion, setNewQuestion] = useState({
-    questionText: '',
-    helpText: '',
-    category: 'VISUAL',
-    scoringType: 'SEEKING',
-    weight: 1,
-    reverseScoring: false,
-    orderIndex: 0,
-    scalePreset: 'LIKERT',
-    allowNotApplicable: false,
-    allowFollowUp: false,
-    parentQuestionId: '' as string | null,
-    showIfQuestionId: '' as string | null,
-    showIfOperator: 'gte' as string | null,
-    showIfValue: 4 as number | null,
-  });
+  const [newQuestion, setNewQuestion] = useState(defaultNewQuestion);
+  const [imageChoiceOptions, setImageChoiceOptions] = useState<ImageChoiceOption[]>([]);
+  const [imageOptionLabelDraft, setImageOptionLabelDraft] = useState('');
+  const [imageOptionUrlDraft, setImageOptionUrlDraft] = useState('');
+  const [imageOptionScoreDraft, setImageOptionScoreDraft] = useState('3');
+  const [imageOptionMeaningDraft, setImageOptionMeaningDraft] = useState('');
+  const [imageOptionCategoryDraft, setImageOptionCategoryDraft] = useState('VISUAL');
+  const [imageOptionScoringTypeDraft, setImageOptionScoringTypeDraft] = useState('SENSITIVE');
+  const [imageOptionFileDraft, setImageOptionFileDraft] = useState<File | null>(null);
+  const [imageUploading, setImageUploading] = useState(false);
   const [questionModalOpen, setQuestionModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<
     'overview' | 'settings' | 'users' | 'codes' | 'todos' | 'questionnaire' | 'demoTest'
@@ -823,37 +892,137 @@ export default function AdminDashboard() {
   const saveQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      const draft = editingQuestion ?? newQuestion;
+      const scaleType = draft.scaleType ?? 'Likert';
+      let normalizedScaleLabels: string | null = null;
+      if (scaleType === 'ImageChoice') {
+        if (imageChoiceOptions.length < 2) {
+          setToast({ message: 'Add at least 2 image options for this question.', type: 'error' });
+          return;
+        }
+        const invalid = imageChoiceOptions.find((opt) => !opt.label.trim() || !opt.imageUrl.trim() || !opt.meaning.trim());
+        if (invalid) {
+          setToast({ message: 'Each image option needs a label, image, and result meaning.', type: 'error' });
+          return;
+        }
+        normalizedScaleLabels = JSON.stringify(
+          imageChoiceOptions.map((opt) => ({
+            label: opt.label.trim(),
+            imageUrl: opt.imageUrl.trim(),
+            score: Math.max(1, Math.min(5, Math.round(opt.score))),
+            meaning: opt.meaning.trim(),
+            category: opt.category || draft.category,
+            scoringType: opt.scoringType || draft.scoringType,
+          }))
+        );
+      }
+      const payload = {
+        ...draft,
+        helpText: draft.helpText || null,
+        parentQuestionId: draft.parentQuestionId || null,
+        showIfQuestionId: draft.showIfQuestionId || null,
+        showIfValue: draft.showIfValue ?? null,
+        scaleType,
+        scaleLabels: normalizedScaleLabels,
+        allowNotApplicable: scaleType === 'Likert' ? !!draft.allowNotApplicable : false,
+        allowFollowUp: scaleType === 'Likert' ? !!draft.allowFollowUp : false,
+      };
       if (editingQuestion) {
         await api(`/questions/${editingQuestion.id}`, {
           method: 'PATCH',
-          body: JSON.stringify({
-          ...editingQuestion,
-          helpText: editingQuestion.helpText || null,
-          parentQuestionId: editingQuestion.parentQuestionId || null,
-          showIfQuestionId: editingQuestion.showIfQuestionId || null,
-          showIfValue: editingQuestion.showIfValue ?? null,
-        }),
+          body: JSON.stringify(payload),
         });
         setEditingQuestion(null);
         setQuestionModalOpen(false);
       } else {
         await api('/questions', {
           method: 'POST',
-          body: JSON.stringify({
-            ...newQuestion,
-            helpText: newQuestion.helpText || null,
-            parentQuestionId: newQuestion.parentQuestionId || null,
-            showIfQuestionId: newQuestion.showIfQuestionId || null,
-            showIfValue: newQuestion.showIfValue ?? null,
-          }),
+          body: JSON.stringify(payload),
         });
-        setNewQuestion({ questionText: '', helpText: '', category: 'VISUAL', scoringType: 'SEEKING', weight: 1, reverseScoring: false, orderIndex: 0, scalePreset: 'LIKERT', allowNotApplicable: false, allowFollowUp: false, parentQuestionId: null, showIfQuestionId: null, showIfOperator: 'gte', showIfValue: 4 });
+        setNewQuestion(defaultNewQuestion());
+        setImageChoiceOptions([]);
+        setImageOptionScoreDraft('3');
+        setImageOptionMeaningDraft('');
         setQuestionModalOpen(false);
       }
       loadQuestions();
       setToast({ message: editingQuestion ? 'Question updated' : 'Question added', type: 'success' });
     } catch (err: any) {
       setToast({ message: err.message || 'Failed to save question', type: 'error' });
+    }
+  };
+
+  const appendImageOption = (label: string, imageUrl: string, score: number, meaning: string) => {
+    setImageChoiceOptions((prev) => [
+      ...prev,
+      makeImageChoiceOption({
+        label: label.trim(),
+        imageUrl: imageUrl.trim(),
+        score,
+        meaning: meaning.trim(),
+        category: imageOptionCategoryDraft,
+        scoringType: imageOptionScoringTypeDraft,
+      }),
+    ]);
+  };
+
+  const addImageUrlOption = () => {
+    const label = imageOptionLabelDraft.trim();
+    const imageUrl = imageOptionUrlDraft.trim();
+    const score = Number(imageOptionScoreDraft);
+    const meaning = imageOptionMeaningDraft.trim();
+    if (!label || !imageUrl) {
+      setToast({ message: 'Add both a label and image URL first.', type: 'error' });
+      return;
+    }
+    if (!Number.isFinite(score) || score < 1 || score > 5) {
+      setToast({ message: 'Set a score between 1 and 5.', type: 'error' });
+      return;
+    }
+    appendImageOption(label, imageUrl, Math.round(score), meaning);
+    setImageOptionLabelDraft('');
+    setImageOptionUrlDraft('');
+    setImageOptionScoreDraft('3');
+    setImageOptionMeaningDraft('');
+    setImageOptionCategoryDraft('VISUAL');
+    setImageOptionScoringTypeDraft('SENSITIVE');
+  };
+
+  const uploadImageOptionFile = async () => {
+    const label = imageOptionLabelDraft.trim();
+    const score = Number(imageOptionScoreDraft);
+    const meaning = imageOptionMeaningDraft.trim();
+    if (!label) {
+      setToast({ message: 'Add a label before uploading an image.', type: 'error' });
+      return;
+    }
+    if (!Number.isFinite(score) || score < 1 || score > 5) {
+      setToast({ message: 'Set a score between 1 and 5.', type: 'error' });
+      return;
+    }
+    if (!imageOptionFileDraft) {
+      setToast({ message: 'Choose an image file first.', type: 'error' });
+      return;
+    }
+    const fd = new FormData();
+    fd.append('image', imageOptionFileDraft);
+    setImageUploading(true);
+    try {
+      const uploaded = await apiForm<{ imageUrl: string }>('/questions/image-upload', fd);
+      if (!uploaded?.imageUrl) throw new Error('Upload succeeded but no image URL was returned');
+      appendImageOption(label, uploaded.imageUrl, Math.round(score), meaning);
+      setImageOptionLabelDraft('');
+      setImageOptionUrlDraft('');
+      setImageOptionScoreDraft('3');
+      setImageOptionMeaningDraft('');
+      setImageOptionCategoryDraft('VISUAL');
+      setImageOptionScoringTypeDraft('SENSITIVE');
+      setImageOptionFileDraft(null);
+      setToast({ message: 'Image uploaded and added to options', type: 'success' });
+    } catch (err: any) {
+      setToast({ message: err.message || 'Could not upload image', type: 'error' });
+    } finally {
+      setImageUploading(false);
     }
   };
 
@@ -2206,7 +2375,15 @@ export default function AdminDashboard() {
                 type="button"
                 onClick={() => {
                   setEditingQuestion(null);
-                  setNewQuestion({ questionText: '', helpText: '', category: 'VISUAL', scoringType: 'SEEKING', weight: 1, reverseScoring: false, orderIndex: 0, scalePreset: 'LIKERT', allowNotApplicable: false, allowFollowUp: false, parentQuestionId: null, showIfQuestionId: null, showIfOperator: 'gte', showIfValue: 4 });
+                  setNewQuestion(defaultNewQuestion());
+                  setImageChoiceOptions([]);
+                  setImageOptionLabelDraft('');
+                  setImageOptionUrlDraft('');
+                  setImageOptionScoreDraft('3');
+                  setImageOptionMeaningDraft('');
+                  setImageOptionCategoryDraft('VISUAL');
+                  setImageOptionScoringTypeDraft('SENSITIVE');
+                  setImageOptionFileDraft(null);
                   setQuestionModalOpen(true);
                 }}
                 className={styles.addQuestionBtn}
@@ -2220,6 +2397,14 @@ export default function AdminDashboard() {
               onClose={() => {
                 setQuestionModalOpen(false);
                 setEditingQuestion(null);
+                setImageChoiceOptions([]);
+                setImageOptionLabelDraft('');
+                setImageOptionUrlDraft('');
+                setImageOptionScoreDraft('3');
+                setImageOptionMeaningDraft('');
+                setImageOptionCategoryDraft('VISUAL');
+                setImageOptionScoringTypeDraft('SENSITIVE');
+                setImageOptionFileDraft(null);
               }}
               title={editingQuestion ? 'Edit Question' : 'Add Question'}
               wide
@@ -2265,6 +2450,40 @@ export default function AdminDashboard() {
                       {CATEGORIES.map((c) => (
                         <option key={c} value={c}>
                           {sensoryCategoryDisplayLabel(t, c)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className={styles.formGroup}>
+                    <label>Response format</label>
+                    <select
+                      value={editingQuestion?.scaleType ?? newQuestion.scaleType}
+                      onChange={(e) => {
+                        const nextType = e.target.value;
+                        if (editingQuestion) {
+                          setEditingQuestion((q) =>
+                            q
+                              ? {
+                                  ...q,
+                                  scaleType: nextType,
+                                  allowNotApplicable: nextType === 'Likert' ? q.allowNotApplicable : false,
+                                  allowFollowUp: nextType === 'Likert' ? q.allowFollowUp : false,
+                                }
+                              : null
+                          );
+                        } else {
+                          setNewQuestion((q) => ({
+                            ...q,
+                            scaleType: nextType,
+                            allowNotApplicable: nextType === 'Likert' ? q.allowNotApplicable : false,
+                            allowFollowUp: nextType === 'Likert' ? q.allowFollowUp : false,
+                          }));
+                        }
+                      }}
+                    >
+                      {RESPONSE_FORMAT_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
                         </option>
                       ))}
                     </select>
@@ -2328,6 +2547,7 @@ export default function AdminDashboard() {
                       <input
                         type="checkbox"
                         checked={editingQuestion?.allowNotApplicable ?? newQuestion.allowNotApplicable}
+                        disabled={(editingQuestion?.scaleType ?? newQuestion.scaleType) !== 'Likert'}
                         onChange={(e) =>
                           editingQuestion
                             ? setEditingQuestion((q) => (q ? { ...q, allowNotApplicable: e.target.checked } : null))
@@ -2340,6 +2560,7 @@ export default function AdminDashboard() {
                       <input
                         type="checkbox"
                         checked={editingQuestion?.allowFollowUp ?? newQuestion.allowFollowUp}
+                        disabled={(editingQuestion?.scaleType ?? newQuestion.scaleType) !== 'Likert'}
                         onChange={(e) =>
                           editingQuestion
                             ? setEditingQuestion((q) => (q ? { ...q, allowFollowUp: e.target.checked } : null))
@@ -2350,23 +2571,216 @@ export default function AdminDashboard() {
                     </label>
                   </div>
                 </div>
-                <div className={styles.formRow}>
-                  <div className={styles.formGroup}>
-                    <label>Scale preset</label>
-                    <select
-                      value={editingQuestion?.scalePreset ?? newQuestion.scalePreset}
-                      onChange={(e) =>
-                        editingQuestion
-                          ? setEditingQuestion((q) => (q ? { ...q, scalePreset: e.target.value } : null))
-                          : setNewQuestion((q) => ({ ...q, scalePreset: e.target.value }))
-                      }
-                    >
-                      {SCALE_PRESETS.map((p) => (
-                        <option key={p.value} value={p.value}>{p.label}</option>
-                      ))}
-                    </select>
+                {(editingQuestion?.scaleType ?? newQuestion.scaleType) === 'Likert' && (
+                  <div className={styles.formRow}>
+                    <div className={styles.formGroup}>
+                      <label>Scale preset</label>
+                      <select
+                        value={editingQuestion?.scalePreset ?? newQuestion.scalePreset}
+                        onChange={(e) =>
+                          editingQuestion
+                            ? setEditingQuestion((q) => (q ? { ...q, scalePreset: e.target.value } : null))
+                            : setNewQuestion((q) => ({ ...q, scalePreset: e.target.value }))
+                        }
+                      >
+                        {SCALE_PRESETS.map((p) => (
+                          <option key={p.value} value={p.value}>{p.label}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
-                </div>
+                )}
+                {(editingQuestion?.scaleType ?? newQuestion.scaleType) === 'ImageChoice' && (
+                  <>
+                    <div className={styles.formGroup}>
+                      <label>Add an image option + what it means</label>
+                      <div className={styles.formRow}>
+                        <div className={styles.formGroup}>
+                          <input
+                            value={imageOptionLabelDraft}
+                            onChange={(e) => setImageOptionLabelDraft(e.target.value)}
+                            placeholder="Image title (e.g. Bright office)"
+                          />
+                        </div>
+                        <div className={styles.formGroup}>
+                          <input
+                            type="number"
+                            min={1}
+                            max={5}
+                            step={1}
+                            value={imageOptionScoreDraft}
+                            onChange={(e) => setImageOptionScoreDraft(e.target.value)}
+                            placeholder="Score 1-5"
+                          />
+                        </div>
+                        <div className={styles.formGroup}>
+                          <select value={imageOptionCategoryDraft} onChange={(e) => setImageOptionCategoryDraft(e.target.value)}>
+                            {CATEGORIES.map((c) => (
+                              <option key={c} value={c}>
+                                {sensoryCategoryDisplayLabel(t, c)}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className={styles.formGroup}>
+                          <select value={imageOptionScoringTypeDraft} onChange={(e) => setImageOptionScoringTypeDraft(e.target.value)}>
+                            {SCORING_TYPE_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                      <div className={styles.formRow}>
+                        <div className={styles.formGroup}>
+                          <input
+                            value={imageOptionMeaningDraft}
+                            onChange={(e) => setImageOptionMeaningDraft(e.target.value)}
+                            placeholder="Result if picked (e.g. Mild light sensitivity)"
+                          />
+                        </div>
+                      </div>
+                      <div className={styles.formRow}>
+                        <div className={styles.formGroup}>
+                          <input
+                            value={imageOptionUrlDraft}
+                            onChange={(e) => setImageOptionUrlDraft(e.target.value)}
+                            placeholder="https://... (image URL)"
+                          />
+                        </div>
+                        <button type="button" className={styles.smallBtn} onClick={addImageUrlOption}>
+                          Add this URL as an option
+                        </button>
+                      </div>
+                      <div className={styles.formRow}>
+                        <div className={styles.formGroup}>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/gif"
+                            onChange={(e) => setImageOptionFileDraft(e.target.files?.[0] ?? null)}
+                          />
+                        </div>
+                        <button type="button" className={styles.smallBtn} onClick={uploadImageOptionFile} disabled={imageUploading}>
+                          {imageUploading ? 'Adding image option...' : 'Add this image as an option'}
+                        </button>
+                      </div>
+                    </div>
+                    <div className={styles.formGroup}>
+                      <label>Configured image results</label>
+                      {imageChoiceOptions.length === 0 ? (
+                        <p className={styles.hint}>No image options yet. Add at least 2.</p>
+                      ) : (
+                        <div className={styles.imageOptionList}>
+                          {imageChoiceOptions.map((opt) => (
+                            <div key={opt.id} className={styles.imageOptionCard}>
+                              <div className={styles.formRow}>
+                                <div className={styles.formGroup}>
+                                  <label>Title</label>
+                                  <input
+                                    value={opt.label}
+                                    onChange={(e) =>
+                                      setImageChoiceOptions((prev) =>
+                                        prev.map((row) => (row.id === opt.id ? { ...row, label: e.target.value } : row))
+                                      )
+                                    }
+                                  />
+                                </div>
+                                <div className={styles.formGroup}>
+                                  <label>Score (1-5)</label>
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={5}
+                                    step={1}
+                                    value={opt.score}
+                                    onChange={(e) =>
+                                      setImageChoiceOptions((prev) =>
+                                        prev.map((row) =>
+                                          row.id === opt.id
+                                            ? { ...row, score: Math.max(1, Math.min(5, Number(e.target.value) || 1)) }
+                                            : row
+                                        )
+                                      )
+                                    }
+                                  />
+                                </div>
+                                <div className={styles.formGroup}>
+                                  <label>Sense</label>
+                                  <select
+                                    value={opt.category || 'VISUAL'}
+                                    onChange={(e) =>
+                                      setImageChoiceOptions((prev) =>
+                                        prev.map((row) => (row.id === opt.id ? { ...row, category: e.target.value } : row))
+                                      )
+                                    }
+                                  >
+                                    {CATEGORIES.map((c) => (
+                                      <option key={c} value={c}>
+                                        {sensoryCategoryDisplayLabel(t, c)}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                                <div className={styles.formGroup}>
+                                  <label>Type</label>
+                                  <select
+                                    value={opt.scoringType || 'SENSITIVE'}
+                                    onChange={(e) =>
+                                      setImageChoiceOptions((prev) =>
+                                        prev.map((row) => (row.id === opt.id ? { ...row, scoringType: e.target.value } : row))
+                                      )
+                                    }
+                                  >
+                                    {SCORING_TYPE_OPTIONS.map((typeOpt) => (
+                                      <option key={typeOpt.value} value={typeOpt.value}>
+                                        {typeOpt.label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                              </div>
+                              <div className={styles.formGroup}>
+                                <label>Image URL</label>
+                                <input
+                                  value={opt.imageUrl}
+                                  onChange={(e) =>
+                                    setImageChoiceOptions((prev) =>
+                                      prev.map((row) => (row.id === opt.id ? { ...row, imageUrl: e.target.value } : row))
+                                    )
+                                  }
+                                />
+                              </div>
+                              <div className={styles.formGroup}>
+                                <label>Result meaning</label>
+                                <input
+                                  value={opt.meaning}
+                                  onChange={(e) =>
+                                    setImageChoiceOptions((prev) =>
+                                      prev.map((row) => (row.id === opt.id ? { ...row, meaning: e.target.value } : row))
+                                    )
+                                  }
+                                />
+                              </div>
+                              <div className={styles.imageOptionActions}>
+                                <button
+                                  type="button"
+                                  className={styles.dangerBtn}
+                                  onClick={() => setImageChoiceOptions((prev) => prev.filter((row) => row.id !== opt.id))}
+                                >
+                                  Remove image
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <p className={styles.hint}>
+                        Each image option defines its own scoring outcome. Example: score 2 + Sensitive + Visual + "Mild light sensitivity".
+                      </p>
+                    </div>
+                  </>
+                )}
                 <div className={styles.advancedSection}>
                   <h4>Branching (optional)</h4>
                   <p className={styles.hint}>Show this question only when another question meets a condition.</p>
@@ -2453,8 +2867,33 @@ export default function AdminDashboard() {
                     helpText={editingQuestion?.helpText ?? newQuestion.helpText}
                     category={editingQuestion?.category ?? newQuestion.category}
                     scalePreset={editingQuestion?.scalePreset ?? newQuestion.scalePreset}
-                    allowNotApplicable={editingQuestion?.allowNotApplicable ?? newQuestion.allowNotApplicable}
-                    allowFollowUp={editingQuestion?.allowFollowUp ?? newQuestion.allowFollowUp}
+                    scaleType={editingQuestion?.scaleType ?? newQuestion.scaleType}
+                    scaleLabels={
+                      (editingQuestion?.scaleType ?? newQuestion.scaleType) === 'ImageChoice'
+                        ? (imageChoiceOptions.length > 0
+                            ? JSON.stringify(
+                                imageChoiceOptions.map((opt) => ({
+                                  label: opt.label.trim(),
+                                  imageUrl: opt.imageUrl.trim(),
+                                  score: Math.max(1, Math.min(5, Math.round(opt.score))),
+                                  meaning: opt.meaning.trim(),
+                                  category: opt.category || (editingQuestion?.category ?? newQuestion.category),
+                                  scoringType: opt.scoringType || (editingQuestion?.scoringType ?? newQuestion.scoringType),
+                                }))
+                              )
+                            : null)
+                        : null
+                    }
+                    allowNotApplicable={
+                      (editingQuestion?.scaleType ?? newQuestion.scaleType) === 'Likert'
+                        ? (editingQuestion?.allowNotApplicable ?? newQuestion.allowNotApplicable)
+                        : false
+                    }
+                    allowFollowUp={
+                      (editingQuestion?.scaleType ?? newQuestion.scaleType) === 'Likert'
+                        ? (editingQuestion?.allowFollowUp ?? newQuestion.allowFollowUp)
+                        : false
+                    }
                   />
                 </div>
                 <div className={styles.formActions}>
@@ -2464,6 +2903,14 @@ export default function AdminDashboard() {
                     onClick={() => {
                       setQuestionModalOpen(false);
                       setEditingQuestion(null);
+                      setImageChoiceOptions([]);
+                      setImageOptionLabelDraft('');
+                      setImageOptionUrlDraft('');
+                      setImageOptionScoreDraft('3');
+                      setImageOptionMeaningDraft('');
+                      setImageOptionCategoryDraft('VISUAL');
+                      setImageOptionScoringTypeDraft('SENSITIVE');
+                      setImageOptionFileDraft(null);
                     }}
                     className={styles.cancelBtn}
                   >
@@ -2506,11 +2953,25 @@ export default function AdminDashboard() {
                               <strong>{q.questionText}</strong>
                               <span className={styles.questionMeta}>
                                 {SCORING_TYPE_OPTIONS.find((o) => o.value === q.scoringType)?.label ?? q.scoringType} • w:{q.weight}{' '}
-                                {q.reverseScoring && '• Rev'}
+                                {q.reverseScoring && '• Rev'} •{' '}
+                                {RESPONSE_FORMAT_OPTIONS.find((opt) => opt.value === (q.scaleType ?? 'Likert'))?.label ?? 'Scale'}
                               </span>
                             </div>
                             <div className={styles.questionActions}>
-                              <button onClick={() => { setEditingQuestion(q); setQuestionModalOpen(true); }} className={styles.smallBtn}>Edit</button>
+                              <button
+                                onClick={() => {
+                                  setEditingQuestion(q);
+                                  setImageChoiceOptions(q.scaleType === 'ImageChoice' ? parseImageChoiceOptions(q.scaleLabels) : []);
+                                  setImageOptionScoreDraft('3');
+                                  setImageOptionMeaningDraft('');
+                                  setImageOptionCategoryDraft(q.category);
+                                  setImageOptionScoringTypeDraft(q.scoringType);
+                                  setQuestionModalOpen(true);
+                                }}
+                                className={styles.smallBtn}
+                              >
+                                Edit
+                              </button>
                               <button onClick={() => deleteQuestion(q.id)} className={styles.dangerBtn}>Delete</button>
                             </div>
                           </div>

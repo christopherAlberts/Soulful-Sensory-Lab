@@ -40,6 +40,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   VESTIBULAR: 'Vestibular',
   OLFACTORY: 'Olfactory',
   GUSTATORY: 'Gustatory',
+  COMBINED_SENSORY_INPUT: 'Combined sensory input',
 };
 
 
@@ -1925,6 +1926,7 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
                   {cat === 'VISUAL' && 'Clinical note: Visual preferences affect lighting, clutter, and screen use. Reduce glare; offer dimmer options.'}
                   {cat === 'OLFACTORY' && 'Clinical note: Scent sensitivity can trigger avoidance or migraines. Use unscented products; control ventilation.'}
                   {cat === 'GUSTATORY' && 'Clinical note: Taste preferences affect nutrition and social eating. No pressure; gradual exposure if desired.'}
+                  {cat === 'COMBINED_SENSORY_INPUT' && 'Clinical note: Combined sensory load can amplify overwhelm when multiple inputs happen together. Reduce concurrent demands, sequence inputs, and add recovery breaks.'}
                 </p>
               </div>
             );

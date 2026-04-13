@@ -21,6 +21,8 @@ const SAMPLE_QUESTIONS = [
     { text: 'I am sensitive to perfumes and scents', category: client_1.SensoryCategory.OLFACTORY, scoringType: client_1.ScoringType.SENSITIVE, weight: 1, reverse: false },
     { text: 'I like trying new and bold flavors', category: client_1.SensoryCategory.GUSTATORY, scoringType: client_1.ScoringType.SEEKING, weight: 1, reverse: false },
     { text: 'I avoid spicy or strong-tasting foods', category: client_1.SensoryCategory.GUSTATORY, scoringType: client_1.ScoringType.SENSITIVE, weight: 1, reverse: false },
+    { text: 'I seek combined sensory activities (e.g., music + movement + touch)', category: client_1.SensoryCategory.COMBINED_SENSORY_INPUT, scoringType: client_1.ScoringType.SEEKING, weight: 1, reverse: false },
+    { text: 'Too many sensory inputs at once quickly overwhelm me', category: client_1.SensoryCategory.COMBINED_SENSORY_INPUT, scoringType: client_1.ScoringType.SENSITIVE, weight: 1, reverse: false },
 ];
 async function main() {
     const hash = await bcryptjs_1.default.hash('password123', 12);

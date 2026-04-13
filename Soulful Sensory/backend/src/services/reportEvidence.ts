@@ -93,6 +93,7 @@ export function buildSensoryEvidence(
       a.question.questionText.localeCompare(b.question.questionText)
   );
   for (const r of sorted) {
+    if ((r.question.scaleType || 'Likert') !== 'Likert') continue;
     const cat = r.question.category;
     if (!byCat[cat]) byCat[cat] = [];
     byCat[cat]!.push({

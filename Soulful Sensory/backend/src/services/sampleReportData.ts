@@ -7,7 +7,7 @@ import type { ScoringResult } from './scoring';
 import type { SentimentResult, AdditionalScores } from './pdfReport';
 
 const CATEGORY_ORDER: SensoryCategory[] = [
-  'VISUAL', 'AUDITORY', 'TACTILE', 'PROPRIOCEPTIVE', 'VESTIBULAR', 'OLFACTORY', 'GUSTATORY',
+  'VISUAL', 'AUDITORY', 'TACTILE', 'PROPRIOCEPTIVE', 'VESTIBULAR', 'OLFACTORY', 'GUSTATORY', 'COMBINED_SENSORY_INPUT',
 ];
 
 function makeCategoryScore(
@@ -37,6 +37,7 @@ const SAMPLE_CATEGORIES: Record<SensoryCategory, CategoryScore> = {
   VESTIBULAR: makeCategoryScore(35, 68, 'Sensory Avoiding'),
   OLFACTORY: makeCategoryScore(42, 58, 'Sensory Avoiding'),
   GUSTATORY: makeCategoryScore(60, 45, 'Mixed Profile'),
+  COMBINED_SENSORY_INPUT: makeCategoryScore(58, 52, 'Mixed Profile'),
 };
 
 const SAMPLE_QUADRANTS = {

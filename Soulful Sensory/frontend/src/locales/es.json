@@ -62,7 +62,8 @@
       "PROPRIOCEPTIVE": "Propioceptivo",
       "VESTIBULAR": "Vestibular",
       "OLFACTORY": "Olfato",
-      "GUSTATORY": "Gusto"
+      "GUSTATORY": "Gusto",
+      "COMBINED_SENSORY_INPUT": "Entrada sensorial combinada"
     }
   },
   "dashboard": {

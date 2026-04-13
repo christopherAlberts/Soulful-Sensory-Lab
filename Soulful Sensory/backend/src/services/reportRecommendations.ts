@@ -45,6 +45,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   VESTIBULAR: 'Vestibular',
   OLFACTORY: 'Olfactory',
   GUSTATORY: 'Gustatory',
+  COMBINED_SENSORY_INPUT: 'Combined sensory input',
 };
 
 function sensoryPatternDetail(
@@ -314,6 +315,7 @@ export function generateReportRecommendations(
     VESTIBULAR: { avoidance: ['Gradual exposure to movement', 'Avoid sudden spins or fast changes', 'Stable seating; advance notice of movement'], seeking: ['Swinging, spinning (with tolerance)', 'Movement breaks, balance activities'] },
     OLFACTORY: { avoidance: ['Unscented products; avoid strong smells', 'Ventilation; control over scent exposure'], seeking: ['Preferred scents for calming or alerting', 'Aromatherapy if tolerated'] },
     GUSTATORY: { avoidance: ['Respect food preferences; no pressure', 'Gradual exposure if desired', 'Familiar, preferred textures and flavors'], seeking: ['Chewy or crunchy foods for regulation', 'Varied tastes if seeking'] },
+    COMBINED_SENSORY_INPUT: { avoidance: ['Reduce multisensory load (noise, light, movement) in shared spaces', 'Use one-change-at-a-time transitions to prevent overload'], seeking: ['Pair regulating inputs (movement + deep pressure) in short planned blocks', 'Use multisensory activities with predictable structure and break points'] },
   };
   const categories = scores.categories as Record<string, { seekingNormalized: number; avoidanceNormalized: number; interpretation: string }>;
   for (const [cat, s] of Object.entries(categories || {})) {

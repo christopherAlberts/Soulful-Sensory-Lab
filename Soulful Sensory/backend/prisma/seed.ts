@@ -18,6 +18,8 @@ const SAMPLE_QUESTIONS = [
   { text: 'I am sensitive to perfumes and scents', category: SensoryCategory.OLFACTORY, scoringType: ScoringType.SENSITIVE, weight: 1, reverse: false },
   { text: 'I like trying new and bold flavors', category: SensoryCategory.GUSTATORY, scoringType: ScoringType.SEEKING, weight: 1, reverse: false },
   { text: 'I avoid spicy or strong-tasting foods', category: SensoryCategory.GUSTATORY, scoringType: ScoringType.SENSITIVE, weight: 1, reverse: false },
+  { text: 'I seek combined sensory activities (e.g., music + movement + touch)', category: SensoryCategory.COMBINED_SENSORY_INPUT, scoringType: ScoringType.SEEKING, weight: 1, reverse: false },
+  { text: 'Too many sensory inputs at once quickly overwhelm me', category: SensoryCategory.COMBINED_SENSORY_INPUT, scoringType: ScoringType.SENSITIVE, weight: 1, reverse: false },
 ];
 
 async function main() {

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, SensoryCategory, ScoringType } from '@prisma/client';
 import { authenticate } from '../middleware/auth';
 import { calculateScores } from '../services/scoring';
 import { calculateSentiment } from '../services/sentiment';
@@ -8,9 +8,49 @@ import { parseAssessmentsJson, includesAssessment, parseSectionOrderJson } from 
 import { getQuestionsForAssessment } from '../config/standardizedAssessments';
 
 const STANDARDIZED_IDS = ['phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'ace', 'aq10', 'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'spq35', 'intero', 'burnout', 'asrs', 'tas20', 'ders16', 'minispin', 'asq', 'sheehan', 'dest', 'epworth', 'bps', 'rrs10', 'swls', 'dass21', 'scoff', 'auditc', 'cage', 'stopbang', 'cesd20', 'tipi', 'pcptsd5', 'audit10', 'minipip20', 'phq15', 'pss10'] as const;
+const SENSORY_CATEGORIES = Object.values(SensoryCategory);
+const SCORING_TYPES = Object.values(ScoringType);
 
 const router = Router();
 const prisma = new PrismaClient();
+
+function parseImageChoiceOptions(raw: string | null): {
+  label: string;
+  imageUrl: string;
+  score?: number;
+  meaning?: string;
+  category?: SensoryCategory;
+  scoringType?: ScoringType;
+}[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((row) => (row && typeof row === 'object' ? row as Record<string, unknown> : null))
+      .filter((row): row is Record<string, unknown> => !!row && typeof row.label === 'string' && typeof row.imageUrl === 'string')
+      .map((row) => {
+        const rawScore = typeof row.score === 'number' ? row.score : Number(row.score);
+        const category = typeof row.category === 'string' && SENSORY_CATEGORIES.includes(row.category as SensoryCategory)
+          ? (row.category as SensoryCategory)
+          : undefined;
+        const scoringType = typeof row.scoringType === 'string' && SCORING_TYPES.includes(row.scoringType as ScoringType)
+          ? (row.scoringType as ScoringType)
+          : undefined;
+        return {
+          label: String(row.label),
+          imageUrl: String(row.imageUrl),
+          score: Number.isFinite(rawScore) ? rawScore : undefined,
+          meaning: typeof row.meaning === 'string' ? row.meaning : undefined,
+          category,
+          scoringType,
+        };
+      })
+      .filter((row) => row.label.trim().length > 0);
+  } catch {
+    return [];
+  }
+}
 
 router.get('/:responseId', authenticate, async (req, res) => {
   const { responseId } = req.params;
@@ -131,10 +171,6 @@ router.post('/:responseId/answer', authenticate, async (req, res) => {
   const { responseId } = req.params;
   const { questionId, response: value, followUpText } = req.body;
 
-  if (value < 1 || value > 6) {
-    return res.status(400).json({ error: 'Response must be 1-5 (or 6 for Not Applicable)' });
-  }
-
   const qr = await prisma.questionnaireResponse.findFirst({
     where: {
       id: responseId,
@@ -158,6 +194,34 @@ router.post('/:responseId/answer', authenticate, async (req, res) => {
     return res.status(404).json({ error: 'Question not found' });
   }
 
+  const scaleType = question.scaleType || 'Likert';
+  let normalizedResponse = Number(value);
+  let normalizedFollowUpText: string | null = followUpText ? String(followUpText).trim() : null;
+
+  if (scaleType === 'FreeText') {
+    if (!normalizedFollowUpText) {
+      return res.status(400).json({ error: 'This question requires a typed answer' });
+    }
+    normalizedResponse = 1;
+  } else if (scaleType === 'ImageChoice') {
+    const options = parseImageChoiceOptions(question.scaleLabels);
+    if (options.length < 2) {
+      return res.status(400).json({ error: 'Image choice question is misconfigured (needs at least 2 options)' });
+    }
+    if (!Number.isInteger(normalizedResponse) || normalizedResponse < 1 || normalizedResponse > options.length) {
+      return res.status(400).json({ error: `Response must be between 1 and ${options.length}` });
+    }
+    normalizedFollowUpText = null;
+  } else {
+    if (normalizedResponse < 1 || normalizedResponse > 6) {
+      return res.status(400).json({ error: 'Response must be 1-5 (or 6 for Not Applicable)' });
+    }
+    if (normalizedResponse === 6 && !question.allowNotApplicable) {
+      return res.status(400).json({ error: 'Not applicable is not enabled for this question' });
+    }
+    normalizedFollowUpText = followUpText ? String(followUpText).trim() : null;
+  }
+
   await prisma.questionResponse.upsert({
     where: {
       questionnaireResponseId_questionId: {
@@ -168,10 +232,10 @@ router.post('/:responseId/answer', authenticate, async (req, res) => {
     create: {
       questionnaireResponseId: responseId,
       questionId,
-      response: value,
-      followUpText: followUpText || null,
+      response: normalizedResponse,
+      followUpText: normalizedFollowUpText,
     },
-    update: { response: value, followUpText: followUpText || null },
+    update: { response: normalizedResponse, followUpText: normalizedFollowUpText },
   });
 
   res.json({ success: true });
@@ -356,14 +420,36 @@ router.post('/:responseId/complete', authenticate, async (req, res) => {
     }
   }
 
-  const withResponses = qr.questionResponses.map((qr) => ({
-    id: qr.question.id,
-    category: qr.question.category,
-    scoringType: qr.question.scoringType,
-    weight: qr.question.weight,
-    reverseScoring: qr.question.reverseScoring,
-    response: qr.response,
-  }));
+  const withResponses = qr.questionResponses
+    .map((row) => {
+      const scaleType = row.question.scaleType || 'Likert';
+      if (scaleType === 'FreeText') return null;
+      if (scaleType === 'ImageChoice') {
+        const options = parseImageChoiceOptions(row.question.scaleLabels);
+        const selected = options[row.response - 1];
+        const mapped =
+          selected && typeof selected.score === 'number'
+            ? Math.max(1, Math.min(5, Math.round(selected.score)))
+            : Math.max(1, Math.min(5, Math.round(row.response)));
+        return {
+          id: row.question.id,
+          category: selected?.category || row.question.category,
+          scoringType: selected?.scoringType || row.question.scoringType,
+          weight: row.question.weight,
+          reverseScoring: row.question.reverseScoring,
+          response: mapped,
+        };
+      }
+      return {
+        id: row.question.id,
+        category: row.question.category,
+        scoringType: row.question.scoringType,
+        weight: row.question.weight,
+        reverseScoring: row.question.reverseScoring,
+        response: row.response,
+      };
+    })
+    .filter((row): row is NonNullable<typeof row> => row !== null);
 
   const scores = calculateScores(withResponses);
 

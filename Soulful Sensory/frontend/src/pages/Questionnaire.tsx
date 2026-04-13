@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { api } from '../api/client';
+import { api, resolveApiAssetUrl } from '../api/client';
 import { ASSESSMENT_TYPES } from '../config/assessments';
 import { hintForStandardizedItem } from '../config/questionnaireItemHints';
 import {
@@ -86,8 +86,36 @@ interface Question {
   category: string;
   scoringType: string;
   scalePreset?: string;
+  scaleLabels?: string | null;
+  scaleType?: string | null;
   allowNotApplicable?: boolean;
   allowFollowUp?: boolean;
+}
+
+type ImageChoiceOption = { label: string; imageUrl: string };
+
+function resolveScaleType(q: Question): 'Likert' | 'FreeText' | 'ImageChoice' {
+  if (q.scaleType === 'FreeText' || q.scaleType === 'ImageChoice') return q.scaleType;
+  return 'Likert';
+}
+
+function parseImageChoiceOptions(scaleLabels?: string | null): ImageChoiceOption[] {
+  if (!scaleLabels) return [];
+  try {
+    const parsed = JSON.parse(scaleLabels) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((row) => (row && typeof row === 'object' ? row as Record<string, unknown> : null))
+      .filter((row): row is Record<string, unknown> => !!row && typeof row.label === 'string' && typeof row.imageUrl === 'string')
+      .map((row) => ({ label: String(row.label), imageUrl: String(row.imageUrl) }))
+      .filter((row) => row.label.trim().length > 0);
+  } catch {
+    return [];
+  }
+}
+
+function shouldUseTextAnswer(q: Question): boolean {
+  return resolveScaleType(q) === 'FreeText' || !!q.allowFollowUp;
 }
 
 type ResumeHint =
@@ -166,7 +194,7 @@ function applyResumeHint(
       sectionIndex,
       sensoryIndex: idx,
       response: answeredMap[q.id] ?? null,
-      followUpText: q.allowFollowUp ? (followUps[q.id] ?? '') : '',
+      followUpText: shouldUseTextAnswer(q) ? (followUps[q.id] ?? '') : '',
     };
   }
 
@@ -228,6 +256,7 @@ export default function Questionnaire() {
   const [sectionAnnounce, setSectionAnnounce] = useState('');
   const [hintOpenId, setHintOpenId] = useState<string | null>(null);
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [expandedImage, setExpandedImage] = useState<{ src: string; alt: string } | null>(null);
   const pendingCompleteRef = useRef<{
     sentiment?: Record<string, number>;
     standardized?: Record<string, Record<string, number>>;
@@ -240,6 +269,15 @@ export default function Questionnaire() {
     .filter((id) => STANDARDIZED_IDS.includes(id as typeof STANDARDIZED_IDS[number]))
     .reduce((sum, id) => sum + (standardizedQuestions[id]?.length ?? 0), 0);
   const totalSteps = allQuestions.length + (sentimentQuestions?.length ?? 0) + totalStandardizedQuestions;
+
+  useEffect(() => {
+    if (!expandedImage) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExpandedImage(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [expandedImage]);
 
   useEffect(() => {
     if (!responseId) return;
@@ -369,7 +407,7 @@ export default function Questionnaire() {
               setSentimentIndex(0);
               setStandardizedQuestionIdx(0);
               setResponse(mergedAns[qs[0].id] ?? null);
-              setFollowUpText(qs[0].allowFollowUp ? (mergedFollowUps[qs[0].id] ?? '') : '');
+              setFollowUpText(shouldUseTextAnswer(qs[0]) ? (mergedFollowUps[qs[0].id] ?? '') : '');
               break;
             }
             if (sec === 'sentiment' && mood.length > 0 && qs.length === 0) {
@@ -553,9 +591,13 @@ export default function Questionnaire() {
     if (!responseId || !allQuestions[currentIndex]) return;
     const q = allQuestions[currentIndex];
     const qId = q.id;
+    const scaleType = resolveScaleType(q);
+    const isFreeText = scaleType === 'FreeText';
+    const textAnswer = followUpText.trim();
     const hint: ResumeHint = { phase: 'sensory', questionId: qId };
     const isFlaggedHere = flaggedForReview.some((h) => resumeHintKey(h) === resumeHintKey(hint));
-    if (response === null) {
+    const hasAnswer = isFreeText ? textAnswer.length > 0 : response !== null;
+    if (!hasAnswer) {
       if (!isFlaggedHere) return;
       setSubmitting(true);
       try {
@@ -566,7 +608,7 @@ export default function Questionnaire() {
           setCurrentIndex(nextIdx);
           const nextQ = allQuestions[nextIdx];
           setResponse(answeredMap[nextQ.id] ?? null);
-          setFollowUpText(nextQ?.allowFollowUp ? (followUpMap[nextQ.id] ?? '') : '');
+          setFollowUpText(nextQ && shouldUseTextAnswer(nextQ) ? (followUpMap[nextQ.id] ?? '') : '');
         }
       } catch (err: any) {
         setError(err.message || 'Failed to save answer');
@@ -575,18 +617,21 @@ export default function Questionnaire() {
       }
       return;
     }
+    const numericResponse = isFreeText ? 1 : (response as number);
     setSubmitting(true);
     try {
       await api(`/questionnaire/${responseId}/answer`, {
         method: 'POST',
         body: JSON.stringify({
           questionId: qId,
-          response,
-          followUpText: q.allowFollowUp ? followUpText : undefined,
+          response: numericResponse,
+          followUpText: isFreeText ? textAnswer : q.allowFollowUp ? followUpText : undefined,
         }),
       });
-      setAnsweredMap((m) => ({ ...m, [qId]: response }));
-      if (q.allowFollowUp) setFollowUpMap((m) => ({ ...m, [qId]: followUpText }));
+      setAnsweredMap((m) => ({ ...m, [qId]: numericResponse }));
+      if (isFreeText || q.allowFollowUp) {
+        setFollowUpMap((m) => ({ ...m, [qId]: isFreeText ? textAnswer : followUpText }));
+      }
       if (currentIndex + 1 >= allQuestions.length) {
         advanceToNextSection();
       } else {
@@ -594,7 +639,7 @@ export default function Questionnaire() {
         setCurrentIndex(() => nextIdx);
         setResponse(null);
         const nextQ = allQuestions[nextIdx];
-        setFollowUpText(nextQ?.allowFollowUp ? (followUpMap[nextQ.id] ?? '') : '');
+        setFollowUpText(nextQ && shouldUseTextAnswer(nextQ) ? (followUpMap[nextQ.id] ?? '') : '');
       }
     } catch (err: any) {
       setError(err.message || 'Failed to save answer');
@@ -754,7 +799,7 @@ export default function Questionnaire() {
         setCurrentSectionIndex(idx);
         setCurrentIndex(0);
         setResponse(answeredMap[allQuestions[0].id] ?? null);
-        setFollowUpText(allQuestions[0].allowFollowUp ? (followUpMap[allQuestions[0].id] ?? '') : '');
+        setFollowUpText(shouldUseTextAnswer(allQuestions[0]) ? (followUpMap[allQuestions[0].id] ?? '') : '');
         return;
       }
       idx++;
@@ -1054,7 +1099,7 @@ export default function Questionnaire() {
                           setCurrentIndex(allQuestions.length - 1);
                           const prevQ = allQuestions[allQuestions.length - 1];
                           setResponse(answeredMap[prevQ.id] ?? null);
-                          setFollowUpText(prevQ.allowFollowUp ? (followUpMap[prevQ.id] ?? '') : '');
+                          setFollowUpText(shouldUseTextAnswer(prevQ) ? (followUpMap[prevQ.id] ?? '') : '');
                         } else if (STANDARDIZED_IDS.includes(prevSection as typeof STANDARDIZED_IDS[number])) {
                           const prevQs = standardizedQuestions[prevSection] || [];
                           setStandardizedQuestionIdx(prevQs.length - 1);
@@ -1182,7 +1227,7 @@ export default function Questionnaire() {
                         setCurrentIndex(allQuestions.length - 1);
                         const prevQ = allQuestions[allQuestions.length - 1];
                         setResponse(answeredMap[prevQ.id] ?? null);
-                        setFollowUpText(prevQ.allowFollowUp ? (followUpMap[prevQ.id] ?? '') : '');
+                        setFollowUpText(shouldUseTextAnswer(prevQ) ? (followUpMap[prevQ.id] ?? '') : '');
                       } else if (STANDARDIZED_IDS.includes(prevSection as typeof STANDARDIZED_IDS[number])) {
                         const prevQs = standardizedQuestions[prevSection] || [];
                         setStandardizedQuestionIdx(prevQs.length - 1);
@@ -1217,6 +1262,9 @@ export default function Questionnaire() {
   }
 
   const q = allQuestions[currentIndex];
+  const scaleType = resolveScaleType(q);
+  const isFreeText = scaleType === 'FreeText';
+  const isImageChoice = scaleType === 'ImageChoice';
   const hintSensory: ResumeHint = { phase: 'sensory', questionId: q.id };
   const isFlaggedSensory = flaggedForReview.some((h) => resumeHintKey(h) === resumeHintKey(hintSensory));
   const prevQ = currentIndex > 0 ? allQuestions[currentIndex - 1] : null;
@@ -1224,6 +1272,7 @@ export default function Questionnaire() {
   const categoryLabel = sensoryCategoryDisplayLabel(t, q.category);
   const scaleLabels =
     SENSORY_SCALE_PRESET_LABELS[q.scalePreset || 'LIKERT'] ?? SENSORY_SCALE_PRESET_LABELS.LIKERT;
+  const imageOptions = parseImageChoiceOptions(q.scaleLabels);
   const options = q.allowNotApplicable ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5];
 
   return (
@@ -1283,31 +1332,13 @@ export default function Questionnaire() {
         {q.helpText && <p className={styles.helpText}>{q.helpText}</p>}
         <p className={styles.category}>{categoryLabel}</p>
 
-        <div className={styles.scale}>
-          {options.map((n) => (
-            <label key={n} className={styles.option}>
-              <input
-                type="radio"
-                name="response"
-                value={n}
-                checked={scaleOptionChecked(response, n)}
-                onChange={() => setResponse(n)}
-              />
-              <span className={styles.optionNum}>{n}</span>
-              <span className={styles.optionLabel}>
-                {n === 6 ? 'Not applicable' : scaleLabels[n - 1]}
-              </span>
-            </label>
-          ))}
-        </div>
-
-        {q.allowFollowUp && (
+        {isFreeText ? (
           <div className={styles.followUp}>
-            <label htmlFor="followUp">Optional: Add any additional context or examples</label>
+            <label htmlFor="followUp">Write your answer</label>
             <textarea
               id="followUp"
               rows={3}
-              placeholder="e.g. In crowded spaces I often feel..."
+              placeholder="Type your response here..."
               value={followUpText}
               onChange={(e) => {
                 const v = e.target.value;
@@ -1317,6 +1348,83 @@ export default function Questionnaire() {
               className={styles.followUpInput}
             />
           </div>
+        ) : isImageChoice ? (
+          <div className={styles.imageChoiceGrid}>
+            {imageOptions.length === 0 ? (
+              <p className={styles.helpText}>This picture question is missing options. Please contact your clinician.</p>
+            ) : null}
+            {imageOptions.map((opt, idx) => {
+              const n = idx + 1;
+              const resolvedSrc = resolveApiAssetUrl(opt.imageUrl) ?? opt.imageUrl;
+              return (
+                <div key={`${opt.label}-${idx}`} className={styles.imageChoiceOption}>
+                  <label className={styles.imageChoiceSelectRow}>
+                    <input
+                      type="radio"
+                      name="response"
+                      value={n}
+                      checked={scaleOptionChecked(response, n)}
+                      onChange={() => setResponse(n)}
+                    />
+                    <span className={styles.imageChoiceLabel}>{opt.label}</span>
+                  </label>
+                  {resolvedSrc ? (
+                    <button
+                      type="button"
+                      className={styles.imageChoiceImageBtn}
+                      onClick={() => setExpandedImage({ src: resolvedSrc, alt: opt.label })}
+                    >
+                      <img
+                        src={resolvedSrc}
+                        alt={opt.label}
+                        className={styles.imageChoiceThumb}
+                        loading="lazy"
+                      />
+                      <span className={styles.imageChoiceZoomHint}>Tap image to enlarge</span>
+                    </button>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <>
+            <div className={styles.scale}>
+              {options.map((n) => (
+                <label key={n} className={styles.option}>
+                  <input
+                    type="radio"
+                    name="response"
+                    value={n}
+                    checked={scaleOptionChecked(response, n)}
+                    onChange={() => setResponse(n)}
+                  />
+                  <span className={styles.optionNum}>{n}</span>
+                  <span className={styles.optionLabel}>
+                    {n === 6 ? 'Not applicable' : scaleLabels[n - 1]}
+                  </span>
+                </label>
+              ))}
+            </div>
+
+            {q.allowFollowUp && (
+              <div className={styles.followUp}>
+                <label htmlFor="followUp">Optional: Add any additional context or examples</label>
+                <textarea
+                  id="followUp"
+                  rows={3}
+                  placeholder="e.g. In crowded spaces I often feel..."
+                  value={followUpText}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setFollowUpText(v);
+                    setFollowUpMap((m) => ({ ...m, [q.id]: v }));
+                  }}
+                  className={styles.followUpInput}
+                />
+              </div>
+            )}
+          </>
         )}
 
         <div className={styles.questionCardTools}>
@@ -1341,7 +1449,7 @@ export default function Questionnaire() {
                     const prevQ = allQuestions[currentIndex - 1];
                     setCurrentIndex((i) => i - 1);
                     setResponse(answeredMap[prevQ.id] ?? null);
-                    setFollowUpText(prevQ.allowFollowUp ? (followUpMap[prevQ.id] ?? '') : '');
+                    setFollowUpText(shouldUseTextAnswer(prevQ) ? (followUpMap[prevQ.id] ?? '') : '');
                   } else {
                     const prevSection = sectionOrder[currentSectionIndex - 1];
                     setCurrentSectionIndex((i) => i - 1);
@@ -1365,7 +1473,7 @@ export default function Questionnaire() {
             ) : null}
             <button
               onClick={submitAnswer}
-              disabled={(response === null && !isFlaggedSensory) || submitting}
+              disabled={((isFreeText ? followUpText.trim().length === 0 : response === null) && !isFlaggedSensory) || submitting}
               className={styles.primary}
             >
               {submitting
@@ -1376,6 +1484,27 @@ export default function Questionnaire() {
             </button>
           </div>
         </div>
+        {expandedImage ? (
+          <div
+            className={styles.imageLightboxBackdrop}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Enlarged questionnaire image"
+            onClick={() => setExpandedImage(null)}
+          >
+            <div className={styles.imageLightboxContent} onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                className={styles.imageLightboxClose}
+                onClick={() => setExpandedImage(null)}
+                aria-label="Close enlarged image"
+              >
+                ×
+              </button>
+              <img src={expandedImage.src} alt={expandedImage.alt} className={styles.imageLightboxImage} />
+            </div>
+          </div>
+        ) : null}
         </div>
       </div>
     </>

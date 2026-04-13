@@ -18,6 +18,7 @@ const SENSORY_CATEGORY_ORDER = [
   'VESTIBULAR',
   'OLFACTORY',
   'GUSTATORY',
+  'COMBINED_SENSORY_INPUT',
 ] as const;
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -28,6 +29,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   VESTIBULAR: 'Vestibular',
   OLFACTORY: 'Olfactory',
   GUSTATORY: 'Gustatory',
+  COMBINED_SENSORY_INPUT: 'Combined sensory input',
 };
 
 export function reportResponseEvidenceHasContent(evidence: ReportResponseEvidence): boolean {

@@ -69,11 +69,11 @@ export async function getSensoryUnansweredQueue(
   const deferred = new Set(deferredSensoryQuestionIds);
 
   const parents = await prisma.question.findMany({
-    where: { isActive: true, parentQuestionId: null },
+    where: { isActive: true, parentQuestionId: null, scaleType: 'Likert' },
     orderBy: { orderIndex: 'asc' },
   });
   const subQuestions = await prisma.question.findMany({
-    where: { isActive: true, parentQuestionId: { not: null } },
+    where: { isActive: true, parentQuestionId: { not: null }, scaleType: 'Likert' },
     orderBy: [{ parentQuestionId: 'asc' }, { orderIndex: 'asc' }],
   });
 
@@ -102,11 +102,11 @@ export async function getRequiredSensoryQuestionIds(
   if (!includeSensory) return [];
 
   const parents = await prisma.question.findMany({
-    where: { isActive: true, parentQuestionId: null },
+    where: { isActive: true, parentQuestionId: null, scaleType: 'Likert' },
     orderBy: { orderIndex: 'asc' },
   });
   const subQuestions = await prisma.question.findMany({
-    where: { isActive: true, parentQuestionId: { not: null } },
+    where: { isActive: true, parentQuestionId: { not: null }, scaleType: 'Likert' },
   });
 
   const required: string[] = [];

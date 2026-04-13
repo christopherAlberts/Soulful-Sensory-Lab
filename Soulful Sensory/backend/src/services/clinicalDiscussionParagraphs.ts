@@ -24,6 +24,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   VESTIBULAR: 'vestibular',
   OLFACTORY: 'olfactory',
   GUSTATORY: 'gustatory',
+  COMBINED_SENSORY_INPUT: 'combined sensory input',
 };
 
 export function buildClinicalDiscussionParagraphs(params: {

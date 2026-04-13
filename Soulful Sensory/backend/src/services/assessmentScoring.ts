@@ -1211,6 +1211,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   VESTIBULAR: 'Vestibular',
   OLFACTORY: 'Olfactory',
   GUSTATORY: 'Gustatory',
+  COMBINED_SENSORY_INPUT: 'Combined sensory input',
 };
 
 export function computeSensoryMentalHealthCorrelation(

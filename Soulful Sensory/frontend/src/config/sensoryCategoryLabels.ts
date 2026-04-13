@@ -9,6 +9,7 @@ const FALLBACK_EN: Record<string, string> = {
   VESTIBULAR: 'Vestibular',
   OLFACTORY: 'Smell',
   GUSTATORY: 'Taste',
+  COMBINED_SENSORY_INPUT: 'Combined sensory input',
 };
 
 const FALLBACK_ES: Record<string, string> = {
@@ -19,6 +20,7 @@ const FALLBACK_ES: Record<string, string> = {
   VESTIBULAR: 'Vestibular',
   OLFACTORY: 'Olfato',
   GUSTATORY: 'Gusto',
+  COMBINED_SENSORY_INPUT: 'Entrada sensorial combinada',
 };
 
 /** Display label for sensory questionnaire sections (API sends SensoryCategory enum strings). */

@@ -37,6 +37,7 @@ enum SensoryCategory {
   VESTIBULAR
   OLFACTORY
   GUSTATORY
+  COMBINED_SENSORY_INPUT
 }
 
 enum ScoringType {

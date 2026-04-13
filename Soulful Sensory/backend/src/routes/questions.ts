@@ -2,9 +2,49 @@ import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { authenticate, requireRole } from '../middleware/auth';
 import { Role } from '@prisma/client';
+import path from 'path';
+import fs from 'fs';
+import multer from 'multer';
+import { randomUUID } from 'crypto';
 
 const router = Router();
 const prisma = new PrismaClient();
+const QUESTION_IMAGE_MIME_EXT: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/pjpeg': '.jpg',
+  'image/png': '.png',
+  'image/x-png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+};
+
+const questionImageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (QUESTION_IMAGE_MIME_EXT[file.mimetype]) return cb(null, true);
+    cb(new Error('Only JPG, PNG, WEBP, or GIF images are allowed'));
+  },
+});
+
+router.post('/image-upload', authenticate, requireRole(Role.ADMIN), async (req, res) => {
+  questionImageUpload.single('image')(req, res, async (err) => {
+    if (err) {
+      return res.status(400).json({ error: err.message || 'Image upload failed' });
+    }
+    if (!req.file) {
+      return res.status(400).json({ error: 'No image file provided' });
+    }
+    const ext = QUESTION_IMAGE_MIME_EXT[req.file.mimetype] || '.jpg';
+    const uploadDir = path.join(process.cwd(), 'uploads', 'question-options');
+    await fs.promises.mkdir(uploadDir, { recursive: true });
+    const filename = `${Date.now()}-${randomUUID()}${ext}`;
+    const fullPath = path.join(uploadDir, filename);
+    await fs.promises.writeFile(fullPath, req.file.buffer);
+    return res.status(201).json({ imageUrl: `/api/uploads/question-options/${filename}` });
+  });
+});
 
 router.get('/', authenticate, async (_req, res) => {
   const questions = await prisma.question.findMany({
@@ -32,7 +72,7 @@ router.get('/all', authenticate, requireRole(Role.ADMIN), async (_req, res) => {
 router.post('/', authenticate, requireRole(Role.ADMIN), async (req, res) => {
   const {
     questionText, helpText, category, scoringType, weight, reverseScoring, orderIndex,
-    scalePreset, scaleLabels, allowNotApplicable, allowFollowUp,
+    scalePreset, scaleLabels, scaleType, allowNotApplicable, allowFollowUp,
     parentQuestionId, showIfQuestionId, showIfOperator, showIfValue,
   } = req.body;
   const question = await prisma.question.create({
@@ -44,6 +84,7 @@ router.post('/', authenticate, requireRole(Role.ADMIN), async (req, res) => {
       weight: weight ?? 1,
       reverseScoring: reverseScoring ?? false,
       orderIndex: orderIndex ?? 0,
+      scaleType: scaleType ?? 'Likert',
       scalePreset: scalePreset ?? 'LIKERT',
       scaleLabels: scaleLabels || null,
       allowNotApplicable: allowNotApplicable ?? false,
@@ -76,7 +117,7 @@ router.post('/reorder', authenticate, requireRole(Role.ADMIN), async (req, res) 
 router.patch('/:id', authenticate, requireRole(Role.ADMIN), async (req, res) => {
   const {
     questionText, helpText, category, scoringType, weight, reverseScoring, isActive, orderIndex,
-    scalePreset, scaleLabels, allowNotApplicable, allowFollowUp,
+    scalePreset, scaleLabels, scaleType, allowNotApplicable, allowFollowUp,
     parentQuestionId, showIfQuestionId, showIfOperator, showIfValue,
   } = req.body;
   const question = await prisma.question.update({
@@ -90,6 +131,7 @@ router.patch('/:id', authenticate, requireRole(Role.ADMIN), async (req, res) => 
       ...(reverseScoring != null && { reverseScoring }),
       ...(isActive != null && { isActive }),
       ...(orderIndex != null && { orderIndex }),
+      ...(scaleType != null && { scaleType }),
       ...(scalePreset != null && { scalePreset }),
       ...(scaleLabels !== undefined && { scaleLabels: scaleLabels || null }),
       ...(allowNotApplicable !== undefined && { allowNotApplicable }),

@@ -26,6 +26,7 @@ const CATEGORY_LABELS: Record<SensoryCategory, string> = {
   VESTIBULAR: 'Vestibular',
   OLFACTORY: 'Olfactory',
   GUSTATORY: 'Gustatory',
+  COMBINED_SENSORY_INPUT: 'Combined sensory input',
 };
 
 const COLORS = {
@@ -38,7 +39,7 @@ const COLORS = {
 };
 
 const CATEGORY_ORDER: SensoryCategory[] = [
-  'VISUAL', 'AUDITORY', 'TACTILE', 'PROPRIOCEPTIVE', 'VESTIBULAR', 'OLFACTORY', 'GUSTATORY',
+  'VISUAL', 'AUDITORY', 'TACTILE', 'PROPRIOCEPTIVE', 'VESTIBULAR', 'OLFACTORY', 'GUSTATORY', 'COMBINED_SENSORY_INPUT',
 ];
 
 function deg2rad(deg: number): number {

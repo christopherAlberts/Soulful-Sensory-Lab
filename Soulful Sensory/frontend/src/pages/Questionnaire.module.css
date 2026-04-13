@@ -253,6 +253,121 @@
   flex: 1;
 }
 
+.imageChoiceGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 2rem;
+}
+
+.imageChoiceOption {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.8rem;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.imageChoiceOption:hover {
+  border-color: var(--primary-light);
+  background: var(--accent-soft);
+}
+
+.imageChoiceOption:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--bg-subtle);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+.imageChoiceOption input {
+  accent-color: var(--primary);
+}
+
+.imageChoiceSelectRow {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  cursor: pointer;
+}
+
+.imageChoiceLabel {
+  font-weight: 600;
+}
+
+.imageChoiceImageBtn {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  cursor: zoom-in;
+  text-align: left;
+}
+
+.imageChoiceThumb {
+  width: 100%;
+  max-height: 240px;
+  height: auto;
+  object-fit: contain;
+  border-radius: calc(var(--radius) - 4px);
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.imageChoiceZoomHint {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.imageLightboxBackdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 60;
+}
+
+.imageLightboxContent {
+  position: relative;
+  max-width: min(1000px, 95vw);
+  max-height: 90vh;
+  width: fit-content;
+  border-radius: var(--radius);
+  background: var(--bg-card);
+  padding: 0.65rem;
+}
+
+.imageLightboxClose {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.imageLightboxImage {
+  max-width: min(96vw, 980px);
+  max-height: calc(90vh - 1.3rem);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: calc(var(--radius) - 4px);
+  display: block;
+}
+
 .actions {
   display: flex;
   gap: 1rem;
