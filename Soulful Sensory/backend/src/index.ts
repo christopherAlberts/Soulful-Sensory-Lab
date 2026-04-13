@@ -23,6 +23,7 @@ import { generateReportRecommendations } from './services/reportRecommendations'
 import { ASSESSMENT_IDS } from './config/assessments';
 import { buildSampleResponseEvidence } from './services/reportEvidence';
 import { PrismaClient } from '@prisma/client';
+import { normalizeClinicalStyle } from './config/clinicalStyle';
 import {
   computeAdminReportPreview,
   buildWizardState,
@@ -31,6 +32,11 @@ import {
 const prisma = new PrismaClient();
 const app = express();
 const PORT = process.env.PORT || 4000;
+
+async function getClinicalStyleSetting() {
+  const row = await prisma.systemSettings.findUnique({ where: { key: 'clinical_style' } });
+  return normalizeClinicalStyle(row?.value);
+}
 
 app.use(cors({
   origin: process.env.FRONTEND_URL || 'https://soulfulsensorylab.streblainnovations.com',
@@ -79,7 +85,8 @@ app.get('/api/report-preview', authenticate, requireRole(Role.ADMIN), async (req
 
   const list = assessments.length > 0 ? assessments : ['sensory', 'sentiment'];
   const { scores, sentimentScores, additionalScores } = buildSampleReportData(list);
-  const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores);
+  const clinicalStyle = await getClinicalStyleSetting();
+  const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores, clinicalStyle);
   const responseEvidence = buildSampleResponseEvidence(list);
   const sampleStd = buildSampleStandardizedResponses(list);
   const integrationInsights = await gatherReportIntegrationInsights({
@@ -155,7 +162,8 @@ app.get('/api/report-preview-pdf', authenticate, requireRole(Role.ADMIN), async 
 
   const list = assessments.length > 0 ? assessments : ['sensory', 'sentiment'];
   const { scores, sentimentScores, additionalScores } = buildSampleReportData(list);
-  const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores);
+  const clinicalStyle = await getClinicalStyleSetting();
+  const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores, clinicalStyle);
   const sampleStd = buildSampleStandardizedResponses(list);
   const integrationInsights = await gatherReportIntegrationInsights({
     scores,

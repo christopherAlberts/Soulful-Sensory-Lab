@@ -105,7 +105,10 @@ router.get('/todos/:todoId/messages', async (req, res) => {
 
 router.post(
   '/todos/:todoId/messages',
-  body('content').trim().notEmpty().isLength({ max: 4000 }),
+  body('content')
+    .isString()
+    .isLength({ max: 4000 })
+    .custom((value) => String(value).trim().length > 0),
   async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -128,7 +131,7 @@ router.post(
       data: {
         todoId,
         authorId,
-        content: content.trim(),
+        content,
       },
       include: {
         author: { select: { id: true, email: true, firstName: true, lastName: true } },
@@ -137,6 +140,38 @@ router.post(
     res.status(201).json(msg);
   }
 );
+
+router.delete('/todos/:todoId/messages/:messageId', async (req, res) => {
+  const todoId = req.params?.todoId;
+  const messageId = req.params?.messageId;
+  if (!todoId || !messageId) {
+    return res.status(400).json({ error: 'Missing todo or message id' });
+  }
+
+  const todo = await prisma.adminTodo.findUnique({ where: { id: todoId } });
+  if (!todo) {
+    return res.status(404).json({ error: 'Todo not found' });
+  }
+
+  const actorId = req.user!.userId;
+  if (!(await assertUserIsAdmin(actorId))) {
+    return res.status(403).json({ error: 'Only admins can delete messages' });
+  }
+
+  const existing = await prisma.adminTodoMessage.findFirst({
+    where: { id: messageId, todoId },
+    select: { id: true, authorId: true },
+  });
+  if (!existing) {
+    return res.status(404).json({ error: 'Message not found' });
+  }
+  if (existing.authorId !== actorId) {
+    return res.status(403).json({ error: 'You can only delete your own messages' });
+  }
+
+  await prisma.adminTodoMessage.delete({ where: { id: existing.id } });
+  res.json({ success: true });
+});
 
 router.patch(
   '/todos/:id',

@@ -7,6 +7,7 @@ import { authenticate, requireRole } from '../middleware/auth';
 import { parseDateOnly, isReasonableDob, isPatientLifeStage } from '../utils/patientProfile';
 import { normalizePaymentCurrency } from '../config/paymentCurrency';
 import { ASSESSMENT_IDS } from '../config/assessments';
+import { isClinicalStyle } from '../config/clinicalStyle';
 const router = Router();
 const prisma = new PrismaClient();
 
@@ -449,13 +450,25 @@ router.put('/default-assessments', async (req, res) => {
 });
 
 router.put('/settings', async (req, res) => {
-  const { payments_enabled, default_price_cents, therapist_discount, default_assessments, questionnaire_order, payment_currency } = req.body;
+  const {
+    payments_enabled,
+    default_price_cents,
+    therapist_discount,
+    default_assessments,
+    questionnaire_order,
+    payment_currency,
+    clinical_style,
+  } = req.body;
 
   if (payment_currency != null) {
     const normalized = normalizePaymentCurrency(String(payment_currency));
     if (!normalized) {
       return res.status(400).json({ error: 'Invalid payment_currency' });
     }
+  }
+
+  if (clinical_style != null && !isClinicalStyle(String(clinical_style))) {
+    return res.status(400).json({ error: 'Invalid clinical_style' });
   }
 
   // Normalize default_assessments: accept array or JSON string
@@ -483,6 +496,7 @@ router.put('/settings', async (req, res) => {
     therapist_discount != null && { key: 'therapist_discount', value: String(therapist_discount) },
     daValue != null && { key: 'default_assessments', value: daValue },
     questionnaire_order != null && ['specific', 'random'].includes(questionnaire_order) && { key: 'questionnaire_order', value: String(questionnaire_order) },
+    clinical_style != null && { key: 'clinical_style', value: String(clinical_style) },
   ].filter(Boolean) as { key: string; value: string }[];
 
   for (const u of updates) {

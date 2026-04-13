@@ -8,6 +8,7 @@ import type { SentimentResult } from './pdfReport';
 import type { BibliographyEntry } from './reportBibliography';
 import { REPORT_ACADEMIC_REFERENCES } from './reportBibliography';
 import { buildClinicalDiscussionParagraphs } from './clinicalDiscussionParagraphs';
+import { type ClinicalStyle } from '../config/clinicalStyle';
 
 export interface ReportRecommendations {
   executiveSummary: string;
@@ -35,6 +36,73 @@ export interface ReportRecommendations {
   clinicalDiscussionParagraphs: string[];
   /** Numbered references matching [1]…[n] markers in clinicalDiscussionParagraphs. */
   academicReferenceList: BibliographyEntry[];
+}
+
+function applyStyleText(text: string, style: ClinicalStyle): string {
+  if (!text) return text;
+  if (style === 'plain_language') {
+    return text
+      .replace(/\belevated\b/gi, 'higher')
+      .replace(/\bclinical assessment\b/gi, 'follow-up check')
+      .replace(/\bprovisional\b/gi, 'possible')
+      .replace(/\binterventions\b/gi, 'supports');
+  }
+  return text;
+}
+
+function withPrefix(text: string, prefix: string): string {
+  if (!text) return text;
+  return text.startsWith(prefix) ? text : `${prefix}${text}`;
+}
+
+function styleRecommendationLists(recs: ReportRecommendations, style: ClinicalStyle): ReportRecommendations {
+  if (style === 'balanced') return recs;
+
+  const out: ReportRecommendations = {
+    ...recs,
+    keyStrengths: recs.keyStrengths.map((x) => applyStyleText(x, style)),
+    concerns: recs.concerns.map((x) => applyStyleText(x, style)),
+    treatmentSuggestions: recs.treatmentSuggestions.map((x) => applyStyleText(x, style)),
+    nextSteps: recs.nextSteps.map((x) => applyStyleText(x, style)),
+    sensoryInterventions: recs.sensoryInterventions.map((x) => applyStyleText(x, style)),
+    prioritizedRecommendations: recs.prioritizedRecommendations.map((x) => applyStyleText(x, style)),
+    sensoryDomainAnalysis: recs.sensoryDomainAnalysis.map((x) => applyStyleText(x, style)),
+    mentalHealthNarrative: recs.mentalHealthNarrative.map((x) => applyStyleText(x, style)),
+    clinicalSynthesis: recs.clinicalSynthesis.map((x) => applyStyleText(x, style)),
+    functionalImplications: recs.functionalImplications.map((x) => applyStyleText(x, style)),
+    monitoringAndFollowUp: recs.monitoringAndFollowUp.map((x) => applyStyleText(x, style)),
+    reportEducationalNotes: recs.reportEducationalNotes.map((x) => applyStyleText(x, style)),
+    clinicalDiscussionParagraphs: recs.clinicalDiscussionParagraphs.map((x) => applyStyleText(x, style)),
+  };
+
+  if (style === 'professional') {
+    out.executiveSummary = withPrefix(out.executiveSummary, 'Professional summary: ');
+    out.concerns = out.concerns.map((x) => withPrefix(x, 'Clinical finding: '));
+    out.treatmentSuggestions = out.treatmentSuggestions.map((x) => withPrefix(x, 'Recommended intervention: '));
+    out.nextSteps = out.nextSteps.map((x) => withPrefix(x, 'Recommended action: '));
+    return out;
+  }
+
+  if (style === 'conservative') {
+    out.executiveSummary = withPrefix(out.executiveSummary, 'Conservative interpretation: ');
+    out.concerns = out.concerns.map((x) => withPrefix(x, 'Potential concern: '));
+    out.nextSteps = out.nextSteps.map((x) => withPrefix(x, 'Further clinical review: '));
+    return out;
+  }
+
+  if (style === 'strengths_based') {
+    out.executiveSummary = withPrefix(out.executiveSummary, 'Strengths-informed summary: ');
+    out.concerns = out.concerns.map((x) => withPrefix(x, 'Area to support: '));
+    if (!out.keyStrengths.some((x) => x.includes('strengths-forward care planning'))) {
+      out.keyStrengths = [
+        ...out.keyStrengths,
+        'Use strengths-forward care planning while addressing concern areas.',
+      ];
+    }
+    return out;
+  }
+
+  return out;
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -83,7 +151,8 @@ function sensoryPatternDetail(
 export function generateReportRecommendations(
   scores: ScoringResult,
   sentimentScores: SentimentResult | null,
-  additionalScores: unknown
+  additionalScores: unknown,
+  clinicalStyle: ClinicalStyle = 'balanced'
 ): ReportRecommendations {
   const strengths: string[] = [];
   const concerns: string[] = [];
@@ -356,6 +425,25 @@ export function generateReportRecommendations(
     concerns.push(`Elevated basic sensory sensitivity (SPQ-35: ${spq35.total}/35).`);
     sensoryInterventions.push('SPQ-35 reflects perception thresholds; use alongside Dunn profile and overload items for planning graded exposure and recovery.');
   }
+  const gsq30 = as.gsq30 as { total: number } | undefined;
+  if (gsq30 && gsq30.total >= 60) {
+    concerns.push(`Elevated GSQ-30 sensory reactivity burden (${gsq30.total}/120).`);
+    sensoryInterventions.push('GSQ-30 suggests notable hyper/hypo sensory burden; map top triggers and recovery windows across the week.');
+  }
+  const aasp = as.aasp as { total: number } | undefined;
+  if (aasp && aasp.total >= 36) {
+    concerns.push(`AASP-style quadrant burden elevated (${aasp.total}/60).`);
+    sensoryInterventions.push('AASP-style profile suggests quadrant-specific support needs; align routines to low registration/seeking/sensitivity/avoiding patterns.');
+  }
+  const spm2 = as.spm2 as { total: number } | undefined;
+  if (spm2 && spm2.total >= 14) {
+    concerns.push(`SPM-2-style functional sensory burden elevated (${spm2.total}/36).`);
+    nextSteps.push('Review participation barriers linked to sensory load (work/school/home) and prioritize environmental adaptations.');
+  }
+  const hsps = as.hsps as { total: number } | undefined;
+  if (hsps && hsps.total >= 42) {
+    sensoryInterventions.push(`HSPS trait sensitivity is elevated (${hsps.total}/84); build proactive pacing, boundary setting, and decompression rituals.`);
+  }
 
   // --- Burnout ---
   const burnout = as.burnout as { total: number } | undefined;
@@ -577,6 +665,22 @@ export function generateReportRecommendations(
   if (spq35d) {
     mentalHealthNarrative.push(`SPQ-35 (Sensory Perception Quotient, short form): ${spq35d.total}/35 — ${spq35d.interpretationText || ''}`);
   }
+  const gsq30d = as.gsq30 as { total: number; interpretationText?: string } | undefined;
+  if (gsq30d) {
+    mentalHealthNarrative.push(`GSQ-30 (sensory reactivity): ${gsq30d.total}/120 — ${gsq30d.interpretationText || ''}`);
+  }
+  const aaspd = as.aasp as { total: number; interpretationText?: string } | undefined;
+  if (aaspd) {
+    mentalHealthNarrative.push(`AASP-style sensory profile: ${aaspd.total}/60 — ${aaspd.interpretationText || ''}`);
+  }
+  const spm2d = as.spm2 as { total: number; interpretationText?: string } | undefined;
+  if (spm2d) {
+    mentalHealthNarrative.push(`SPM-2-style functional sensory screen: ${spm2d.total}/36 — ${spm2d.interpretationText || ''}`);
+  }
+  const hspsd = as.hsps as { total: number; interpretationText?: string } | undefined;
+  if (hspsd) {
+    mentalHealthNarrative.push(`HSPS (trait sensitivity): ${hspsd.total}/84 — ${hspsd.interpretationText || ''}`);
+  }
   const intd = as.intero as { total: number; interpretationText?: string } | undefined;
   if (intd) {
     mentalHealthNarrative.push(`Interoception brief scale: ${intd.total}/30 — ${intd.interpretationText || ''}`);
@@ -643,6 +747,12 @@ export function generateReportRecommendations(
   if (spq35tot != null && spq35tot >= 25 && spsd && spsd.total >= 36) {
     clinicalSynthesis.push(
       'SPQ-35 and SPSQ-10 both suggest heightened sensory reactivity—cross-check with environment-specific triggers and recovery needs.'
+    );
+  }
+  const gsqTotal = (as.gsq30 as { total?: number } | undefined)?.total;
+  if (gsqTotal != null && gsqTotal >= 60 && ov != null && ov >= 8) {
+    clinicalSynthesis.push(
+      'GSQ-30 and overload scores both suggest high sensory burden; prioritize proactive pacing and environment-first regulation strategies.'
     );
   }
   if (intd && intd.total < 15 && p9 != null && p9 >= 5) {
@@ -743,6 +853,8 @@ export function generateReportRecommendations(
   if (gad7 && gad7.total >= 15) priorityScore += 15;
   if (overload && overload.total >= 12) priorityScore += 5;
   if (spq35 && spq35.total >= 25) priorityScore += 3;
+  if (gsq30 && gsq30.total >= 60) priorityScore += 4;
+  if (spm2 && spm2.total >= 24) priorityScore += 4;
   if (isi && isi.total >= 15) priorityScore += 5;
   priorityScore = Math.min(100, priorityScore);
   const priorityLabel = priorityScore >= 50 ? 'High' : priorityScore >= 25 ? 'Moderate' : 'Routine';
@@ -790,7 +902,7 @@ export function generateReportRecommendations(
     additionalScores: as,
   });
 
-  return {
+  const base: ReportRecommendations = {
     executiveSummary,
     keyStrengths: unique(strengths),
     concerns: unique(concerns),
@@ -809,4 +921,6 @@ export function generateReportRecommendations(
     clinicalDiscussionParagraphs,
     academicReferenceList: REPORT_ACADEMIC_REFERENCES,
   };
+
+  return styleRecommendationLists(base, clinicalStyle);
 }

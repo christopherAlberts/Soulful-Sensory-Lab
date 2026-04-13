@@ -137,6 +137,34 @@ export const ASSESSMENT_TYPES = {
     required: false,
     estimatedMinutes: 8,
   },
+  gsq30: {
+    id: 'gsq30',
+    label: 'GSQ-30 (Sensory Reactivity)',
+    description: 'Glasgow Sensory Questionnaire-style hyper/hypo reactivity profile',
+    required: false,
+    estimatedMinutes: 7,
+  },
+  aasp: {
+    id: 'aasp',
+    label: 'AASP-style Adult Sensory Profile',
+    description: 'Adult/Adolescent Sensory Profile-style quadrant screener (non-licensed adaptation)',
+    required: false,
+    estimatedMinutes: 4,
+  },
+  spm2: {
+    id: 'spm2',
+    label: 'SPM-2-style Sensory Processing',
+    description: 'Sensory Processing Measure-style functional screener (non-licensed adaptation)',
+    required: false,
+    estimatedMinutes: 4,
+  },
+  hsps: {
+    id: 'hsps',
+    label: 'HSPS (Highly Sensitive Person)',
+    description: 'Highly sensitive person trait profile (brief)',
+    required: false,
+    estimatedMinutes: 4,
+  },
   intero: {
     id: 'intero',
     label: 'Interoception Brief',
@@ -341,7 +369,7 @@ export function includesAssessment(assessments: AssessmentId[], id: AssessmentId
 const SECTION_ORDER: AssessmentId[] = [
   'sensory', 'sentiment', 'phq9', 'gad7', 'pss4', 'who5',
   'k10', 'cdrisc10', 'rosenberg', 'ace', 'aq10',
-  'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'spq35', 'intero', 'burnout',
+  'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'spq35', 'gsq30', 'aasp', 'spm2', 'hsps', 'intero', 'burnout',
   'asrs', 'tas20', 'ders16', 'minispin', 'asq', 'sheehan', 'dest', 'epworth', 'bps', 'rrs10',
   'swls', 'dass21', 'scoff', 'auditc', 'cage', 'stopbang', 'cesd20', 'tipi', 'pcptsd5', 'audit10',
   'minipip20', 'phq15', 'pss10',

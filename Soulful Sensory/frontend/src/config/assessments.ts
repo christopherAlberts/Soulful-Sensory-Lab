@@ -108,6 +108,42 @@ export const ASSESSMENT_TYPES = {
     detailedDescription:
       'Sensory Perception Quotient short form (Tavassoli et al., Molecular Autism 2014, CC BY 2.0). Measures self-reported basic sensory sensitivity across vision, hearing, touch, smell, and taste (perception-focused, not affective overload). Scoring follows the Autism Research Centre SPQ adult key. Higher totals indicate more sensitivity-indicative responses. Complements Dunn sensory profile, SPSQ-10, and the overload brief.',
   },
+  gsq30: {
+    id: 'gsq30',
+    label: 'GSQ-30 (Sensory Reactivity)',
+    description: 'Glasgow Sensory Questionnaire-style hyper/hypo reactivity profile',
+    required: false,
+    estimatedMinutes: 7,
+    detailedDescription:
+      '30-item Glasgow Sensory Questionnaire-style profile covering sensory hyperreactivity and hyporeactivity across common daily contexts. Useful for mapping modality-specific overload and under-responsiveness patterns in neurodivergent and mixed clinical populations.',
+  },
+  aasp: {
+    id: 'aasp',
+    label: 'AASP-style Adult Sensory Profile',
+    description: 'Adult/Adolescent Sensory Profile-style quadrant screener (non-licensed adaptation)',
+    required: false,
+    estimatedMinutes: 4,
+    detailedDescription:
+      'Quadrant-based sensory pattern screener inspired by Adult/Adolescent Sensory Profile domains (low registration, seeking, sensitivity, avoiding). This implementation uses non-proprietary adapted items and is not a substitute for the licensed Pearson instrument.',
+  },
+  spm2: {
+    id: 'spm2',
+    label: 'SPM-2-style Sensory Processing',
+    description: 'Sensory Processing Measure-style functional screener (non-licensed adaptation)',
+    required: false,
+    estimatedMinutes: 4,
+    detailedDescription:
+      'Functional sensory participation screener inspired by SPM-2 domains (social participation, planning/ideation, and multisensory reactivity). This implementation is a non-proprietary adaptation and not the licensed SPM-2 form.',
+  },
+  hsps: {
+    id: 'hsps',
+    label: 'HSPS (Highly Sensitive Person)',
+    description: 'Highly sensitive person trait profile (brief)',
+    required: false,
+    estimatedMinutes: 4,
+    detailedDescription:
+      'Trait-level sensitivity profile capturing depth of processing, emotional reactivity, and overstimulation tendency. Broad transdiagnostic lens often used alongside sensory and anxiety/depression measures.',
+  },
   intero: { id: 'intero', label: 'Interoception Brief', description: 'Body awareness', required: false, estimatedMinutes: 2, detailedDescription: '6-item body awareness scale. Links to emotional regulation.' },
   burnout: { id: 'burnout', label: 'Burnout Brief', description: 'Emotional exhaustion (MBI-GS based)', required: false, estimatedMinutes: 2, detailedDescription: '5-item burnout scale. Differentiates from depression.' },
   asrs: { id: 'asrs', label: 'ASRS ADHD Screening', description: 'WHO Adult ADHD Self-Report Scale (6-item)', required: false, estimatedMinutes: 2, detailedDescription: '6-item Part A screener for adult ADHD. ≥4 items in Often/Very often suggests referral. Common comorbidity with autism and sensory profiles.' },
@@ -224,7 +260,7 @@ export const STANDARDIZED_ASSESSMENT_MENU_GROUPS: { label: string; ids: readonly
   },
   {
     label: 'Autism, ADHD & sensory-related',
-    ids: ['aq10', 'catq', 'raads14', 'asrs', 'spsq10', 'overload', 'spq35', 'intero', 'tas20'],
+    ids: ['aq10', 'catq', 'raads14', 'asrs', 'spsq10', 'overload', 'spq35', 'gsq30', 'aasp', 'spm2', 'hsps', 'intero', 'tas20'],
   },
   {
     label: 'Trauma, dissociation & resilience',

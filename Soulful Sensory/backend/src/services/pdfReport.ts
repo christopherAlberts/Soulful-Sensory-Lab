@@ -72,6 +72,10 @@ export interface AdditionalScores {
   spsq10?: { total: number; interpretation: string; interpretationText: string };
   overload?: { total: number; interpretation: string; interpretationText: string };
   spq35?: { total: number; interpretation: string; interpretationText: string };
+  gsq30?: { total: number; interpretation: string; interpretationText: string };
+  aasp?: { total: number; interpretation: string; interpretationText: string };
+  spm2?: { total: number; interpretation: string; interpretationText: string };
+  hsps?: { total: number; interpretation: string; interpretationText: string };
   intero?: { total: number; interpretation: string; interpretationText: string };
   burnout?: { total: number; interpretation: string; interpretationText: string };
   asrs?: { total: number; interpretation: string; interpretationText: string; suggestReferral?: boolean };
@@ -434,6 +438,10 @@ export function generatePDF(
       if (additionalScores.phq15) doc.text(`PHQ-15: ${additionalScores.phq15.total}/30 - ${additionalScores.phq15.interpretationText}`);
       if (additionalScores.pss10) doc.text(`PSS-10: ${additionalScores.pss10.total}/40 - ${additionalScores.pss10.interpretationText}`);
       if (additionalScores.spq35) doc.text(`SPQ-35: ${additionalScores.spq35.total}/35 - ${additionalScores.spq35.interpretationText}`);
+      if (additionalScores.gsq30) doc.text(`GSQ-30: ${additionalScores.gsq30.total}/120 - ${additionalScores.gsq30.interpretationText}`);
+      if (additionalScores.aasp) doc.text(`AASP-style sensory profile: ${additionalScores.aasp.total}/60 - ${additionalScores.aasp.interpretationText}`);
+      if (additionalScores.spm2) doc.text(`SPM-2-style functional sensory screen: ${additionalScores.spm2.total}/36 - ${additionalScores.spm2.interpretationText}`);
+      if (additionalScores.hsps) doc.text(`HSPS (trait sensitivity): ${additionalScores.hsps.total}/84 - ${additionalScores.hsps.interpretationText}`);
       doc.moveDown(0.5);
     }
 

@@ -10,9 +10,15 @@ import { gatherReportIntegrationInsights } from '../services/integrations/gather
 import { ASSESSMENT_IDS, parseAssessmentsJson } from '../config/assessments';
 import { batteryFingerprint, QUESTIONNAIRE_SCHEMA_VERSION } from '../config/reportAudit';
 import { buildReportResponseEvidence, buildSampleResponseEvidence } from '../services/reportEvidence';
+import { normalizeClinicalStyle } from '../config/clinicalStyle';
 
 const router = Router();
 const prisma = new PrismaClient();
+
+async function getClinicalStyleSetting() {
+  const row = await prisma.systemSettings.findUnique({ where: { key: 'clinical_style' } });
+  return normalizeClinicalStyle(row?.value);
+}
 
 function parseStandardizedResponsesJson(raw: string | null): Record<string, Record<string, number>> | null {
   if (!raw) return null;
@@ -35,6 +41,125 @@ function parseStandardizedResponsesJson(raw: string | null): Record<string, Reco
   }
 }
 
+function parseStringOptions(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (Array.isArray(parsed)) {
+      return parsed
+        .map((v) => (typeof v === 'string' ? v.trim() : ''))
+        .filter((v) => v.length > 0);
+    }
+    if (parsed && typeof parsed === 'object' && Array.isArray((parsed as { options?: unknown }).options)) {
+      return (parsed as { options: unknown[] }).options
+        .map((v) => (typeof v === 'string' ? v.trim() : ''))
+        .filter((v) => v.length > 0);
+    }
+  } catch {
+    return [];
+  }
+  return [];
+}
+
+function parseImageChoiceOptions(raw: string | null): { label: string; meaning?: string }[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((row) => (row && typeof row === 'object' ? row as Record<string, unknown> : null))
+      .filter((row): row is Record<string, unknown> => !!row && typeof row.label === 'string')
+      .map((row) => ({
+        label: String(row.label).trim(),
+        meaning: typeof row.meaning === 'string' ? row.meaning.trim() : undefined,
+      }))
+      .filter((row) => row.label.length > 0);
+  } catch {
+    return [];
+  }
+}
+
+function parseSliderConfig(raw: string | null): { min: number; max: number; minLabel?: string; maxLabel?: string } {
+  if (!raw) return { min: 0, max: 10 };
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { min: 0, max: 10 };
+    const rec = parsed as Record<string, unknown>;
+    const minRaw = typeof rec.min === 'number' ? rec.min : Number(rec.min);
+    const maxRaw = typeof rec.max === 'number' ? rec.max : Number(rec.max);
+    const min = Number.isFinite(minRaw) ? Math.round(minRaw) : 0;
+    const max = Number.isFinite(maxRaw) ? Math.round(maxRaw) : 10;
+    return {
+      min,
+      max: max > min ? max : min + 1,
+      minLabel: typeof rec.minLabel === 'string' ? rec.minLabel.trim() : '',
+      maxLabel: typeof rec.maxLabel === 'string' ? rec.maxLabel.trim() : '',
+    };
+  } catch {
+    return { min: 0, max: 10 };
+  }
+}
+
+function describeQuestionResponse(row: {
+  response: number;
+  followUpText: string | null;
+  question: { scaleType: string; scaleLabels: string | null; allowNotApplicable: boolean };
+}): string | null {
+  const scaleType = row.question.scaleType || 'Likert';
+  if (scaleType === 'FreeText') return row.followUpText?.trim() || null;
+  if (scaleType === 'ImageChoice') {
+    const options = parseImageChoiceOptions(row.question.scaleLabels);
+    const selected = options[row.response - 1];
+    if (!selected) return `Selected option #${row.response}`;
+    return selected.meaning
+      ? `Selected "${selected.label}" - ${selected.meaning}`
+      : `Selected "${selected.label}"`;
+  }
+  if (scaleType === 'YesNo') return row.response >= 3 ? 'Yes' : 'No';
+  if (scaleType === 'SingleChoice') {
+    const options = parseStringOptions(row.question.scaleLabels);
+    return options[row.response - 1] ? `Selected "${options[row.response - 1]}"` : `Selected option #${row.response}`;
+  }
+  if (scaleType === 'MultiSelect') {
+    if (!row.followUpText) return null;
+    try {
+      const parsed = JSON.parse(row.followUpText) as unknown;
+      const selected = parsed && typeof parsed === 'object' && Array.isArray((parsed as { selected?: unknown }).selected)
+        ? (parsed as { selected: unknown[] }).selected.map((v) => Number(v)).filter((v) => Number.isInteger(v) && v > 0)
+        : [];
+      if (selected.length === 0) return null;
+      const options = parseStringOptions(row.question.scaleLabels);
+      const labels = selected.map((i) => options[i - 1] || `Option #${i}`);
+      return `Selected: ${labels.join(', ')}`;
+    } catch {
+      return row.followUpText;
+    }
+  }
+  if (scaleType === 'Ranking') {
+    if (!row.followUpText) return null;
+    try {
+      const parsed = JSON.parse(row.followUpText) as unknown;
+      const ranking = parsed && typeof parsed === 'object' && Array.isArray((parsed as { ranking?: unknown }).ranking)
+        ? (parsed as { ranking: unknown[] }).ranking.map((v) => Number(v)).filter((v) => Number.isInteger(v) && v > 0)
+        : [];
+      if (ranking.length === 0) return null;
+      const options = parseStringOptions(row.question.scaleLabels);
+      const labels = ranking.map((i, idx) => `${idx + 1}. ${options[i - 1] || `Option #${i}`}`);
+      return `Ranking: ${labels.join(' | ')}`;
+    } catch {
+      return row.followUpText;
+    }
+  }
+  if (scaleType === 'NumericSlider') {
+    const slider = parseSliderConfig(row.question.scaleLabels);
+    const left = slider.minLabel ? ` (${slider.minLabel})` : '';
+    const right = slider.maxLabel ? ` (${slider.maxLabel})` : '';
+    return `Value: ${row.response} (range ${slider.min}${left} to ${slider.max}${right})`;
+  }
+  if (row.response === 6 && row.question.allowNotApplicable) return 'Not applicable';
+  return row.followUpText?.trim() || null;
+}
+
 // Preview JSON - must be before /:id routes
 router.get('/preview', authenticate, requireRole(Role.ADMIN), async (req, res) => {
   const assessmentsParam = req.query.assessments as string | undefined;
@@ -44,7 +169,8 @@ router.get('/preview', authenticate, requireRole(Role.ADMIN), async (req, res) =
 
   const list = assessments.length > 0 ? assessments : ['sensory', 'sentiment'];
   const { scores, sentimentScores, additionalScores } = buildSampleReportData(list);
-  const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores);
+  const clinicalStyle = await getClinicalStyleSetting();
+  const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores, clinicalStyle);
   const responseEvidence = buildSampleResponseEvidence(list);
   const sampleStd = buildSampleStandardizedResponses(list);
   const integrationInsights = await gatherReportIntegrationInsights({
@@ -88,7 +214,8 @@ router.get('/preview/pdf', authenticate, requireRole(Role.ADMIN), async (req, re
 
   const list = assessments.length > 0 ? assessments : ['sensory', 'sentiment'];
   const { scores, sentimentScores, additionalScores } = buildSampleReportData(list);
-  const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores);
+  const clinicalStyle = await getClinicalStyleSetting();
+  const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores, clinicalStyle);
   const sampleStd = buildSampleStandardizedResponses(list);
   const integrationInsights = await gatherReportIntegrationInsights({
     scores,
@@ -149,6 +276,7 @@ router.get('/history', authenticate, async (req, res) => {
     select: { id: true, createdAt: true, scoresJson: true, sentimentScoresJson: true, additionalScoresJson: true },
   });
 
+  const clinicalStyle = await getClinicalStyleSetting();
   const history = reports.map((r) => {
     let dominantQuadrant = '';
     let compositeIndex: number | null = null;
@@ -164,7 +292,7 @@ router.get('/history', authenticate, async (req, res) => {
       phq9Total = typeof add.phq9?.total === 'number' ? add.phq9.total : null;
       gad7Total = typeof add.gad7?.total === 'number' ? add.gad7.total : null;
       who5Index = typeof add.who5?.index === 'number' ? add.who5.index : null;
-      const recs = generateReportRecommendations(scores, r.sentimentScoresJson ? JSON.parse(r.sentimentScoresJson) : null, add);
+      const recs = generateReportRecommendations(scores, r.sentimentScoresJson ? JSON.parse(r.sentimentScoresJson) : null, add, clinicalStyle);
       clinicalPriority = recs.clinicalPriority ?? null;
     } catch {
       // ignore parse errors
@@ -327,11 +455,15 @@ router.get('/:id', authenticate, async (req, res) => {
   });
 
   const followUpResponses = questionnaireResponse?.questionResponses
-    .filter((r) => r.followUpText)
-    .map((r) => ({
-      questionText: r.question.questionText,
-      followUpText: r.followUpText,
-    })) ?? [];
+    .map((r) => {
+      const followUpText = describeQuestionResponse(r);
+      if (!followUpText) return null;
+      return {
+        questionText: r.question.questionText,
+        followUpText,
+      };
+    })
+    .filter((r): r is { questionText: string; followUpText: string } => r !== null) ?? [];
 
   const sentimentScores = report.sentimentScoresJson
     ? JSON.parse(report.sentimentScoresJson)
@@ -341,10 +473,12 @@ router.get('/:id', authenticate, async (req, res) => {
     ? JSON.parse(report.additionalScoresJson)
     : null;
 
+  const clinicalStyle = await getClinicalStyleSetting();
   const recommendations = generateReportRecommendations(
     scores,
     sentimentScores,
-    additionalScores
+    additionalScores,
+    clinicalStyle
   );
 
   const assessmentsIncluded = questionnaireResponse
@@ -437,10 +571,12 @@ router.get('/:id/pdf', authenticate, async (req, res) => {
     ? (JSON.parse(report.additionalScoresJson) as import('../services/pdfReport').AdditionalScores)
     : null;
 
+  const clinicalStyle = await getClinicalStyleSetting();
   const recommendations = generateReportRecommendations(
     scores,
     sentimentScores,
-    additionalScores
+    additionalScores,
+    clinicalStyle
   );
 
   const assessmentsIncludedPdf = parseAssessmentsJson(report.questionnaireResponse?.assessmentsJson);
@@ -503,7 +639,8 @@ router.get('/:id/toolkit', authenticate, async (req, res) => {
     ? (JSON.parse(report.additionalScoresJson) as import('../services/pdfReport').AdditionalScores)
     : null;
 
-  const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores);
+  const clinicalStyle = await getClinicalStyleSetting();
+  const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores, clinicalStyle);
   const pdf = await generateToolkitPDF(patientName, recommendations);
 
   res.setHeader('Content-Type', 'application/pdf');

@@ -16,6 +16,50 @@ export interface QuestionnaireQuestionPreviewProps {
   allowFollowUp?: boolean;
 }
 
+function parseStringOptions(scaleLabels?: string | null): string[] {
+  if (!scaleLabels) return [];
+  try {
+    const parsed = JSON.parse(scaleLabels) as unknown;
+    if (Array.isArray(parsed)) {
+      return parsed
+        .map((v) => (typeof v === 'string' ? v.trim() : ''))
+        .filter((v) => v.length > 0);
+    }
+    if (parsed && typeof parsed === 'object' && Array.isArray((parsed as { options?: unknown }).options)) {
+      return (parsed as { options: unknown[] }).options
+        .map((v) => (typeof v === 'string' ? v.trim() : ''))
+        .filter((v) => v.length > 0);
+    }
+  } catch {
+    return [];
+  }
+  return [];
+}
+
+function parseSliderConfig(scaleLabels?: string | null): { min: number; max: number; step: number; minLabel?: string; maxLabel?: string } {
+  if (!scaleLabels) return { min: 0, max: 10, step: 1 };
+  try {
+    const parsed = JSON.parse(scaleLabels) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { min: 0, max: 10, step: 1 };
+    const rec = parsed as Record<string, unknown>;
+    const minRaw = typeof rec.min === 'number' ? rec.min : Number(rec.min);
+    const maxRaw = typeof rec.max === 'number' ? rec.max : Number(rec.max);
+    const stepRaw = typeof rec.step === 'number' ? rec.step : Number(rec.step);
+    const min = Number.isFinite(minRaw) ? Math.round(minRaw) : 0;
+    const max = Number.isFinite(maxRaw) ? Math.round(maxRaw) : 10;
+    const step = Number.isFinite(stepRaw) && stepRaw > 0 ? Math.round(stepRaw) : 1;
+    return {
+      min,
+      max: max > min ? max : min + 1,
+      step: step > 0 ? step : 1,
+      minLabel: typeof rec.minLabel === 'string' ? rec.minLabel : '',
+      maxLabel: typeof rec.maxLabel === 'string' ? rec.maxLabel : '',
+    };
+  } catch {
+    return { min: 0, max: 10, step: 1 };
+  }
+}
+
 export default function QuestionnaireQuestionPreview({
   questionText,
   helpText,
@@ -45,6 +89,8 @@ export default function QuestionnaireQuestionPreview({
       return [];
     }
   })();
+  const textOptions = parseStringOptions(rawScaleLabels);
+  const slider = parseSliderConfig(rawScaleLabels);
 
   return (
     <div className={styles.previewChrome} aria-hidden="true">
@@ -86,6 +132,61 @@ export default function QuestionnaireQuestionPreview({
                     loading="lazy"
                   />
                 ) : null}
+              </label>
+            ))}
+          </div>
+        ) : scaleType === 'YesNo' ? (
+          <div className={qStyles.scale}>
+            {['No', 'Yes'].map((label, i) => (
+              <label key={label} className={qStyles.option}>
+                <input type="radio" name="_adminSensoryQuestionPreview" value={i + 1} disabled tabIndex={-1} />
+                <span className={qStyles.optionNum}>{i === 0 ? 1 : 5}</span>
+                <span className={qStyles.optionLabel}>{label}</span>
+              </label>
+            ))}
+          </div>
+        ) : scaleType === 'SingleChoice' ? (
+          <div className={qStyles.scale}>
+            {(textOptions.length ? textOptions : ['Option 1', 'Option 2']).map((label, i) => (
+              <label key={`${label}-${i}`} className={qStyles.option}>
+                <input type="radio" name="_adminSensoryQuestionPreview" value={i + 1} disabled tabIndex={-1} />
+                <span className={qStyles.optionNum}>{i + 1}</span>
+                <span className={qStyles.optionLabel}>{label}</span>
+              </label>
+            ))}
+          </div>
+        ) : scaleType === 'MultiSelect' ? (
+          <div className={qStyles.scale}>
+            {(textOptions.length ? textOptions : ['Option 1', 'Option 2']).map((label, i) => (
+              <label key={`${label}-${i}`} className={qStyles.option}>
+                <input type="checkbox" name="_adminSensoryQuestionPreview" value={i + 1} disabled tabIndex={-1} />
+                <span className={qStyles.optionNum}>{i + 1}</span>
+                <span className={qStyles.optionLabel}>{label}</span>
+              </label>
+            ))}
+          </div>
+        ) : scaleType === 'NumericSlider' ? (
+          <div className={qStyles.followUp}>
+            <label htmlFor="_adminSliderPreview">Select a value ({slider.min} to {slider.max})</label>
+            <input
+              id="_adminSliderPreview"
+              type="range"
+              min={slider.min}
+              max={slider.max}
+              step={slider.step}
+              disabled
+              tabIndex={-1}
+            />
+            <p className={qStyles.helpText}>
+              <strong>{slider.min}</strong> {slider.minLabel || ''} - <strong>{slider.max}</strong> {slider.maxLabel || ''}
+            </p>
+          </div>
+        ) : scaleType === 'Ranking' ? (
+          <div className={qStyles.scale}>
+            {(textOptions.length ? textOptions : ['Option 1', 'Option 2', 'Option 3']).map((label, i) => (
+              <label key={`${label}-${i}`} className={qStyles.option}>
+                <span className={qStyles.optionNum}>{i + 1}</span>
+                <span className={qStyles.optionLabel}>Rank {i + 1}: {label}</span>
               </label>
             ))}
           </div>

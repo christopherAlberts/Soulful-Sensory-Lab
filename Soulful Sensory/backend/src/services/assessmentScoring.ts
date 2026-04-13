@@ -114,6 +114,30 @@ export interface Spq35Result {
   interpretationText: string;
 }
 
+export interface Gsq30Result {
+  total: number;       // 0-120
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface AaspResult {
+  total: number;       // 12-60
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface Spm2Result {
+  total: number;       // 0-36
+  interpretation: string;
+  interpretationText: string;
+}
+
+export interface HspsResult {
+  total: number;       // 12-84
+  interpretation: string;
+  interpretationText: string;
+}
+
 export interface InteroResult {
   total: number;       // 0-30
   interpretation: string;
@@ -337,6 +361,10 @@ export type AdditionalScores = {
   spsq10?: Spsq10Result;
   overload?: OverloadResult;
   spq35?: Spq35Result;
+  gsq30?: Gsq30Result;
+  aasp?: AaspResult;
+  spm2?: Spm2Result;
+  hsps?: HspsResult;
   intero?: InteroResult;
   burnout?: BurnoutResult;
   asrs?: AsrsResult;
@@ -692,6 +720,85 @@ export function scoreSpq35(responses: Record<string, number>): Spq35Result | nul
   } else {
     interpretation = 'lower';
     interpretationText = 'Lower SPQ-35 score — fewer sensitivity-indicative responses on this perception-focused form.';
+  }
+  return { total, interpretation, interpretationText };
+}
+
+export function scoreGsq30(responses: Record<string, number>): Gsq30Result | null {
+  let total = 0;
+  for (let i = 1; i <= 30; i++) {
+    const v = responses[`gsq30_q${i}`];
+    if (typeof v !== 'number' || v < 0 || v > 4) return null;
+    total += v;
+  }
+  let interpretation = 'lower';
+  let interpretationText = 'Lower sensory reactivity burden on GSQ-30.';
+  if (total >= 90) {
+    interpretation = 'very_high';
+    interpretationText = 'Very high sensory reactivity burden (GSQ-30). Consider intensive sensory-environment planning and recovery pacing.';
+  } else if (total >= 60) {
+    interpretation = 'high';
+    interpretationText = 'High sensory reactivity burden (GSQ-30). Sensory load management is likely clinically relevant.';
+  } else if (total >= 30) {
+    interpretation = 'moderate';
+    interpretationText = 'Moderate sensory reactivity burden (GSQ-30).';
+  }
+  return { total, interpretation, interpretationText };
+}
+
+export function scoreAasp(responses: Record<string, number>): AaspResult | null {
+  let total = 0;
+  for (let i = 1; i <= 12; i++) {
+    const v = responses[`aasp_q${i}`];
+    if (typeof v !== 'number' || v < 1 || v > 5) return null;
+    total += v;
+  }
+  let interpretation = 'lower';
+  let interpretationText = 'Lower sensory pattern burden on AASP-style screener.';
+  if (total >= 48) {
+    interpretation = 'high';
+    interpretationText = 'High sensory pattern burden (AASP-style). Quadrant-informed sensory accommodations may help.';
+  } else if (total >= 36) {
+    interpretation = 'moderate';
+    interpretationText = 'Moderate sensory pattern burden (AASP-style).';
+  }
+  return { total, interpretation, interpretationText };
+}
+
+export function scoreSpm2(responses: Record<string, number>): Spm2Result | null {
+  let total = 0;
+  for (let i = 1; i <= 12; i++) {
+    const v = responses[`spm2_q${i}`];
+    if (typeof v !== 'number' || v < 0 || v > 3) return null;
+    total += v;
+  }
+  let interpretation = 'lower';
+  let interpretationText = 'Lower functional sensory impact on SPM-2-style screener.';
+  if (total >= 24) {
+    interpretation = 'high';
+    interpretationText = 'High functional sensory impact (SPM-2-style). Consider environmental adaptation and participation supports.';
+  } else if (total >= 14) {
+    interpretation = 'moderate';
+    interpretationText = 'Moderate functional sensory impact (SPM-2-style).';
+  }
+  return { total, interpretation, interpretationText };
+}
+
+export function scoreHsps(responses: Record<string, number>): HspsResult | null {
+  let total = 0;
+  for (let i = 1; i <= 12; i++) {
+    const v = responses[`hsps_q${i}`];
+    if (typeof v !== 'number' || v < 1 || v > 7) return null;
+    total += v;
+  }
+  let interpretation = 'lower';
+  let interpretationText = 'Lower trait sensitivity on HSPS brief profile.';
+  if (total >= 63) {
+    interpretation = 'high';
+    interpretationText = 'High trait sensitivity on HSPS profile. Consider pacing, boundary setting, and recovery-oriented planning.';
+  } else if (total >= 42) {
+    interpretation = 'moderate';
+    interpretationText = 'Moderate trait sensitivity on HSPS profile.';
   }
   return { total, interpretation, interpretationText };
 }
@@ -1297,6 +1404,15 @@ export function computeSensoryMentalHealthCorrelation(
   if (as.spq35 && as.spq35.total >= 25 && as.isi && as.isi.total >= 8) {
     insights.push('High basic sensory sensitivity (SPQ-35) with sleep disturbance may warrant a calmer evening sensory environment.');
   }
+  if (as.gsq30 && as.gsq30.total >= 60 && as.overload && as.overload.total >= 12) {
+    insights.push('GSQ-30 and overload scores align on elevated reactivity; prioritize trigger mapping and structured recovery blocks.');
+  }
+  if (as.spm2 && as.spm2.total >= 24 && as.sheehan && as.sheehan.significantImpairment) {
+    insights.push('High functional sensory burden with Sheehan impairment suggests participation-focused accommodations at home/work/school.');
+  }
+  if (as.hsps && as.hsps.total >= 63 && as.gad7 && as.gad7.total >= 10) {
+    insights.push('High trait sensitivity with elevated anxiety may benefit from pacing, predictability, and arousal-lowering routines.');
+  }
   if (as.asrs?.suggestReferral && (d === 'sensationSeeking' || d === 'lowRegistration')) {
     insights.push('ASRS positive with sensation seeking/low registration — ADHD and sensory overlap common; consider combined assessment.');
   }
@@ -1415,6 +1531,22 @@ export function scoreStandardizedAssessments(
   if (assessments.includes('spq35') && standardizedResponses.spq35) {
     const r = scoreSpq35(standardizedResponses.spq35);
     if (r) result.spq35 = r;
+  }
+  if (assessments.includes('gsq30') && standardizedResponses.gsq30) {
+    const r = scoreGsq30(standardizedResponses.gsq30);
+    if (r) result.gsq30 = r;
+  }
+  if (assessments.includes('aasp') && standardizedResponses.aasp) {
+    const r = scoreAasp(standardizedResponses.aasp);
+    if (r) result.aasp = r;
+  }
+  if (assessments.includes('spm2') && standardizedResponses.spm2) {
+    const r = scoreSpm2(standardizedResponses.spm2);
+    if (r) result.spm2 = r;
+  }
+  if (assessments.includes('hsps') && standardizedResponses.hsps) {
+    const r = scoreHsps(standardizedResponses.hsps);
+    if (r) result.hsps = r;
   }
   if (assessments.includes('intero') && standardizedResponses.intero) {
     const r = scoreIntero(standardizedResponses.intero);

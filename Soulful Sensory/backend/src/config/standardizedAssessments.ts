@@ -258,6 +258,88 @@ export const OVERLOAD_QUESTIONS: StandardizedQuestion[] = [
   { id: 'overload_q5', questionText: 'I experience sensory overload at least weekly', scale: OVERLOAD_SCALE, min: 0, max: 4 },
 ];
 
+const GSQ30_SCALE = ['Never', 'Rarely', 'Sometimes', 'Often', 'Always'];
+export const GSQ30_QUESTIONS: StandardizedQuestion[] = [
+  { id: 'gsq30_q1', questionText: 'I am unusually bothered by background noise in busy places', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q2', questionText: 'I can miss important sounds unless they are very strong', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q3', questionText: 'Bright or flickering lights can quickly overwhelm me', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q4', questionText: 'I may not notice visual changes that others pick up quickly', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q5', questionText: 'Certain clothing textures feel unbearable to me', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q6', questionText: 'I may not notice minor injuries or physical discomfort right away', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q7', questionText: 'Strong smells can trigger stress or nausea for me', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q8', questionText: 'I may not notice subtle odors that others detect', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q9', questionText: 'Food textures can be more intense for me than for most people', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q10', questionText: 'I often need very strong flavor before I can taste it clearly', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q11', questionText: 'Light touch can feel distracting or painful', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q12', questionText: 'I may miss gentle touch unless it is repeated', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q13', questionText: 'Unexpected movement (e.g., elevators, escalators) can dysregulate me', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q14', questionText: 'I may not notice movement cues until they become strong', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q15', questionText: 'I feel overloaded in crowded social environments', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q16', questionText: 'I can seem disconnected from social sensory cues in groups', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q17', questionText: 'Multiple simultaneous sounds make it hard for me to function', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q18', questionText: 'I need stronger-than-average volume to register speech clearly', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q19', questionText: 'Busy visual scenes tire me quickly', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q20', questionText: 'I may overlook details in my environment unless prompted', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q21', questionText: 'I avoid some environments because of sensory overload risk', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q22', questionText: 'I can need very strong sensory input to stay alert', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q23', questionText: 'Sudden sensory changes can trigger shutdown or irritability', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q24', questionText: 'I may appear under-responsive until sensory intensity increases', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q25', questionText: 'After high sensory demand, I need significant recovery time', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q26', questionText: 'I often seek extra sensory input (movement, pressure, sound) to regulate', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q27', questionText: 'I am strongly affected by competing sensory channels', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q28', questionText: 'I can miss body cues (e.g., hunger, thirst, fatigue) until they are intense', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q29', questionText: 'Daily routines are influenced by trying to manage sensory load', scale: GSQ30_SCALE, min: 0, max: 4 },
+  { id: 'gsq30_q30', questionText: 'Sensory differences significantly affect my day-to-day functioning', scale: GSQ30_SCALE, min: 0, max: 4 },
+];
+
+const AASP_SCALE = ['Almost never', 'Seldom', 'Occasionally', 'Frequently', 'Almost always'];
+export const AASP_QUESTIONS: StandardizedQuestion[] = [
+  { id: 'aasp_q1', questionText: 'I miss subtle sensory cues unless they are obvious', scale: AASP_SCALE, min: 1, max: 5 },
+  { id: 'aasp_q2', questionText: 'I seek extra movement or activity to stay focused', scale: AASP_SCALE, min: 1, max: 5 },
+  { id: 'aasp_q3', questionText: 'I am easily distracted by sensory input around me', scale: AASP_SCALE, min: 1, max: 5 },
+  { id: 'aasp_q4', questionText: 'I avoid places likely to have intense sensory stimulation', scale: AASP_SCALE, min: 1, max: 5 },
+  { id: 'aasp_q5', questionText: 'I do not notice sensory discomfort until it becomes intense', scale: AASP_SCALE, min: 1, max: 5 },
+  { id: 'aasp_q6', questionText: 'I prefer strong sensory experiences (e.g., deep pressure, loud music, strong flavors)', scale: AASP_SCALE, min: 1, max: 5 },
+  { id: 'aasp_q7', questionText: 'I react strongly to unexpected sounds, light, or touch', scale: AASP_SCALE, min: 1, max: 5 },
+  { id: 'aasp_q8', questionText: 'I structure my day to reduce sensory demands', scale: AASP_SCALE, min: 1, max: 5 },
+  { id: 'aasp_q9', questionText: 'I need repeated cues to notice sensory information', scale: AASP_SCALE, min: 1, max: 5 },
+  { id: 'aasp_q10', questionText: 'I use sensory tools or routines to stay regulated', scale: AASP_SCALE, min: 1, max: 5 },
+  { id: 'aasp_q11', questionText: 'I feel overloaded faster than others in busy settings', scale: AASP_SCALE, min: 1, max: 5 },
+  { id: 'aasp_q12', questionText: 'I avoid activities mainly because of their sensory impact', scale: AASP_SCALE, min: 1, max: 5 },
+];
+
+const SPM2_SCALE = ['Never', 'Occasionally', 'Frequently', 'Always'];
+export const SPM2_QUESTIONS: StandardizedQuestion[] = [
+  { id: 'spm2_q1', questionText: 'Sensory input interferes with my participation in daily tasks', scale: SPM2_SCALE, min: 0, max: 3 },
+  { id: 'spm2_q2', questionText: 'I have difficulty filtering non-essential sensory information', scale: SPM2_SCALE, min: 0, max: 3 },
+  { id: 'spm2_q3', questionText: 'I avoid environments due to sensory discomfort', scale: SPM2_SCALE, min: 0, max: 3 },
+  { id: 'spm2_q4', questionText: 'My sensory responses affect social participation', scale: SPM2_SCALE, min: 0, max: 3 },
+  { id: 'spm2_q5', questionText: 'I need sensory supports to complete everyday routines', scale: SPM2_SCALE, min: 0, max: 3 },
+  { id: 'spm2_q6', questionText: 'Unexpected touch, sound, or movement disrupts my functioning', scale: SPM2_SCALE, min: 0, max: 3 },
+  { id: 'spm2_q7', questionText: 'I miss sensory information needed for planning actions', scale: SPM2_SCALE, min: 0, max: 3 },
+  { id: 'spm2_q8', questionText: 'I become dysregulated in multisensory settings', scale: SPM2_SCALE, min: 0, max: 3 },
+  { id: 'spm2_q9', questionText: 'Sensory issues affect my organization or task completion', scale: SPM2_SCALE, min: 0, max: 3 },
+  { id: 'spm2_q10', questionText: 'I rely on predictable environments to function well', scale: SPM2_SCALE, min: 0, max: 3 },
+  { id: 'spm2_q11', questionText: 'I need recovery breaks after sensory-heavy activities', scale: SPM2_SCALE, min: 0, max: 3 },
+  { id: 'spm2_q12', questionText: 'Sensory differences limit my independence in some situations', scale: SPM2_SCALE, min: 0, max: 3 },
+];
+
+const HSPS_SCALE = ['Strongly disagree', 'Disagree', 'Somewhat disagree', 'Neither agree nor disagree', 'Somewhat agree', 'Agree', 'Strongly agree'];
+export const HSPS_QUESTIONS: StandardizedQuestion[] = [
+  { id: 'hsps_q1', questionText: 'I notice subtle changes in my environment that others miss', scale: HSPS_SCALE, min: 1, max: 7 },
+  { id: 'hsps_q2', questionText: 'I become overwhelmed when too much happens at once', scale: HSPS_SCALE, min: 1, max: 7 },
+  { id: 'hsps_q3', questionText: 'Strong sensory experiences affect me deeply', scale: HSPS_SCALE, min: 1, max: 7 },
+  { id: 'hsps_q4', questionText: 'I need quiet recovery time after busy days', scale: HSPS_SCALE, min: 1, max: 7 },
+  { id: 'hsps_q5', questionText: 'I am deeply moved by art, music, or nature', scale: HSPS_SCALE, min: 1, max: 7 },
+  { id: 'hsps_q6', questionText: 'I am easily unsettled by loud noise or chaos', scale: HSPS_SCALE, min: 1, max: 7 },
+  { id: 'hsps_q7', questionText: 'I tend to think deeply before acting', scale: HSPS_SCALE, min: 1, max: 7 },
+  { id: 'hsps_q8', questionText: 'I pick up on others\' moods quickly', scale: HSPS_SCALE, min: 1, max: 7 },
+  { id: 'hsps_q9', questionText: 'Time pressure reduces my performance more than it seems to for others', scale: HSPS_SCALE, min: 1, max: 7 },
+  { id: 'hsps_q10', questionText: 'I startle easily with sudden changes', scale: HSPS_SCALE, min: 1, max: 7 },
+  { id: 'hsps_q11', questionText: 'I avoid violent or intensely arousing media', scale: HSPS_SCALE, min: 1, max: 7 },
+  { id: 'hsps_q12', questionText: 'My sensitivity influences major lifestyle choices', scale: HSPS_SCALE, min: 1, max: 7 },
+];
+
 // Interoception brief: 6 items, based on MAIA (body awareness, noticing sensations, emotional-body connection). 0-5 scale
 const INTERO_SCALE = ['Never', 'Rarely', 'Sometimes', 'Often', 'Very often', 'Always'];
 
@@ -446,6 +528,10 @@ export function getQuestionsForAssessment(assessmentId: string): StandardizedQue
     case 'spsq10': return SPSQ10_QUESTIONS;
     case 'overload': return OVERLOAD_QUESTIONS;
     case 'spq35': return SPQ35_QUESTIONS as StandardizedQuestion[];
+    case 'gsq30': return GSQ30_QUESTIONS;
+    case 'aasp': return AASP_QUESTIONS;
+    case 'spm2': return SPM2_QUESTIONS;
+    case 'hsps': return HSPS_QUESTIONS;
     case 'intero': return INTERO_QUESTIONS;
     case 'burnout': return BURNOUT_QUESTIONS;
     case 'asrs': return ASRS_QUESTIONS;

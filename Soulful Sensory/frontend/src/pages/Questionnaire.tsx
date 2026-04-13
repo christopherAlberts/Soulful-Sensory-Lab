@@ -93,9 +93,21 @@ interface Question {
 }
 
 type ImageChoiceOption = { label: string; imageUrl: string };
+type SliderConfig = { min: number; max: number; step: number; minLabel?: string; maxLabel?: string };
+type StructuredSelection = { selected?: number[]; ranking?: number[] };
 
-function resolveScaleType(q: Question): 'Likert' | 'FreeText' | 'ImageChoice' {
-  if (q.scaleType === 'FreeText' || q.scaleType === 'ImageChoice') return q.scaleType;
+function resolveScaleType(q: Question): 'Likert' | 'FreeText' | 'ImageChoice' | 'YesNo' | 'SingleChoice' | 'MultiSelect' | 'NumericSlider' | 'Ranking' {
+  if (
+    q.scaleType === 'FreeText' ||
+    q.scaleType === 'ImageChoice' ||
+    q.scaleType === 'YesNo' ||
+    q.scaleType === 'SingleChoice' ||
+    q.scaleType === 'MultiSelect' ||
+    q.scaleType === 'NumericSlider' ||
+    q.scaleType === 'Ranking'
+  ) {
+    return q.scaleType;
+  }
   return 'Likert';
 }
 
@@ -114,8 +126,70 @@ function parseImageChoiceOptions(scaleLabels?: string | null): ImageChoiceOption
   }
 }
 
+function parseStringOptions(scaleLabels?: string | null): string[] {
+  if (!scaleLabels) return [];
+  try {
+    const parsed = JSON.parse(scaleLabels) as unknown;
+    if (Array.isArray(parsed)) {
+      return parsed
+        .map((v) => (typeof v === 'string' ? v.trim() : ''))
+        .filter((v) => v.length > 0);
+    }
+    if (parsed && typeof parsed === 'object' && Array.isArray((parsed as { options?: unknown }).options)) {
+      return (parsed as { options: unknown[] }).options
+        .map((v) => (typeof v === 'string' ? v.trim() : ''))
+        .filter((v) => v.length > 0);
+    }
+  } catch {
+    return [];
+  }
+  return [];
+}
+
+function parseSliderConfig(scaleLabels?: string | null): SliderConfig {
+  if (!scaleLabels) return { min: 0, max: 10, step: 1 };
+  try {
+    const parsed = JSON.parse(scaleLabels) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { min: 0, max: 10, step: 1 };
+    const rec = parsed as Record<string, unknown>;
+    const minRaw = typeof rec.min === 'number' ? rec.min : Number(rec.min);
+    const maxRaw = typeof rec.max === 'number' ? rec.max : Number(rec.max);
+    const stepRaw = typeof rec.step === 'number' ? rec.step : Number(rec.step);
+    const min = Number.isFinite(minRaw) ? Math.round(minRaw) : 0;
+    const max = Number.isFinite(maxRaw) ? Math.round(maxRaw) : 10;
+    const step = Number.isFinite(stepRaw) && stepRaw > 0 ? Math.round(stepRaw) : 1;
+    return {
+      min,
+      max: max > min ? max : min + 1,
+      step: step > 0 ? step : 1,
+      minLabel: typeof rec.minLabel === 'string' ? rec.minLabel : '',
+      maxLabel: typeof rec.maxLabel === 'string' ? rec.maxLabel : '',
+    };
+  } catch {
+    return { min: 0, max: 10, step: 1 };
+  }
+}
+
+function parseStructuredSelection(raw: string): StructuredSelection {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const rec = parsed as Record<string, unknown>;
+    const selected = Array.isArray(rec.selected)
+      ? rec.selected.map((v) => Number(v)).filter((v) => Number.isInteger(v) && v > 0)
+      : undefined;
+    const ranking = Array.isArray(rec.ranking)
+      ? rec.ranking.map((v) => Number(v)).filter((v) => Number.isInteger(v) && v > 0)
+      : undefined;
+    return { selected, ranking };
+  } catch {
+    return {};
+  }
+}
+
 function shouldUseTextAnswer(q: Question): boolean {
-  return resolveScaleType(q) === 'FreeText' || !!q.allowFollowUp;
+  const scaleType = resolveScaleType(q);
+  return scaleType === 'FreeText' || scaleType === 'MultiSelect' || scaleType === 'Ranking' || !!q.allowFollowUp;
 }
 
 type ResumeHint =
@@ -531,6 +605,13 @@ export default function Questionnaire() {
     return () => window.clearTimeout(tmr);
   }, [responseId, loading, completed, buildDraftPayload]);
 
+  useEffect(() => {
+    if (currentSection !== 'sensory') return;
+    const q = allQuestions[currentIndex];
+    if (!q || !shouldUseTextAnswer(q)) return;
+    setFollowUpMap((prev) => (prev[q.id] === followUpText ? prev : { ...prev, [q.id]: followUpText }));
+  }, [currentSection, allQuestions, currentIndex, followUpText]);
+
   const goToResumeHint = useCallback(
     (hint: ResumeHint) => {
       const merged = applyResumeHint(
@@ -593,10 +674,27 @@ export default function Questionnaire() {
     const qId = q.id;
     const scaleType = resolveScaleType(q);
     const isFreeText = scaleType === 'FreeText';
+    const isYesNo = scaleType === 'YesNo';
+    const isSingleChoice = scaleType === 'SingleChoice';
+    const isMultiSelect = scaleType === 'MultiSelect';
+    const isNumericSlider = scaleType === 'NumericSlider';
+    const isRanking = scaleType === 'Ranking';
+    const sliderConfig = parseSliderConfig(q.scaleLabels);
     const textAnswer = followUpText.trim();
+    const parsedStructured = parseStructuredSelection(followUpText);
+    const selectedValues = Array.from(new Set((parsedStructured.selected || []).map((n) => Number(n)).filter((n) => Number.isInteger(n) && n > 0))).sort((a, b) => a - b);
+    const rankingValues = Array.from(new Set((parsedStructured.ranking || []).map((n) => Number(n)).filter((n) => Number.isInteger(n) && n > 0)));
     const hint: ResumeHint = { phase: 'sensory', questionId: qId };
     const isFlaggedHere = flaggedForReview.some((h) => resumeHintKey(h) === resumeHintKey(hint));
-    const hasAnswer = isFreeText ? textAnswer.length > 0 : response !== null;
+    const hasAnswer = isFreeText
+      ? textAnswer.length > 0
+      : isMultiSelect
+        ? selectedValues.length > 0
+        : isRanking
+          ? rankingValues.length > 0
+          : isNumericSlider
+            ? true
+          : response !== null;
     if (!hasAnswer) {
       if (!isFlaggedHere) return;
       setSubmitting(true);
@@ -617,7 +715,29 @@ export default function Questionnaire() {
       }
       return;
     }
-    const numericResponse = isFreeText ? 1 : (response as number);
+    let numericResponse = isFreeText ? 1 : (response as number);
+    let outboundFollowUpText: string | undefined =
+      isFreeText ? textAnswer : q.allowFollowUp ? followUpText : undefined;
+    if (isYesNo) {
+      numericResponse = response === 5 ? 5 : 1;
+      outboundFollowUpText = undefined;
+    } else if (isSingleChoice) {
+      outboundFollowUpText = undefined;
+    } else if (isMultiSelect) {
+      numericResponse = selectedValues.length;
+      outboundFollowUpText = JSON.stringify({ selected: selectedValues });
+    } else if (isNumericSlider) {
+      numericResponse = response ?? sliderConfig.min;
+      outboundFollowUpText = undefined;
+    } else if (isRanking) {
+      const options = parseStringOptions(q.scaleLabels);
+      if (rankingValues.length !== options.length) {
+        setError('Please rank all options before continuing');
+        return;
+      }
+      numericResponse = rankingValues[0];
+      outboundFollowUpText = JSON.stringify({ ranking: rankingValues });
+    }
     setSubmitting(true);
     try {
       await api(`/questionnaire/${responseId}/answer`, {
@@ -625,12 +745,22 @@ export default function Questionnaire() {
         body: JSON.stringify({
           questionId: qId,
           response: numericResponse,
-          followUpText: isFreeText ? textAnswer : q.allowFollowUp ? followUpText : undefined,
+          followUpText: outboundFollowUpText,
         }),
       });
       setAnsweredMap((m) => ({ ...m, [qId]: numericResponse }));
-      if (isFreeText || q.allowFollowUp) {
-        setFollowUpMap((m) => ({ ...m, [qId]: isFreeText ? textAnswer : followUpText }));
+      if (isFreeText || q.allowFollowUp || isMultiSelect || isRanking) {
+        setFollowUpMap((m) => ({
+          ...m,
+          [qId]:
+            isMultiSelect
+              ? JSON.stringify({ selected: selectedValues })
+              : isRanking
+                ? JSON.stringify({ ranking: rankingValues })
+                : isFreeText
+                  ? textAnswer
+                  : followUpText,
+        }));
       }
       if (currentIndex + 1 >= allQuestions.length) {
         advanceToNextSection();
@@ -1265,6 +1395,11 @@ export default function Questionnaire() {
   const scaleType = resolveScaleType(q);
   const isFreeText = scaleType === 'FreeText';
   const isImageChoice = scaleType === 'ImageChoice';
+  const isYesNo = scaleType === 'YesNo';
+  const isSingleChoice = scaleType === 'SingleChoice';
+  const isMultiSelect = scaleType === 'MultiSelect';
+  const isNumericSlider = scaleType === 'NumericSlider';
+  const isRanking = scaleType === 'Ranking';
   const hintSensory: ResumeHint = { phase: 'sensory', questionId: q.id };
   const isFlaggedSensory = flaggedForReview.some((h) => resumeHintKey(h) === resumeHintKey(hintSensory));
   const prevQ = currentIndex > 0 ? allQuestions[currentIndex - 1] : null;
@@ -1273,6 +1408,11 @@ export default function Questionnaire() {
   const scaleLabels =
     SENSORY_SCALE_PRESET_LABELS[q.scalePreset || 'LIKERT'] ?? SENSORY_SCALE_PRESET_LABELS.LIKERT;
   const imageOptions = parseImageChoiceOptions(q.scaleLabels);
+  const textOptions = parseStringOptions(q.scaleLabels);
+  const slider = parseSliderConfig(q.scaleLabels);
+  const parsedStructured = parseStructuredSelection(followUpText);
+  const multiSelected = Array.from(new Set((parsedStructured.selected || []).map((n) => Number(n)).filter((n) => Number.isInteger(n) && n > 0))).sort((a, b) => a - b);
+  const rankingOrder = Array.from(new Set((parsedStructured.ranking || []).map((n) => Number(n)).filter((n) => Number.isInteger(n) && n > 0)));
   const options = q.allowNotApplicable ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5];
 
   return (
@@ -1387,6 +1527,132 @@ export default function Questionnaire() {
               );
             })}
           </div>
+        ) : isYesNo ? (
+          <div className={styles.scale}>
+            {[
+              { label: 'No', value: 1 },
+              { label: 'Yes', value: 5 },
+            ].map((opt) => (
+              <label key={opt.label} className={styles.option}>
+                <input
+                  type="radio"
+                  name="response"
+                  value={opt.value}
+                  checked={scaleOptionChecked(response, opt.value)}
+                  onChange={() => setResponse(opt.value)}
+                />
+                <span className={styles.optionNum}>{opt.value}</span>
+                <span className={styles.optionLabel}>{opt.label}</span>
+              </label>
+            ))}
+          </div>
+        ) : isSingleChoice ? (
+          <div className={styles.scale}>
+            {(textOptions.length ? textOptions : ['Option 1', 'Option 2']).map((label, idx) => {
+              const v = idx + 1;
+              return (
+                <label key={`${label}-${v}`} className={styles.option}>
+                  <input
+                    type="radio"
+                    name="response"
+                    value={v}
+                    checked={scaleOptionChecked(response, v)}
+                    onChange={() => setResponse(v)}
+                  />
+                  <span className={styles.optionNum}>{v}</span>
+                  <span className={styles.optionLabel}>{label}</span>
+                </label>
+              );
+            })}
+          </div>
+        ) : isMultiSelect ? (
+          <div className={styles.scale}>
+            {(textOptions.length ? textOptions : ['Option 1', 'Option 2']).map((label, idx) => {
+              const v = idx + 1;
+              const checked = multiSelected.includes(v);
+              return (
+                <label key={`${label}-${v}`} className={styles.option}>
+                  <input
+                    type="checkbox"
+                    name={`response-${v}`}
+                    value={v}
+                    checked={checked}
+                    onChange={() => {
+                      const next = checked
+                        ? multiSelected.filter((n) => n !== v)
+                        : [...multiSelected, v].sort((a, b) => a - b);
+                      setFollowUpText(JSON.stringify({ selected: next }));
+                    }}
+                  />
+                  <span className={styles.optionNum}>{v}</span>
+                  <span className={styles.optionLabel}>{label}</span>
+                </label>
+              );
+            })}
+          </div>
+        ) : isNumericSlider ? (
+          <div className={styles.followUp}>
+            <label htmlFor="numericSlider">
+              Select a value: <strong>{response ?? slider.min}</strong>
+            </label>
+            <input
+              id="numericSlider"
+              type="range"
+              min={slider.min}
+              max={slider.max}
+              step={slider.step}
+              value={response ?? slider.min}
+              onChange={(e) => setResponse(Number(e.target.value))}
+              className={styles.followUpInput}
+            />
+            <p className={styles.helpText}>
+              <strong>{slider.min}</strong> {slider.minLabel || ''} - <strong>{slider.max}</strong> {slider.maxLabel || ''}
+            </p>
+          </div>
+        ) : isRanking ? (
+          <div className={styles.scale}>
+            {(textOptions.length ? textOptions : ['Option 1', 'Option 2', 'Option 3']).map((label, idx) => {
+              const id = idx + 1;
+              const currentRank = rankingOrder.indexOf(id);
+              return (
+                <div key={`${label}-${id}`} className={styles.option}>
+                  <span className={styles.optionNum}>{currentRank >= 0 ? currentRank + 1 : '-'}</span>
+                  <span className={styles.optionLabel}>{label}</span>
+                  <div className={styles.imageOptionActions}>
+                    <button
+                      type="button"
+                      className={styles.smallBtn}
+                      onClick={() => {
+                        if (rankingOrder.includes(id)) return;
+                        setFollowUpText(JSON.stringify({ ranking: [...rankingOrder, id] }));
+                      }}
+                    >
+                      Rank next
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.smallBtn}
+                      onClick={() => {
+                        if (!rankingOrder.includes(id)) return;
+                        setFollowUpText(JSON.stringify({ ranking: rankingOrder.filter((v) => v !== id) }));
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+            {rankingOrder.length > 0 ? (
+              <button
+                type="button"
+                className={styles.smallBtn}
+                onClick={() => setFollowUpText('')}
+              >
+                Clear ranking
+              </button>
+            ) : null}
+          </div>
         ) : (
           <>
             <div className={styles.scale}>
@@ -1473,7 +1739,15 @@ export default function Questionnaire() {
             ) : null}
             <button
               onClick={submitAnswer}
-              disabled={((isFreeText ? followUpText.trim().length === 0 : response === null) && !isFlaggedSensory) || submitting}
+              disabled={((isFreeText
+                ? followUpText.trim().length === 0
+                : isMultiSelect
+                  ? multiSelected.length === 0
+                  : isRanking
+                    ? rankingOrder.length === 0
+                    : isNumericSlider
+                      ? false
+                    : response === null) && !isFlaggedSensory) || submitting}
               className={styles.primary}
             >
               {submitting

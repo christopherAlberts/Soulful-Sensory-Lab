@@ -62,7 +62,13 @@ const RESPONSE_FORMAT_OPTIONS = [
   { value: 'Likert', label: 'Scale preset (1-5)' },
   { value: 'FreeText', label: 'Free text answer' },
   { value: 'ImageChoice', label: 'Choose between pictures' },
+  { value: 'YesNo', label: 'Yes / No' },
+  { value: 'SingleChoice', label: 'Single choice (radio options)' },
+  { value: 'MultiSelect', label: 'Multi-select (checkboxes)' },
+  { value: 'NumericSlider', label: 'Numeric slider' },
+  { value: 'Ranking', label: 'Ranking (order preferences)' },
 ] as const;
+type ResponseFormatValue = (typeof RESPONSE_FORMAT_OPTIONS)[number]['value'];
 const BRANCH_OPERATORS = [
   { value: 'gte', label: '≥ (greater or equal)' },
   { value: 'lte', label: '≤ (less or equal)' },
@@ -82,6 +88,14 @@ const QUESTION_ORDER_OPTIONS = [
     listLabel: 'Random order (assessment sections shuffled)',
   },
 ];
+
+const CLINICAL_STYLE_OPTIONS = [
+  { value: 'balanced', label: 'Balanced' },
+  { value: 'professional', label: 'Professional' },
+  { value: 'conservative', label: 'Conservative' },
+  { value: 'strengths_based', label: 'Strengths-based' },
+  { value: 'plain_language', label: 'Plain language' },
+] as const;
 
 interface Question {
   id: string;
@@ -112,6 +126,14 @@ type ImageChoiceOption = {
   meaning: string;
   category?: string;
   scoringType?: string;
+};
+
+type SliderConfig = {
+  min: number;
+  max: number;
+  step: number;
+  minLabel?: string;
+  maxLabel?: string;
 };
 
 function makeImageChoiceOption(partial: Partial<ImageChoiceOption> = {}): ImageChoiceOption {
@@ -150,6 +172,52 @@ function parseImageChoiceOptions(scaleLabels?: string | null): ImageChoiceOption
       .filter((row) => row.label.length > 0 && row.imageUrl.length > 0);
   } catch {
     return [];
+  }
+}
+
+function parseStringOptions(scaleLabels?: string | null): string[] {
+  if (!scaleLabels) return [];
+  try {
+    const parsed = JSON.parse(scaleLabels) as unknown;
+    if (Array.isArray(parsed)) {
+      return parsed
+        .map((v) => (typeof v === 'string' ? v.trim() : ''))
+        .filter((v) => v.length > 0);
+    }
+    if (parsed && typeof parsed === 'object' && Array.isArray((parsed as { options?: unknown }).options)) {
+      return (parsed as { options: unknown[] }).options
+        .map((v) => (typeof v === 'string' ? v.trim() : ''))
+        .filter((v) => v.length > 0);
+    }
+  } catch {
+    return [];
+  }
+  return [];
+}
+
+function parseSliderConfig(scaleLabels?: string | null): SliderConfig {
+  if (!scaleLabels) return { min: 0, max: 10, step: 1 };
+  try {
+    const parsed = JSON.parse(scaleLabels) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { min: 0, max: 10, step: 1 };
+    }
+    const rec = parsed as Record<string, unknown>;
+    const minRaw = typeof rec.min === 'number' ? rec.min : Number(rec.min);
+    const maxRaw = typeof rec.max === 'number' ? rec.max : Number(rec.max);
+    const stepRaw = typeof rec.step === 'number' ? rec.step : Number(rec.step);
+    const min = Number.isFinite(minRaw) ? Math.round(minRaw) : 0;
+    const max = Number.isFinite(maxRaw) ? Math.round(maxRaw) : 10;
+    const step = Number.isFinite(stepRaw) && stepRaw > 0 ? Math.round(stepRaw) : 1;
+    return {
+      min,
+      max: max > min ? max : min + 1,
+      step: step > 0 ? step : 1,
+      minLabel: typeof rec.minLabel === 'string' ? rec.minLabel : '',
+      maxLabel: typeof rec.maxLabel === 'string' ? rec.maxLabel : '',
+    };
+  } catch {
+    return { min: 0, max: 10, step: 1 };
   }
 }
 
@@ -388,6 +456,12 @@ export default function AdminDashboard() {
   const [imageOptionScoringTypeDraft, setImageOptionScoringTypeDraft] = useState('SENSITIVE');
   const [imageOptionFileDraft, setImageOptionFileDraft] = useState<File | null>(null);
   const [imageUploading, setImageUploading] = useState(false);
+  const [customOptionsDraft, setCustomOptionsDraft] = useState('');
+  const [sliderMinDraft, setSliderMinDraft] = useState('0');
+  const [sliderMaxDraft, setSliderMaxDraft] = useState('10');
+  const [sliderStepDraft, setSliderStepDraft] = useState('1');
+  const [sliderMinLabelDraft, setSliderMinLabelDraft] = useState('');
+  const [sliderMaxLabelDraft, setSliderMaxLabelDraft] = useState('');
   const [questionModalOpen, setQuestionModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<
     'overview' | 'settings' | 'users' | 'codes' | 'todos' | 'questionnaire' | 'demoTest'
@@ -429,6 +503,7 @@ export default function AdminDashboard() {
   const [todoMessages, setTodoMessages] = useState<Record<string, AdminTodoMessage[]>>({});
   const [todoChatLoading, setTodoChatLoading] = useState<Record<string, boolean>>({});
   const [todoChatDraft, setTodoChatDraft] = useState<Record<string, string>>({});
+  const [todoDeletingMessageIds, setTodoDeletingMessageIds] = useState<Record<string, boolean>>({});
   const todoChatThreadRef = useRef<HTMLDivElement | null>(null);
   const [patientsList, setPatientsList] = useState<AdminPatientAccount[] | null>(null);
   const [patientsLoading, setPatientsLoading] = useState(false);
@@ -893,7 +968,7 @@ export default function AdminDashboard() {
     e.preventDefault();
     try {
       const draft = editingQuestion ?? newQuestion;
-      const scaleType = draft.scaleType ?? 'Likert';
+      const scaleType = (draft.scaleType ?? 'Likert') as ResponseFormatValue;
       let normalizedScaleLabels: string | null = null;
       if (scaleType === 'ImageChoice') {
         if (imageChoiceOptions.length < 2) {
@@ -915,6 +990,35 @@ export default function AdminDashboard() {
             scoringType: opt.scoringType || draft.scoringType,
           }))
         );
+      } else if (scaleType === 'SingleChoice' || scaleType === 'MultiSelect' || scaleType === 'Ranking') {
+        const options = customOptionsDraft
+          .split(/[\n,;]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (options.length < 2) {
+          setToast({ message: 'Add at least 2 options for this response format.', type: 'error' });
+          return;
+        }
+        normalizedScaleLabels = JSON.stringify(options);
+      } else if (scaleType === 'NumericSlider') {
+        const min = Number(sliderMinDraft);
+        const max = Number(sliderMaxDraft);
+        const step = Number(sliderStepDraft);
+        if (!Number.isInteger(min) || !Number.isInteger(max) || !Number.isInteger(step) || step <= 0) {
+          setToast({ message: 'Slider min/max/step must be whole numbers, and step must be > 0.', type: 'error' });
+          return;
+        }
+        if (max <= min) {
+          setToast({ message: 'Slider max must be greater than min.', type: 'error' });
+          return;
+        }
+        normalizedScaleLabels = JSON.stringify({
+          min,
+          max,
+          step,
+          minLabel: sliderMinLabelDraft.trim() || undefined,
+          maxLabel: sliderMaxLabelDraft.trim() || undefined,
+        });
       }
       const payload = {
         ...draft,
@@ -943,6 +1047,12 @@ export default function AdminDashboard() {
         setImageChoiceOptions([]);
         setImageOptionScoreDraft('3');
         setImageOptionMeaningDraft('');
+        setCustomOptionsDraft('');
+        setSliderMinDraft('0');
+        setSliderMaxDraft('10');
+        setSliderStepDraft('1');
+        setSliderMinLabelDraft('');
+        setSliderMaxLabelDraft('');
         setQuestionModalOpen(false);
       }
       loadQuestions();
@@ -1192,8 +1302,8 @@ export default function AdminDashboard() {
   };
 
   const sendTodoChatMessage = async (todoId: string) => {
-    const text = (todoChatDraft[todoId] || '').trim();
-    if (!text) return;
+    const text = todoChatDraft[todoId] || '';
+    if (!text.trim()) return;
     try {
       const msg = await api<AdminTodoMessage>(`/staff/todos/${todoId}/messages`, {
         method: 'POST',
@@ -1203,6 +1313,26 @@ export default function AdminDashboard() {
       setTodoChatDraft((d) => ({ ...d, [todoId]: '' }));
     } catch (err: any) {
       setToast({ message: err.message || 'Could not send message', type: 'error' });
+    }
+  };
+
+  const deleteTodoChatMessage = async (todoId: string, messageId: string) => {
+    if (todoDeletingMessageIds[messageId]) return;
+    try {
+      setTodoDeletingMessageIds((current) => ({ ...current, [messageId]: true }));
+      await api(`/staff/todos/${todoId}/messages/${messageId}`, { method: 'DELETE' });
+      setTodoMessages((current) => ({
+        ...current,
+        [todoId]: (current[todoId] || []).filter((message) => message.id !== messageId),
+      }));
+    } catch (err: any) {
+      setToast({ message: err.message || 'Could not delete message', type: 'error' });
+    } finally {
+      setTodoDeletingMessageIds((current) => {
+        const next = { ...current };
+        delete next[messageId];
+        return next;
+      });
     }
   };
 
@@ -1780,59 +1910,79 @@ export default function AdminDashboard() {
           <section className={styles.card}>
             <h2>Settings</h2>
             <div className={styles.settings}>
-              <label>
-                Payments enabled
-                <select
-                  value={settings.payments_enabled ?? 'true'}
-                  onChange={(e) => updateSetting('payments_enabled', e.target.value)}
-                >
-                  <option value="true">Yes</option>
-                  <option value="false">No</option>
-                </select>
-              </label>
-              <label>
-                Payment currency
-                <select
-                  value={(settings.payment_currency ?? DEFAULT_PAYMENT_CURRENCY).toLowerCase()}
-                  onChange={(e) => updateSetting('payment_currency', e.target.value)}
-                >
-                  {PAYMENT_CURRENCY_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Default price (in payment currency)
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={
-                    defaultPriceMajorDraft ??
-                    majorAmountStringFromCents(settings.default_price_cents, DEFAULT_PRICE_CENTS_DISPLAY)
-                  }
-                  onChange={(e) => setDefaultPriceMajorDraft(e.target.value)}
-                  onBlur={() => {
-                    const baseline = majorAmountStringFromCents(
-                      settings.default_price_cents,
-                      DEFAULT_PRICE_CENTS_DISPLAY,
-                    );
-                    const raw = (defaultPriceMajorDraft ?? baseline).trim();
-                    const cents = majorAmountStringToCents(raw);
-                    setDefaultPriceMajorDraft(null);
-                    if (cents === null) {
-                      setToast({ message: 'Enter a valid price (e.g. 299.99)', type: 'error' });
-                      return;
+              <div className={styles.settingsSection}>
+                <h3 className={styles.settingsSectionTitle}>General</h3>
+                <label>
+                  Payments enabled
+                  <select
+                    value={settings.payments_enabled ?? 'true'}
+                    onChange={(e) => updateSetting('payments_enabled', e.target.value)}
+                  >
+                    <option value="true">Yes</option>
+                    <option value="false">No</option>
+                  </select>
+                </label>
+                <label>
+                  Payment currency
+                  <select
+                    value={(settings.payment_currency ?? DEFAULT_PAYMENT_CURRENCY).toLowerCase()}
+                    onChange={(e) => updateSetting('payment_currency', e.target.value)}
+                  >
+                    {PAYMENT_CURRENCY_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Default price (in payment currency)
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={
+                      defaultPriceMajorDraft ??
+                      majorAmountStringFromCents(settings.default_price_cents, DEFAULT_PRICE_CENTS_DISPLAY)
                     }
-                    void updateSetting('default_price_cents', String(cents));
-                  }}
-                />
-                <span className={styles.settingsPriceHint}>
-                  {formatMoneyFromCents(settings.default_price_cents, settings.payment_currency)} per checkout unit
-                </span>
-              </label>
+                    onChange={(e) => setDefaultPriceMajorDraft(e.target.value)}
+                    onBlur={() => {
+                      const baseline = majorAmountStringFromCents(
+                        settings.default_price_cents,
+                        DEFAULT_PRICE_CENTS_DISPLAY,
+                      );
+                      const raw = (defaultPriceMajorDraft ?? baseline).trim();
+                      const cents = majorAmountStringToCents(raw);
+                      setDefaultPriceMajorDraft(null);
+                      if (cents === null) {
+                        setToast({ message: 'Enter a valid price (e.g. 299.99)', type: 'error' });
+                        return;
+                      }
+                      void updateSetting('default_price_cents', String(cents));
+                    }}
+                  />
+                  <span className={styles.settingsPriceHint}>
+                    {formatMoneyFromCents(settings.default_price_cents, settings.payment_currency)} per checkout unit
+                  </span>
+                </label>
+              </div>
+
+              <div className={styles.settingsSection}>
+                <h3 className={styles.settingsSectionTitle}>Report</h3>
+                <label>
+                  Clinical wording style
+                  <select
+                    value={settings.clinical_style ?? 'balanced'}
+                    onChange={(e) => updateSetting('clinical_style', e.target.value)}
+                  >
+                    {CLINICAL_STYLE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
             </div>
           </section>
         </div>
@@ -2119,15 +2269,28 @@ export default function AdminDashboard() {
                                   </span>
                                 ) : null}
                                 <p className={styles.todoChatText}>{m.content}</p>
-                                <span className={styles.todoChatTime}>{formatChatTime(m.createdAt)}</span>
+                                <div className={styles.todoChatMetaRow}>
+                                  <span className={styles.todoChatTime}>{formatChatTime(m.createdAt)}</span>
+                                  {mine ? (
+                                    <button
+                                      type="button"
+                                      className={styles.todoChatDeleteBtn}
+                                      onClick={() => void deleteTodoChatMessage(todoDetailId!, m.id)}
+                                      disabled={!!todoDeletingMessageIds[m.id]}
+                                      aria-label="Delete message"
+                                      title="Delete message"
+                                    >
+                                      Delete
+                                    </button>
+                                  ) : null}
+                                </div>
                               </div>
                             </div>
                           );
                         })}
                       </div>
                       <div className={styles.todoChatComposer}>
-                        <input
-                          type="text"
+                        <textarea
                           className={styles.todoChatInput}
                           placeholder="Type a message…"
                           value={todoChatDraft[todoDetailId!] || ''}
@@ -2138,11 +2301,12 @@ export default function AdminDashboard() {
                             }))
                           }
                           onKeyDown={(e) => {
-                            if (e.key === 'Enter' && !e.shiftKey) {
+                            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                               e.preventDefault();
                               void sendTodoChatMessage(todoDetailId!);
                             }
                           }}
+                          rows={2}
                         />
                         <button
                           type="button"
@@ -2384,6 +2548,12 @@ export default function AdminDashboard() {
                   setImageOptionCategoryDraft('VISUAL');
                   setImageOptionScoringTypeDraft('SENSITIVE');
                   setImageOptionFileDraft(null);
+                  setCustomOptionsDraft('');
+                  setSliderMinDraft('0');
+                  setSliderMaxDraft('10');
+                  setSliderStepDraft('1');
+                  setSliderMinLabelDraft('');
+                  setSliderMaxLabelDraft('');
                   setQuestionModalOpen(true);
                 }}
                 className={styles.addQuestionBtn}
@@ -2405,6 +2575,12 @@ export default function AdminDashboard() {
                 setImageOptionCategoryDraft('VISUAL');
                 setImageOptionScoringTypeDraft('SENSITIVE');
                 setImageOptionFileDraft(null);
+                setCustomOptionsDraft('');
+                setSliderMinDraft('0');
+                setSliderMaxDraft('10');
+                setSliderStepDraft('1');
+                setSliderMinLabelDraft('');
+                setSliderMaxLabelDraft('');
               }}
               title={editingQuestion ? 'Edit Question' : 'Add Question'}
               wide
@@ -2459,7 +2635,10 @@ export default function AdminDashboard() {
                     <select
                       value={editingQuestion?.scaleType ?? newQuestion.scaleType}
                       onChange={(e) => {
-                        const nextType = e.target.value;
+                        const nextType = e.target.value as ResponseFormatValue;
+                        if (nextType !== 'ImageChoice') {
+                          setImageChoiceOptions([]);
+                        }
                         if (editingQuestion) {
                           setEditingQuestion((q) =>
                             q
@@ -2781,6 +2960,72 @@ export default function AdminDashboard() {
                     </div>
                   </>
                 )}
+                {((editingQuestion?.scaleType ?? newQuestion.scaleType) === 'SingleChoice' ||
+                  (editingQuestion?.scaleType ?? newQuestion.scaleType) === 'MultiSelect' ||
+                  (editingQuestion?.scaleType ?? newQuestion.scaleType) === 'Ranking') && (
+                  <div className={styles.formGroup}>
+                    <label>Options (one per line, or comma separated)</label>
+                    <textarea
+                      rows={5}
+                      value={customOptionsDraft}
+                      onChange={(e) => setCustomOptionsDraft(e.target.value)}
+                      placeholder={'Option 1\nOption 2\nOption 3'}
+                    />
+                    <p className={styles.hint}>Add at least 2 options. These labels are shown to patients.</p>
+                  </div>
+                )}
+                {(editingQuestion?.scaleType ?? newQuestion.scaleType) === 'NumericSlider' && (
+                  <>
+                    <div className={styles.formRow}>
+                      <div className={styles.formGroup}>
+                        <label>Slider min</label>
+                        <input
+                          type="number"
+                          step={1}
+                          value={sliderMinDraft}
+                          onChange={(e) => setSliderMinDraft(e.target.value)}
+                        />
+                      </div>
+                      <div className={styles.formGroup}>
+                        <label>Slider max</label>
+                        <input
+                          type="number"
+                          step={1}
+                          value={sliderMaxDraft}
+                          onChange={(e) => setSliderMaxDraft(e.target.value)}
+                        />
+                      </div>
+                      <div className={styles.formGroup}>
+                        <label>Slider step</label>
+                        <input
+                          type="number"
+                          min={1}
+                          step={1}
+                          value={sliderStepDraft}
+                          onChange={(e) => setSliderStepDraft(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <div className={styles.formRow}>
+                      <div className={styles.formGroup}>
+                        <label>Min label <span className={styles.optional}>(optional)</span></label>
+                        <input
+                          value={sliderMinLabelDraft}
+                          onChange={(e) => setSliderMinLabelDraft(e.target.value)}
+                          placeholder="e.g. No pain"
+                        />
+                      </div>
+                      <div className={styles.formGroup}>
+                        <label>Max label <span className={styles.optional}>(optional)</span></label>
+                        <input
+                          value={sliderMaxLabelDraft}
+                          onChange={(e) => setSliderMaxLabelDraft(e.target.value)}
+                          placeholder="e.g. Worst pain"
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
                 <div className={styles.advancedSection}>
                   <h4>Branching (optional)</h4>
                   <p className={styles.hint}>Show this question only when another question meets a condition.</p>
@@ -2882,7 +3127,24 @@ export default function AdminDashboard() {
                                 }))
                               )
                             : null)
-                        : null
+                        : (editingQuestion?.scaleType ?? newQuestion.scaleType) === 'SingleChoice' ||
+                          (editingQuestion?.scaleType ?? newQuestion.scaleType) === 'MultiSelect' ||
+                          (editingQuestion?.scaleType ?? newQuestion.scaleType) === 'Ranking'
+                          ? JSON.stringify(
+                              customOptionsDraft
+                                .split(/[\n,;]+/)
+                                .map((s) => s.trim())
+                                .filter(Boolean)
+                            )
+                          : (editingQuestion?.scaleType ?? newQuestion.scaleType) === 'NumericSlider'
+                            ? JSON.stringify({
+                                min: Number(sliderMinDraft) || 0,
+                                max: Number(sliderMaxDraft) || 10,
+                                step: Number(sliderStepDraft) || 1,
+                                minLabel: sliderMinLabelDraft.trim() || undefined,
+                                maxLabel: sliderMaxLabelDraft.trim() || undefined,
+                              })
+                            : null
                     }
                     allowNotApplicable={
                       (editingQuestion?.scaleType ?? newQuestion.scaleType) === 'Likert'
@@ -2911,6 +3173,12 @@ export default function AdminDashboard() {
                       setImageOptionCategoryDraft('VISUAL');
                       setImageOptionScoringTypeDraft('SENSITIVE');
                       setImageOptionFileDraft(null);
+                      setCustomOptionsDraft('');
+                      setSliderMinDraft('0');
+                      setSliderMaxDraft('10');
+                      setSliderStepDraft('1');
+                      setSliderMinLabelDraft('');
+                      setSliderMaxLabelDraft('');
                     }}
                     className={styles.cancelBtn}
                   >
@@ -2962,6 +3230,25 @@ export default function AdminDashboard() {
                                 onClick={() => {
                                   setEditingQuestion(q);
                                   setImageChoiceOptions(q.scaleType === 'ImageChoice' ? parseImageChoiceOptions(q.scaleLabels) : []);
+                                  if (q.scaleType === 'SingleChoice' || q.scaleType === 'MultiSelect' || q.scaleType === 'Ranking') {
+                                    setCustomOptionsDraft(parseStringOptions(q.scaleLabels).join('\n'));
+                                  } else {
+                                    setCustomOptionsDraft('');
+                                  }
+                                  if (q.scaleType === 'NumericSlider') {
+                                    const slider = parseSliderConfig(q.scaleLabels);
+                                    setSliderMinDraft(String(slider.min));
+                                    setSliderMaxDraft(String(slider.max));
+                                    setSliderStepDraft(String(slider.step));
+                                    setSliderMinLabelDraft(slider.minLabel || '');
+                                    setSliderMaxLabelDraft(slider.maxLabel || '');
+                                  } else {
+                                    setSliderMinDraft('0');
+                                    setSliderMaxDraft('10');
+                                    setSliderStepDraft('1');
+                                    setSliderMinLabelDraft('');
+                                    setSliderMaxLabelDraft('');
+                                  }
                                   setImageOptionScoreDraft('3');
                                   setImageOptionMeaningDraft('');
                                   setImageOptionCategoryDraft(q.category);

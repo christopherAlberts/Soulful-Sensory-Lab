@@ -7,7 +7,7 @@ import { scoreStandardizedAssessments, computeSensoryMentalHealthCorrelation } f
 import { parseAssessmentsJson, includesAssessment, parseSectionOrderJson } from '../config/assessments';
 import { getQuestionsForAssessment } from '../config/standardizedAssessments';
 
-const STANDARDIZED_IDS = ['phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'ace', 'aq10', 'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'spq35', 'intero', 'burnout', 'asrs', 'tas20', 'ders16', 'minispin', 'asq', 'sheehan', 'dest', 'epworth', 'bps', 'rrs10', 'swls', 'dass21', 'scoff', 'auditc', 'cage', 'stopbang', 'cesd20', 'tipi', 'pcptsd5', 'audit10', 'minipip20', 'phq15', 'pss10'] as const;
+const STANDARDIZED_IDS = ['phq9', 'gad7', 'pss4', 'who5', 'k10', 'cdrisc10', 'rosenberg', 'ace', 'aq10', 'isi', 'phq2', 'gad2', 'catq', 'raads14', 'spsq10', 'overload', 'spq35', 'gsq30', 'aasp', 'spm2', 'hsps', 'intero', 'burnout', 'asrs', 'tas20', 'ders16', 'minispin', 'asq', 'sheehan', 'dest', 'epworth', 'bps', 'rrs10', 'swls', 'dass21', 'scoff', 'auditc', 'cage', 'stopbang', 'cesd20', 'tipi', 'pcptsd5', 'audit10', 'minipip20', 'phq15', 'pss10'] as const;
 const SENSORY_CATEGORIES = Object.values(SensoryCategory);
 const SCORING_TYPES = Object.values(ScoringType);
 
@@ -50,6 +50,59 @@ function parseImageChoiceOptions(raw: string | null): {
   } catch {
     return [];
   }
+}
+
+function parseStringOptions(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (Array.isArray(parsed)) {
+      return parsed
+        .map((v) => (typeof v === 'string' ? v.trim() : ''))
+        .filter((v) => v.length > 0);
+    }
+    if (parsed && typeof parsed === 'object' && Array.isArray((parsed as { options?: unknown }).options)) {
+      return (parsed as { options: unknown[] }).options
+        .map((v) => (typeof v === 'string' ? v.trim() : ''))
+        .filter((v) => v.length > 0);
+    }
+  } catch {
+    return [];
+  }
+  return [];
+}
+
+function parseSliderConfig(raw: string | null): { min: number; max: number; step: number } {
+  if (!raw) return { min: 0, max: 10, step: 1 };
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { min: 0, max: 10, step: 1 };
+    }
+    const rec = parsed as Record<string, unknown>;
+    const min = typeof rec.min === 'number' ? rec.min : Number(rec.min);
+    const max = typeof rec.max === 'number' ? rec.max : Number(rec.max);
+    const step = typeof rec.step === 'number' ? rec.step : Number(rec.step);
+    const safeMin = Number.isFinite(min) ? min : 0;
+    const safeMax = Number.isFinite(max) ? max : 10;
+    const safeStep = Number.isFinite(step) && step > 0 ? step : 1;
+    if (safeMax <= safeMin) return { min: 0, max: 10, step: 1 };
+    return { min: safeMin, max: safeMax, step: safeStep };
+  } catch {
+    return { min: 0, max: 10, step: 1 };
+  }
+}
+
+function isStepAligned(value: number, min: number, step: number): boolean {
+  const ratio = (value - min) / step;
+  return Math.abs(ratio - Math.round(ratio)) < 1e-9;
+}
+
+function normalizeToLikert5(value: number, min: number, max: number): number {
+  if (max <= min) return 3;
+  const ratio = (value - min) / (max - min);
+  const scaled = 1 + ratio * 4;
+  return Math.max(1, Math.min(5, Math.round(scaled)));
 }
 
 router.get('/:responseId', authenticate, async (req, res) => {
@@ -120,7 +173,7 @@ router.get('/:responseId', authenticate, async (req, res) => {
     }
   }
 
-  const unanswered = allQuestions.filter((q) => !answeredMap[q.id]);
+  const unanswered = allQuestions.filter((q) => !(q.id in answeredMap));
 
   const moodQuestions = includeSentiment
     ? (await prisma.moodQuestion.findMany({
@@ -212,6 +265,76 @@ router.post('/:responseId/answer', authenticate, async (req, res) => {
       return res.status(400).json({ error: `Response must be between 1 and ${options.length}` });
     }
     normalizedFollowUpText = null;
+  } else if (scaleType === 'YesNo') {
+    if (!Number.isInteger(normalizedResponse) || (normalizedResponse !== 1 && normalizedResponse !== 5)) {
+      return res.status(400).json({ error: 'Response must be 1 (No) or 5 (Yes)' });
+    }
+    normalizedFollowUpText = null;
+  } else if (scaleType === 'SingleChoice') {
+    const options = parseStringOptions(question.scaleLabels);
+    if (options.length < 2) {
+      return res.status(400).json({ error: 'Single choice question is misconfigured (needs at least 2 options)' });
+    }
+    if (!Number.isInteger(normalizedResponse) || normalizedResponse < 1 || normalizedResponse > options.length) {
+      return res.status(400).json({ error: `Response must be between 1 and ${options.length}` });
+    }
+    normalizedFollowUpText = null;
+  } else if (scaleType === 'MultiSelect') {
+    const options = parseStringOptions(question.scaleLabels);
+    if (options.length < 2) {
+      return res.status(400).json({ error: 'Multi-select question is misconfigured (needs at least 2 options)' });
+    }
+    let selectedIndices: number[] = [];
+    try {
+      const parsed = normalizedFollowUpText ? JSON.parse(normalizedFollowUpText) as unknown : null;
+      if (parsed && typeof parsed === 'object' && Array.isArray((parsed as { selected?: unknown }).selected)) {
+        selectedIndices = (parsed as { selected: unknown[] }).selected
+          .map((v) => Number(v))
+          .filter((v) => Number.isInteger(v) && v >= 1 && v <= options.length);
+      }
+    } catch {
+      selectedIndices = [];
+    }
+    const unique = Array.from(new Set(selectedIndices));
+    if (unique.length === 0) {
+      return res.status(400).json({ error: 'Choose at least one option' });
+    }
+    normalizedResponse = unique.length;
+    normalizedFollowUpText = JSON.stringify({ selected: unique });
+  } else if (scaleType === 'NumericSlider') {
+    const config = parseSliderConfig(question.scaleLabels);
+    if (!Number.isInteger(normalizedResponse)) {
+      return res.status(400).json({ error: 'Response must be a whole number' });
+    }
+    if (normalizedResponse < config.min || normalizedResponse > config.max) {
+      return res.status(400).json({ error: `Response must be between ${config.min} and ${config.max}` });
+    }
+    if (!isStepAligned(normalizedResponse, config.min, config.step)) {
+      return res.status(400).json({ error: `Response must match step increments of ${config.step}` });
+    }
+    normalizedFollowUpText = null;
+  } else if (scaleType === 'Ranking') {
+    const options = parseStringOptions(question.scaleLabels);
+    if (options.length < 2) {
+      return res.status(400).json({ error: 'Ranking question is misconfigured (needs at least 2 options)' });
+    }
+    let ranking: number[] = [];
+    try {
+      const parsed = normalizedFollowUpText ? JSON.parse(normalizedFollowUpText) as unknown : null;
+      if (parsed && typeof parsed === 'object' && Array.isArray((parsed as { ranking?: unknown }).ranking)) {
+        ranking = (parsed as { ranking: unknown[] }).ranking
+          .map((v) => Number(v))
+          .filter((v) => Number.isInteger(v) && v >= 1 && v <= options.length);
+      }
+    } catch {
+      ranking = [];
+    }
+    const unique = Array.from(new Set(ranking));
+    if (unique.length !== options.length) {
+      return res.status(400).json({ error: 'Please rank all options exactly once' });
+    }
+    normalizedResponse = unique[0];
+    normalizedFollowUpText = JSON.stringify({ ranking: unique });
   } else {
     if (normalizedResponse < 1 || normalizedResponse > 6) {
       return res.status(400).json({ error: 'Response must be 1-5 (or 6 for Not Applicable)' });
@@ -440,6 +563,30 @@ router.post('/:responseId/complete', authenticate, async (req, res) => {
           response: mapped,
         };
       }
+      if (scaleType === 'YesNo') {
+        const mapped = row.response >= 3 ? 5 : 1;
+        return {
+          id: row.question.id,
+          category: row.question.category,
+          scoringType: row.question.scoringType,
+          weight: row.question.weight,
+          reverseScoring: row.question.reverseScoring,
+          response: mapped,
+        };
+      }
+      if (scaleType === 'NumericSlider') {
+        const slider = parseSliderConfig(row.question.scaleLabels);
+        const mapped = normalizeToLikert5(row.response, slider.min, slider.max);
+        return {
+          id: row.question.id,
+          category: row.question.category,
+          scoringType: row.question.scoringType,
+          weight: row.question.weight,
+          reverseScoring: row.question.reverseScoring,
+          response: mapped,
+        };
+      }
+      if (scaleType !== 'Likert') return null;
       return {
         id: row.question.id,
         category: row.question.category,
