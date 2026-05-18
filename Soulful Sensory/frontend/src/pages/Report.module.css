@@ -417,6 +417,58 @@
   color: var(--text-muted);
 }
 
+.graphSettingsPanel {
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-card);
+}
+
+.graphSettingsTitle {
+  margin: 0 0 0.25rem;
+  font-size: 0.98rem;
+  color: var(--primary-dark);
+}
+
+.graphSettingsIntro {
+  margin: 0 0 0.8rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.graphSettingsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.55rem;
+}
+
+.graphSettingItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.6rem;
+  background: var(--bg);
+}
+
+.graphSettingItem input {
+  margin-top: 0.15rem;
+}
+
+.graphSettingItem span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: 0.84rem;
+}
+
+.graphSettingItem small {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
 .chartLegendItem {
   display: inline-flex;
   align-items: center;
@@ -530,6 +582,66 @@
 
 .backToTop:hover {
   background: var(--primary-dark);
+}
+
+.mobileTocWrap {
+  display: none;
+}
+
+.mobileTocBtn {
+  position: fixed;
+  left: 1rem;
+  bottom: 1.25rem;
+  z-index: 59;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.83rem;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.mobileTocPanel {
+  position: fixed;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 4.2rem;
+  z-index: 59;
+  max-height: min(56vh, 26rem);
+  overflow-y: auto;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  box-shadow: var(--shadow);
+}
+
+.mobileTocList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mobileTocList li {
+  margin: 0 0 0.2rem;
+}
+
+.mobileTocLink {
+  display: block;
+  padding: 0.4rem 0.45rem;
+  border-radius: var(--radius);
+  color: var(--primary);
+  text-decoration: none;
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+
+.mobileTocLinkActive {
+  background: var(--accent-soft);
+  color: var(--primary-dark);
+  font-weight: 700;
 }
 
 @media (min-width: 1024px) {
@@ -684,13 +796,22 @@
   margin-bottom: 0.3rem;
 }
 
-.tocList a {
+.tocLink {
   color: var(--primary);
   text-decoration: none;
+  border-radius: 6px;
+  padding: 0.15rem 0.25rem;
+  display: inline-block;
 }
 
-.tocList a:hover {
+.tocLink:hover {
   text-decoration: underline;
+}
+
+.tocLinkActive {
+  background: var(--accent-soft);
+  color: var(--primary-dark);
+  font-weight: 700;
 }
 
 @keyframes spin {
@@ -731,6 +852,68 @@
 
 .graphSection {
   margin-bottom: 2rem;
+}
+
+.startHereStrip {
+  margin-bottom: 1.25rem;
+  padding: 0.95rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+}
+
+.startHereStripTitle {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--primary-dark);
+}
+
+.startHereStripIntro {
+  margin: 0.35rem 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.startHereStripGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.55rem;
+}
+
+.startHereChip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  text-decoration: none;
+  color: var(--text);
+  background: var(--bg);
+}
+
+.startHereChip[data-tone="warn"] {
+  border-color: var(--alert-amber-border);
+  background: var(--alert-amber-bg);
+}
+
+.startHereChip[data-tone="alert"] {
+  border-color: var(--alert-red-border-soft);
+  background: var(--alert-red-bg);
+}
+
+.startHereChipLabel {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.startHereChipValue {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text);
 }
 
 .graphSection h2 {
@@ -1040,6 +1223,16 @@
 
 .copyBtn:hover {
   background: var(--primary-dark);
+}
+
+.summaryPresetSelect {
+  min-width: min(100%, 15rem);
+  padding: 0.4rem 0.55rem;
+  font-size: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
 }
 
 .patientSummaryContent p {
@@ -1415,6 +1608,73 @@
   min-height: 280px;
 }
 
+.profileCardsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.75rem;
+}
+
+.profileCard {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem;
+  background: var(--bg);
+}
+
+.profileCard h4 {
+  margin: 0 0 0.25rem;
+  font-size: 0.9rem;
+}
+
+.profileCard p {
+  margin: 0 0 0.45rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.profileCardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.7rem;
+  font-size: 0.78rem;
+}
+
+.summaryStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.summaryStripItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.35rem 0.65rem;
+  background: var(--bg);
+  font-size: 0.82rem;
+}
+
+.summaryStripIcon {
+  color: #14b8a6;
+  font-size: 0.9rem;
+}
+
+.bodyMapWrap {
+  display: flex;
+  justify-content: center;
+}
+
+.bodyMapSvg {
+  width: min(100%, 320px);
+  height: auto;
+}
+
+.heatmapTableWrap {
+  overflow-x: auto;
+}
+
 .chartEmpty {
   display: flex;
   align-items: center;
@@ -1572,6 +1832,7 @@
 
   .skipLink,
   .stickyReportBar,
+  .mobileTocWrap,
   .backToTop {
     display: none !important;
   }
@@ -1676,6 +1937,10 @@
   .categoryCard {
     padding: 1rem;
   }
+
+  .mobileTocWrap {
+    display: block;
+  }
 }
 
 .evidenceHint {
@@ -1713,6 +1978,17 @@
   font-size: 0.8rem;
   color: var(--text-muted);
   margin: 0.5rem 0 0;
+  line-height: 1.45;
+}
+
+.chartInsight {
+  margin: 0.55rem 0 0;
+  padding: 0.45rem 0.6rem;
+  border-left: 3px solid var(--primary);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 0.83rem;
   line-height: 1.45;
 }
 
@@ -1899,9 +2175,49 @@
 
 .compareList {
   margin: 0;
-  padding-left: 1.25rem;
+  padding-left: 0;
+  list-style: none;
   font-size: 0.88rem;
   line-height: 1.45;
+}
+
+.compareListItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px dashed var(--border);
+}
+
+.compareListItem:last-child {
+  border-bottom: none;
+}
+
+.compareTrendBadge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.compareTrendBadge[data-trend="improved"] {
+  background: var(--chip-green-bg);
+  color: var(--chip-green-text);
+}
+
+.compareTrendBadge[data-trend="worse"] {
+  background: var(--chip-red-bg);
+  color: var(--chip-red-text);
+}
+
+.compareTrendBadge[data-trend="stable"],
+.compareTrendBadge[data-trend="changed"] {
+  background: var(--accent-soft);
+  color: var(--primary-dark);
 }
 
 .ehrHeader {

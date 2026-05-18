@@ -43,6 +43,7 @@ function assessmentTitle(id: string): string {
 }
 
 type FilterValue = string;
+const CLINICAL_SIGNAL_RE = /\b(suicide|self-harm|risk|positive|severe|high|critical|trauma|ptsd|ace|flag|urgent|follow-up|safety)\b/i;
 
 export default function QuestionnaireResponsesExplorer({
   evidence,
@@ -54,6 +55,8 @@ export default function QuestionnaireResponsesExplorer({
 }) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<FilterValue>('all');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [flaggedOnly, setFlaggedOnly] = useState(false);
 
   const options = useMemo(() => {
     const opts: { value: string; label: string }[] = [{ value: 'all', label: t('report.responsesFilterAll') }];
@@ -89,6 +92,19 @@ export default function QuestionnaireResponsesExplorer({
   const showSensory = (cat: string) => filter === 'all' || filter === `sensory:${cat}`;
   const showMood = filter === 'all' || filter === 'mood';
   const showStd = (aid: string) => filter === 'all' || filter === `std:${aid}`;
+  const query = searchTerm.trim().toLowerCase();
+
+  const rowMatchesSearch = (...parts: Array<string | number | undefined>) =>
+    !query || parts.some((part) => String(part ?? '').toLowerCase().includes(query));
+
+  const rowMatchesClinicalFlag = (...parts: Array<string | number | undefined>) =>
+    CLINICAL_SIGNAL_RE.test(parts.map((part) => String(part ?? '')).join(' '));
+
+  const rowVisible = (parts: Array<string | number | undefined>) => {
+    if (!rowMatchesSearch(...parts)) return false;
+    if (!flaggedOnly) return true;
+    return rowMatchesClinicalFlag(...parts);
+  };
 
   function renderSensoryItem(row: SensoryAnswerEvidence) {
     return (
@@ -145,10 +161,33 @@ export default function QuestionnaireResponsesExplorer({
     );
   }
 
-  const hasVisible =
-    SENSORY_CATEGORY_ORDER.some((cat) => showSensory(cat) && (evidence.sensoryByCategory[cat]?.length ?? 0) > 0) ||
-    (showMood && evidence.moodAnswers.length > 0) ||
-    Object.entries(evidence.standardizedByAssessment).some(([aid, rows]) => showStd(aid) && rows.length > 0);
+  const visibleSensory = SENSORY_CATEGORY_ORDER.map((cat) => {
+    if (!showSensory(cat)) return { cat, rows: [] as SensoryAnswerEvidence[] };
+    const rows = (evidence.sensoryByCategory[cat] ?? []).filter((row) =>
+      rowVisible([row.questionText, row.responseLabel, row.scoringType, row.rationale]),
+    );
+    return { cat, rows };
+  }).filter((entry) => entry.rows.length > 0);
+
+  const visibleMood = showMood
+    ? evidence.moodAnswers.filter((row) => rowVisible([row.questionText, row.valueLabel, row.value, row.rationale]))
+    : [];
+
+  const visibleStandardized = Object.entries(evidence.standardizedByAssessment)
+    .map(([aid, rows]) => {
+      if (!showStd(aid)) return { aid, rows: [] as StandardizedAnswerEvidence[] };
+      const filteredRows = rows.filter((row) =>
+        rowVisible([assessmentTitle(aid), row.questionText, row.valueLabel, row.value, row.rationale]),
+      );
+      return { aid, rows: filteredRows };
+    })
+    .filter((entry) => entry.rows.length > 0);
+
+  const visibleCount =
+    visibleSensory.reduce((sum, entry) => sum + entry.rows.length, 0) +
+    visibleMood.length +
+    visibleStandardized.reduce((sum, entry) => sum + entry.rows.length, 0);
+  const hasVisible = visibleCount > 0;
 
   return (
     <div className={styles.root}>
@@ -171,17 +210,31 @@ export default function QuestionnaireResponsesExplorer({
             </option>
           ))}
         </select>
+        <input
+          type="search"
+          className={styles.searchInput}
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          placeholder={t('report.responsesSearchPlaceholder')}
+          aria-label={t('report.responsesSearchPlaceholder')}
+        />
+        <label className={styles.toggleOnly}>
+          <input
+            type="checkbox"
+            checked={flaggedOnly}
+            onChange={(e) => setFlaggedOnly(e.target.checked)}
+          />
+          <span>{t('report.responsesFlaggedOnly')}</span>
+        </label>
       </div>
+      <p className={styles.resultCount}>{t('report.responsesVisibleCount', { count: visibleCount })}</p>
 
       <div className={styles.panel}>
         {!hasVisible ? (
           <p className={styles.empty}>{t('report.responsesFilterEmpty')}</p>
         ) : (
           <>
-            {SENSORY_CATEGORY_ORDER.map((cat) => {
-              if (!showSensory(cat)) return null;
-              const items = evidence.sensoryByCategory[cat];
-              if (!items?.length) return null;
+            {visibleSensory.map(({ cat, rows: items }) => {
               return (
                 <section key={cat} className={styles.block}>
                   <h3 className={styles.blockTitle}>{CATEGORY_LABELS[cat] || cat}</h3>
@@ -190,15 +243,14 @@ export default function QuestionnaireResponsesExplorer({
               );
             })}
 
-            {showMood && evidence.moodAnswers.length > 0 ? (
+            {visibleMood.length > 0 ? (
               <section className={styles.block}>
                 <h3 className={styles.blockTitle}>{t('report.moodAssessment')}</h3>
-                <ul className={styles.list}>{evidence.moodAnswers.map((row) => renderMoodItem(row))}</ul>
+                <ul className={styles.list}>{visibleMood.map((row) => renderMoodItem(row))}</ul>
               </section>
             ) : null}
 
-            {Object.entries(evidence.standardizedByAssessment).map(([aid, items]) => {
-              if (!showStd(aid) || !items.length) return null;
+            {visibleStandardized.map(({ aid, rows: items }) => {
               return (
                 <section key={aid} className={styles.block}>
                   <h3 className={styles.blockTitle}>{assessmentTitle(aid)}</h3>

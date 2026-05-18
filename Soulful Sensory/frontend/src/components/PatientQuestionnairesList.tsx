@@ -43,9 +43,13 @@ function statusLabel(t: TFunction, status: PatientQuestionnaireItem['status']) {
 export function PatientQuestionnairesList({
   items,
   t,
+  onStartQuestionnaire,
+  startingAccessCodeId,
 }: {
   items: PatientQuestionnaireItem[];
   t: TFunction;
+  onStartQuestionnaire: (accessCodeId: string) => void;
+  startingAccessCodeId: string | null;
 }) {
   if (items.length === 0) return null;
 
@@ -66,7 +70,22 @@ export function PatientQuestionnairesList({
               <strong>{t('dashboard.qnStatusLabel')}:</strong> {statusLabel(t, qn.status)} ·{' '}
               {formatWhen(qn.assignedAt)}
             </p>
-            {qn.status === 'pending' && <p className={styles.hint}>{t('dashboard.qnRedeemHint')}</p>}
+            {(qn.status === 'pending' || qn.status === 'completed') && (
+              <p className={styles.actions}>
+                <button
+                  type="button"
+                  className={styles.startBtn}
+                  disabled={startingAccessCodeId === qn.accessCodeId}
+                  onClick={() => onStartQuestionnaire(qn.accessCodeId)}
+                >
+                  {startingAccessCodeId === qn.accessCodeId
+                    ? t('dashboard.qnStarting')
+                    : qn.status === 'completed'
+                      ? t('dashboard.qnStartAnotherRound')
+                      : t('dashboard.qnStartNow')}
+                </button>
+              </p>
+            )}
             {qn.status === 'in_progress' && activeSession && (
               <p className={styles.actions}>
                 <Link to={`/questionnaire/${activeSession.questionnaireResponseId}`} className={styles.link}>
@@ -88,14 +107,7 @@ export function PatientQuestionnairesList({
                   ))}
               </ul>
             )}
-            {qn.status === 'completed' && (
-              <p className={styles.hint}>{t('dashboard.qnAnotherRoundHint')}</p>
-            )}
-            <p className={styles.purchase}>
-              <Link to="/purchase" className={styles.linkMuted}>
-                {t('dashboard.redeemOnGetAccess')}
-              </Link>
-            </p>
+            {qn.status === 'completed' && <p className={styles.hint}>{t('dashboard.qnAnotherRoundHint')}</p>}
           </li>
         );
       })}

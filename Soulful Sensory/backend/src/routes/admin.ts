@@ -11,6 +11,24 @@ import { isClinicalStyle } from '../config/clinicalStyle';
 const router = Router();
 const prisma = new PrismaClient();
 
+const REPORT_VISIBLE_GRAPH_IDS = [
+  'quadrantHeatmap',
+  'radarProfile',
+  'seekingAvoidanceBars',
+  'stackedCategoryDistribution',
+  'mentalHealthComparison',
+  'interpretationDistribution',
+  'sensoryMentalHealthScatter',
+  'severityMatrixBubble',
+  'triggerPareto',
+  'profileCards',
+  'iconSummaryStrip',
+  'bodyMap',
+  'timeSensoryHeatmap',
+  'prePostIntervention',
+  'sensoryTrendLines',
+] as const;
+
 function generateCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
@@ -458,6 +476,7 @@ router.put('/settings', async (req, res) => {
     questionnaire_order,
     payment_currency,
     clinical_style,
+    report_visible_graphs,
   } = req.body;
 
   if (payment_currency != null) {
@@ -486,6 +505,30 @@ router.put('/settings', async (req, res) => {
     }
   }
 
+  // Normalize report_visible_graphs: accept array or JSON string
+  let reportVisibleGraphsValue: string | null = null;
+  if (report_visible_graphs != null) {
+    let parsed: unknown = report_visible_graphs;
+    if (typeof report_visible_graphs === 'string') {
+      try {
+        parsed = JSON.parse(report_visible_graphs);
+      } catch {
+        return res.status(400).json({ error: 'Invalid report_visible_graphs' });
+      }
+    }
+    if (!Array.isArray(parsed)) {
+      return res.status(400).json({ error: 'report_visible_graphs must be an array' });
+    }
+    const valid = parsed.filter(
+      (id): id is (typeof REPORT_VISIBLE_GRAPH_IDS)[number] =>
+        typeof id === 'string' && REPORT_VISIBLE_GRAPH_IDS.includes(id as (typeof REPORT_VISIBLE_GRAPH_IDS)[number])
+    );
+    if (valid.length === 0) {
+      return res.status(400).json({ error: 'report_visible_graphs must include at least one valid graph id' });
+    }
+    reportVisibleGraphsValue = JSON.stringify(valid);
+  }
+
   const updates = [
     payments_enabled != null && { key: 'payments_enabled', value: String(payments_enabled) },
     default_price_cents != null && { key: 'default_price_cents', value: String(default_price_cents) },
@@ -497,6 +540,7 @@ router.put('/settings', async (req, res) => {
     daValue != null && { key: 'default_assessments', value: daValue },
     questionnaire_order != null && ['specific', 'random'].includes(questionnaire_order) && { key: 'questionnaire_order', value: String(questionnaire_order) },
     clinical_style != null && { key: 'clinical_style', value: String(clinical_style) },
+    reportVisibleGraphsValue != null && { key: 'report_visible_graphs', value: reportVisibleGraphsValue },
   ].filter(Boolean) as { key: string; value: string }[];
 
   for (const u of updates) {

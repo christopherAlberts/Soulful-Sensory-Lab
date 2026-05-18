@@ -10,6 +10,9 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  ComposedChart,
+  Line,
+  LineChart,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -18,6 +21,7 @@ import {
   Cell,
   ScatterChart,
   Scatter,
+  ZAxis,
 } from 'recharts';
 import { useTranslation } from 'react-i18next';
 import { api, apiBlob } from '../api/client';
@@ -42,6 +46,105 @@ const CATEGORY_LABELS: Record<string, string> = {
   GUSTATORY: 'Gustatory',
   COMBINED_SENSORY_INPUT: 'Combined sensory input',
 };
+
+type SensoryGraphId =
+  | 'quadrantHeatmap'
+  | 'radarProfile'
+  | 'seekingAvoidanceBars'
+  | 'stackedCategoryDistribution'
+  | 'mentalHealthComparison'
+  | 'interpretationDistribution'
+  | 'sensoryMentalHealthScatter'
+  | 'severityMatrixBubble'
+  | 'triggerPareto'
+  | 'profileCards'
+  | 'iconSummaryStrip'
+  | 'bodyMap'
+  | 'timeSensoryHeatmap'
+  | 'prePostIntervention'
+  | 'sensoryTrendLines';
+
+const SENSORY_GRAPH_OPTIONS: Array<{
+  id: SensoryGraphId;
+  titleKey: string;
+  descriptionKey: string;
+}> = [
+  {
+    id: 'quadrantHeatmap',
+    titleKey: 'report.graphOptionQuadrantHeatmapTitle',
+    descriptionKey: 'report.graphOptionQuadrantHeatmapDesc',
+  },
+  { id: 'radarProfile', titleKey: 'report.graphOptionRadarTitle', descriptionKey: 'report.graphOptionRadarDesc' },
+  {
+    id: 'seekingAvoidanceBars',
+    titleKey: 'report.graphOptionBarsTitle',
+    descriptionKey: 'report.graphOptionBarsDesc',
+  },
+  {
+    id: 'stackedCategoryDistribution',
+    titleKey: 'report.graphOptionStackedTitle',
+    descriptionKey: 'report.graphOptionStackedDesc',
+  },
+  {
+    id: 'mentalHealthComparison',
+    titleKey: 'report.graphOptionMentalHealthTitle',
+    descriptionKey: 'report.graphOptionMentalHealthDesc',
+  },
+  {
+    id: 'interpretationDistribution',
+    titleKey: 'report.graphOptionInterpretationTitle',
+    descriptionKey: 'report.graphOptionInterpretationDesc',
+  },
+  {
+    id: 'sensoryMentalHealthScatter',
+    titleKey: 'report.graphOptionScatterTitle',
+    descriptionKey: 'report.graphOptionScatterDesc',
+  },
+  {
+    id: 'severityMatrixBubble',
+    titleKey: 'report.graphOptionSeverityTitle',
+    descriptionKey: 'report.graphOptionSeverityDesc',
+  },
+  {
+    id: 'triggerPareto',
+    titleKey: 'report.graphOptionParetoTitle',
+    descriptionKey: 'report.graphOptionParetoDesc',
+  },
+  {
+    id: 'profileCards',
+    titleKey: 'report.graphOptionProfileCardsTitle',
+    descriptionKey: 'report.graphOptionProfileCardsDesc',
+  },
+  {
+    id: 'iconSummaryStrip',
+    titleKey: 'report.graphOptionSummaryStripTitle',
+    descriptionKey: 'report.graphOptionSummaryStripDesc',
+  },
+  { id: 'bodyMap', titleKey: 'report.graphOptionBodyMapTitle', descriptionKey: 'report.graphOptionBodyMapDesc' },
+  {
+    id: 'timeSensoryHeatmap',
+    titleKey: 'report.graphOptionTimeHeatmapTitle',
+    descriptionKey: 'report.graphOptionTimeHeatmapDesc',
+  },
+  {
+    id: 'prePostIntervention',
+    titleKey: 'report.graphOptionPrePostTitle',
+    descriptionKey: 'report.graphOptionPrePostDesc',
+  },
+  {
+    id: 'sensoryTrendLines',
+    titleKey: 'report.graphOptionTrendLinesTitle',
+    descriptionKey: 'report.graphOptionTrendLinesDesc',
+  },
+];
+
+const DEFAULT_SENSORY_GRAPHS: SensoryGraphId[] = SENSORY_GRAPH_OPTIONS.map((option) => option.id);
+const SENSORY_GRAPH_STORAGE_KEY = 'ss:report:sensoryGraphs';
+
+function normalizeSensoryGraphSelection(raw: unknown): SensoryGraphId[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((id): id is SensoryGraphId => SENSORY_GRAPH_OPTIONS.some((opt) => opt.id === id));
+}
 
 
 interface CategoryScores {
@@ -237,6 +340,7 @@ type ReportData = {
   questionnaireCompletedAt?: string | null;
   responseEvidence?: ReportResponseEvidence | null;
   integrationInsights?: ReportIntegrationInsights | null;
+  reportVisibleGraphs?: SensoryGraphId[];
   auditMeta?: ReportAuditMeta | null;
 };
 
@@ -299,7 +403,8 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
   const [addingNote, setAddingNote] = useState(false);
   const [pdfLoading, setPdfLoading] = useState<'view' | 'download' | 'toolkit' | 'fhir' | null>(null);
   const [viewMode, setViewMode] = useState<'report' | 'graph'>('report');
-  const [copySuccess, setCopySuccess] = useState<boolean | null>(null);
+  const [summaryPreset, setSummaryPreset] = useState<'patient' | 'clinical' | 'ehr'>('patient');
+  const [summaryCopyStatus, setSummaryCopyStatus] = useState<boolean | null>(null);
   const [showMentalHealthTable, setShowMentalHealthTable] = useState(false);
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [responsesUrlFilter, setResponsesUrlFilter] = useState<string | undefined>(undefined);
@@ -321,10 +426,22 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
     return 'full';
   });
   const [tocFilter, setTocFilter] = useState('');
+  const [activeTocId, setActiveTocId] = useState<string | null>(null);
+  const [showMobileToc, setShowMobileToc] = useState(false);
   const [history, setHistory] = useState<ReportHistoryRow[]>([]);
   const [compare, setCompare] = useState<ReportCompareResponse | null>(null);
   const [compareError, setCompareError] = useState(false);
   const [ehrCopyOk, setEhrCopyOk] = useState<boolean | null>(null);
+  const [selectedSensoryGraphs, setSelectedSensoryGraphs] = useState<SensoryGraphId[]>(() => {
+    try {
+      const raw = localStorage.getItem(SENSORY_GRAPH_STORAGE_KEY);
+      if (!raw) return DEFAULT_SENSORY_GRAPHS;
+      const selected = normalizeSensoryGraphSelection(JSON.parse(raw));
+      return selected.length > 0 ? selected : DEFAULT_SENSORY_GRAPHS;
+    } catch {
+      return DEFAULT_SENSORY_GRAPHS;
+    }
+  });
 
   const setClinicalOnly = (v: boolean) => {
     setClinicalOnlyState(v);
@@ -344,6 +461,24 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
       /* ignore */
     }
   }, [reportPack]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SENSORY_GRAPH_STORAGE_KEY, JSON.stringify(selectedSensoryGraphs));
+    } catch {
+      /* ignore */
+    }
+  }, [selectedSensoryGraphs]);
+
+  useEffect(() => {
+    const configured = normalizeSensoryGraphSelection(report?.reportVisibleGraphs);
+    if (configured.length === 0) return;
+    setSelectedSensoryGraphs((prev) => (
+      prev.length === configured.length && prev.every((id, idx) => id === configured[idx])
+        ? prev
+        : configured
+    ));
+  }, [report?.reportVisibleGraphs]);
 
   useEffect(() => {
     if (isPreview || !report?.patientProfileId) return;
@@ -514,6 +649,67 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
       .slice(0, 3);
   }, [report]);
 
+  const startHereChips = useMemo(() => {
+    if (!report) return [] as Array<{ id: string; label: string; value: string; href: string; tone: 'alert' | 'warn' | 'info' }>;
+    const chips: Array<{ id: string; label: string; value: string; href: string; tone: 'alert' | 'warn' | 'info' }> = [];
+
+    const flags = report.additionalScores?.clinicalFlags;
+    const flagCount = Number(!!flags?.suicideRisk) + Number(!!flags?.highAce) + Number(!!flags?.combinedAnxietyDepression) + Number(!!flags?.provisionalPtsdScreen);
+    if (flagCount > 0) {
+      chips.push({
+        id: 'flags',
+        label: t('report.startHereChipFlags'),
+        value: String(flagCount),
+        href: '#clinical-flags',
+        tone: flags?.suicideRisk ? 'alert' : 'warn',
+      });
+    }
+
+    if (report.recommendations?.clinicalPriority != null) {
+      chips.push({
+        id: 'priority',
+        label: t('report.startHereChipPriority'),
+        value: `${report.recommendations.clinicalPriorityLabel} (${report.recommendations.clinicalPriority}/100)`,
+        href: '#clinical-priority',
+        tone: report.recommendations.clinicalPriority >= 70 ? 'alert' : report.recommendations.clinicalPriority >= 45 ? 'warn' : 'info',
+      });
+    }
+
+    if (report.additionalScores?.compositeMentalHealth) {
+      const index = report.additionalScores.compositeMentalHealth.index;
+      chips.push({
+        id: 'composite',
+        label: t('report.startHereChipComposite'),
+        value: `${index}/100`,
+        href: '#composite-mental-health',
+        tone: index < 40 ? 'alert' : index < 65 ? 'warn' : 'info',
+      });
+    }
+
+    if (report.scores.sensoryQuadrants?.dominantQuadrant) {
+      chips.push({
+        id: 'quadrant',
+        label: t('report.startHereChipQuadrant'),
+        value: report.scores.sensoryQuadrants.dominantQuadrant.replace(/([A-Z])/g, ' $1').trim(),
+        href: '#sensory-quadrant',
+        tone: 'info',
+      });
+    }
+
+    const topCategory = topCategoryPatterns[0];
+    if (topCategory) {
+      chips.push({
+        id: 'top-category',
+        label: t('report.startHereChipTopCategory'),
+        value: CATEGORY_LABELS[topCategory.cat] || topCategory.cat,
+        href: '#category-breakdown',
+        tone: 'info',
+      });
+    }
+
+    return chips.slice(0, 5);
+  }, [report, t, topCategoryPatterns]);
+
   const notMeasuredAssessments = useMemo(() => {
     if (!report?.assessmentsIncluded || report.assessmentsIncluded.length === 0) return [] as string[];
     const inc = new Set(report.assessmentsIncluded);
@@ -622,6 +818,33 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
     onScroll();
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  useEffect(() => {
+    if (viewMode !== 'report') return;
+    const sections = tocEntries
+      .map((item) => document.getElementById(item.id))
+      .filter((el): el is HTMLElement => !!el && el.offsetParent !== null);
+    if (!sections.length) return;
+    setActiveTocId((prev) => (prev && sections.some((el) => el.id === prev) ? prev : sections[0].id));
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (!visible.length) return;
+        setActiveTocId((visible[0].target as HTMLElement).id);
+      },
+      { rootMargin: '-16% 0px -68% 0px', threshold: [0, 0.2, 1] },
+    );
+
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, [tocEntries, viewMode, clinicalOnly, reportPack]);
+
+  useEffect(() => {
+    if (viewMode !== 'report') setShowMobileToc(false);
+  }, [viewMode]);
 
   const addNote = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -848,6 +1071,57 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
       })
     : [];
 
+  const radarInsight = useMemo(() => {
+    if (radarData.length === 0) return '';
+    const topGap = radarData
+      .map((row) => ({ category: row.category, gap: Math.abs(row.seeking - row.avoidance) }))
+      .sort((a, b) => b.gap - a.gap)[0];
+    if (!topGap) return '';
+    return t('report.radarInsight', { category: topGap.category, gap: Math.round(topGap.gap) });
+  }, [radarData, t]);
+
+  const barInsight = useMemo(() => {
+    if (barData.length === 0) return '';
+    const topSeeking = [...barData].sort((a, b) => b.Seeking - a.Seeking)[0];
+    const topAvoidance = [...barData].sort((a, b) => b.Avoidance - a.Avoidance)[0];
+    if (!topSeeking || !topAvoidance) return '';
+    return t('report.barInsight', {
+      seekingCategory: topSeeking.name,
+      seeking: Math.round(topSeeking.Seeking),
+      avoidanceCategory: topAvoidance.name,
+      avoidance: Math.round(topAvoidance.Avoidance),
+    });
+  }, [barData, t]);
+
+  const mentalHealthInsight = useMemo(() => {
+    if (mentalHealthChartData.length < 2) return '';
+    const sorted = [...mentalHealthChartData].sort((a, b) => b.score - a.score);
+    const best = sorted[0];
+    const worst = sorted[sorted.length - 1];
+    return t('report.mentalHealthInsight', {
+      best: best.name,
+      bestScore: Math.round(best.score),
+      worst: worst.name,
+      worstScore: Math.round(worst.score),
+    });
+  }, [mentalHealthChartData, t]);
+
+  const scatterInsight = useMemo(() => {
+    if (scatterData.length === 0 || compositeIndex == null) return '';
+    const avgBlend = Math.round(scatterData.reduce((sum, row) => sum + row.x, 0) / scatterData.length);
+    const tone =
+      avgBlend >= 65
+        ? t('report.scatterToneHigh')
+        : avgBlend >= 45
+          ? t('report.scatterToneMid')
+          : t('report.scatterToneLow');
+    return t('report.scatterInsight', {
+      index: Math.round(compositeIndex),
+      blend: avgBlend,
+      tone,
+    });
+  }, [scatterData, compositeIndex, t]);
+
   // Category interpretation pie data
   const pieData = Object.entries(interpCounts).map(([name, value]) => ({ name, value }));
 
@@ -869,6 +1143,161 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
     if (pct >= 0.2) return '#99f6e4';
     return '#ccfbf1';
   };
+
+  const toggleSensoryGraph = (graphId: SensoryGraphId) => {
+    setSelectedSensoryGraphs((prev) => {
+      if (prev.includes(graphId)) {
+        const next = prev.filter((id) => id !== graphId);
+        return next.length > 0 ? next : prev;
+      }
+      return [...prev, graphId];
+    });
+  };
+
+  const isGraphEnabled = (graphId: SensoryGraphId) => selectedSensoryGraphs.includes(graphId);
+  const iconRanked = [...categories]
+    .map((cat) => {
+      const c = report.scores.categories[cat];
+      return { cat, intensity: (c.seekingNormalized + c.avoidanceNormalized) / 2 };
+    })
+    .sort((a, b) => b.intensity - a.intensity)
+    .slice(0, 3);
+
+  const categorySummaryData = categories.map((cat) => {
+    const c = report.scores.categories[cat];
+    const spread = Math.abs(c.seekingNormalized - c.avoidanceNormalized);
+    return {
+      cat,
+      name: CATEGORY_LABELS[cat] || cat,
+      seeking: c.seekingNormalized,
+      avoidance: c.avoidanceNormalized,
+      spread,
+      balance: Math.round(100 - spread),
+      average: Math.round((c.seekingNormalized + c.avoidanceNormalized) / 2),
+      interpretation: c.interpretation,
+    };
+  });
+
+  const triggerParetoData = categories
+    .map((cat) => {
+      const count = responseEvidence.sensoryByCategory[cat]?.length ?? 0;
+      return { name: CATEGORY_LABELS[cat] || cat, count };
+    })
+    .filter((row) => row.count > 0)
+    .sort((a, b) => b.count - a.count)
+    .map((row, i, arr) => {
+      const total = arr.reduce((sum, x) => sum + x.count, 0);
+      const upto = arr.slice(0, i + 1).reduce((sum, x) => sum + x.count, 0);
+      return {
+        ...row,
+        cumulativePercent: total > 0 ? Math.round((upto / total) * 100) : 0,
+      };
+    });
+
+  const severityMatrixData = categorySummaryData.map((row) => ({
+    x: row.seeking,
+    y: row.avoidance,
+    z: Math.max(10, row.spread),
+    name: row.name,
+  }));
+
+  const bodyMapRegions = [
+    { key: 'VISUAL', x: 160, y: 60, label: 'Eyes' },
+    { key: 'AUDITORY', x: 92, y: 80, label: 'Ears' },
+    { key: 'TACTILE', x: 160, y: 148, label: 'Skin' },
+    { key: 'OLFACTORY', x: 160, y: 90, label: 'Nose' },
+    { key: 'GUSTATORY', x: 160, y: 110, label: 'Taste' },
+    { key: 'VESTIBULAR', x: 226, y: 80, label: 'Balance' },
+    { key: 'PROPRIOCEPTIVE', x: 160, y: 232, label: 'Body' },
+    { key: 'COMBINED_SENSORY_INPUT', x: 160, y: 300, label: 'Combined' },
+  ] as const;
+
+  const timestampedSensoryEvents = Object.entries(responseEvidence.sensoryByCategory).flatMap(([cat, rows]) =>
+    (rows ?? [])
+      .map((row) => row as typeof row & { createdAt?: string; timestamp?: string; answeredAt?: string })
+      .map((row) => ({
+        cat,
+        ts: row.timestamp ?? row.createdAt ?? row.answeredAt ?? null,
+      }))
+      .filter((e): e is { cat: string; ts: string } => !!e.ts && !Number.isNaN(Date.parse(e.ts)))
+  );
+
+  const heatSlots = ['00-06', '06-12', '12-18', '18-24'];
+  const sensoryTimeHeatmapData =
+    timestampedSensoryEvents.length > 0
+      ? categories.map((cat) => {
+          const rowsForCat = timestampedSensoryEvents.filter((event) => event.cat === cat);
+          const buckets = [0, 0, 0, 0];
+          rowsForCat.forEach((event) => {
+            const hour = new Date(event.ts).getHours();
+            const idx = hour < 6 ? 0 : hour < 12 ? 1 : hour < 18 ? 2 : 3;
+            buckets[idx] += 1;
+          });
+          return {
+            category: CATEGORY_LABELS[cat] || cat,
+            ...Object.fromEntries(heatSlots.map((slot, idx) => [slot, buckets[idx]])),
+          };
+        })
+      : [];
+
+  const parseNumericCell = (value: string | number) => {
+    if (typeof value === 'number') return value;
+    const n = Number(String(value).match(/-?\d+(\.\d+)?/)?.[0]);
+    return Number.isFinite(n) ? n : null;
+  };
+
+  const compareTrendFor = (
+    key: string,
+    row: { baseline: string | number; current: string | number; change: string },
+  ): 'improved' | 'worse' | 'stable' | 'changed' => {
+    const baseline = parseNumericCell(row.baseline);
+    const current = parseNumericCell(row.current);
+    const parsedDelta = parseNumericCell(row.change);
+    const delta = baseline != null && current != null ? current - baseline : parsedDelta;
+    if (delta == null) return 'changed';
+    if (Math.abs(delta) < 0.01) return 'stable';
+
+    const keyLower = key.toLowerCase();
+    const lowerIsBetter = /(phq|gad|ace|k10|pss|isi|audit|cesd|phq15|risk|symptom|distress|severity|ptsd)/i.test(keyLower);
+    const higherIsBetter = /(who|wellbeing|well-being|cdrisc|resilience|rosenberg|composite|index)/i.test(keyLower);
+
+    if (lowerIsBetter) return delta < 0 ? 'improved' : 'worse';
+    if (higherIsBetter) return delta > 0 ? 'improved' : 'worse';
+    return 'changed';
+  };
+
+  const prePostInterventionData =
+    compare?.comparison
+      ? categories
+          .map((cat) => {
+            const label = CATEGORY_LABELS[cat] || cat;
+            const entry = Object.entries(compare.comparison).find(([key]) =>
+              key.toLowerCase().includes(label.toLowerCase())
+            );
+            if (!entry) return null;
+            const row = entry[1];
+            const baseline = parseNumericCell(row.baseline);
+            const current = parseNumericCell(row.current);
+            if (baseline == null || current == null) return null;
+            return { name: label, baseline, current };
+          })
+          .filter((row): row is { name: string; baseline: number; current: number } => !!row)
+      : [];
+
+  const sensoryTrendLineData = !isPreview && history.length >= 2
+    ? [...history]
+        .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+        .map((row) => {
+          const d = row.dominantQuadrant || '';
+          return {
+            date: new Date(row.createdAt).toLocaleDateString(),
+            lowRegistration: /low/i.test(d) ? 1 : 0,
+            sensationSeeking: /seeking/i.test(d) ? 1 : 0,
+            sensorySensitivity: /sensitivity/i.test(d) ? 1 : 0,
+            sensationAvoiding: /avoid/i.test(d) ? 1 : 0,
+          };
+        })
+    : [];
 
   const ehrSummaryText = useMemo(() => {
     if (!report) return '';
@@ -901,6 +1330,66 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
     lines.push(`PLAN: [ ] Discuss results; [ ] Safety follow-up if flagged; [ ] Sensory strategies per clinical judgment.`);
     return lines.join('\n');
   }, [report]);
+
+  const patientSummaryText = useMemo(() => {
+    if (!report) return '';
+    return [
+      report.scores.sensoryQuadrants
+        ? `Your sensory profile: You tend to ${report.scores.sensoryQuadrants.dominantQuadrant
+            .replace(/([A-Z])/g, ' ')
+            .toLowerCase()
+            .trim()} sensory input.`
+        : 'See the full report for details.',
+      report.sentimentScores ? `Current mood: ${report.sentimentScores.moodLabel}.` : null,
+      report.recommendations?.keyStrengths?.length ? `Strengths: ${report.recommendations.keyStrengths.slice(0, 2).join('. ')}` : null,
+      report.recommendations?.sensoryInterventions?.length
+        ? `Suggested strategies: ${report.recommendations.sensoryInterventions.slice(0, 3).join(' ')}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+  }, [report]);
+
+  const clinicalBriefSummaryText = useMemo(() => {
+    if (!report) return '';
+    const lines: string[] = [];
+    lines.push(`${report.patientName} — ${new Date(report.createdAt).toLocaleDateString()}`);
+    if (report.recommendations?.clinicalPriority != null) {
+      lines.push(
+        `${t('report.clinicalPriority')}: ${report.recommendations.clinicalPriorityLabel} (${report.recommendations.clinicalPriority}/100)`,
+      );
+    }
+    if (report.additionalScores?.compositeMentalHealth) {
+      lines.push(`${t('report.compositeIndex')}: ${report.additionalScores.compositeMentalHealth.index}/100`);
+    }
+    const flags = report.additionalScores?.clinicalFlags;
+    if (flags && (flags.suicideRisk || flags.highAce || flags.combinedAnxietyDepression || flags.provisionalPtsdScreen)) {
+      const bits: string[] = [];
+      if (flags.suicideRisk) bits.push('suicide risk');
+      if (flags.highAce) bits.push('high ACE');
+      if (flags.combinedAnxietyDepression) bits.push('combined anxiety/depression');
+      if (flags.provisionalPtsdScreen) bits.push('PC-PTSD-5 positive');
+      lines.push(`${t('report.clinicalFlags')}: ${bits.join('; ')}`);
+    }
+    if (report.recommendations?.prioritizedRecommendations?.length) {
+      lines.push(`${t('report.nextStepsTitle')}: ${report.recommendations.prioritizedRecommendations.slice(0, 3).join(' | ')}`);
+    }
+    return lines.join('\n');
+  }, [report, t]);
+
+  const copyPresetText = useCallback(() => {
+    const text =
+      summaryPreset === 'ehr'
+        ? ehrSummaryText
+        : summaryPreset === 'clinical'
+          ? clinicalBriefSummaryText
+          : patientSummaryText;
+    navigator.clipboard.writeText(text).then(
+      () => setSummaryCopyStatus(true),
+      () => setSummaryCopyStatus(false),
+    );
+    setTimeout(() => setSummaryCopyStatus(null), 2000);
+  }, [clinicalBriefSummaryText, ehrSummaryText, patientSummaryText, summaryPreset]);
 
   return (
     <div
@@ -1024,6 +1513,21 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         </div>
       )}
 
+      {viewMode === 'report' && startHereChips.length > 0 ? (
+        <section className={styles.startHereStrip} aria-label={t('report.startHereQuickTitle')}>
+          <h2 className={styles.startHereStripTitle}>{t('report.startHereQuickTitle')}</h2>
+          <p className={styles.startHereStripIntro}>{t('report.startHereQuickIntro')}</p>
+          <div className={styles.startHereStripGrid}>
+            {startHereChips.map((chip) => (
+              <a key={chip.id} href={chip.href} className={styles.startHereChip} data-tone={chip.tone}>
+                <span className={styles.startHereChipLabel}>{chip.label}</span>
+                <span className={styles.startHereChipValue}>{chip.value}</span>
+              </a>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       {viewMode === 'graph' && (
         <section className={styles.graphSection}>
           <h2>{t('report.graphSectionTitle')}</h2>
@@ -1094,7 +1598,7 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
 
       <div className={styles.reportLayout}>
         <aside className={styles.reportSidebar}>
-          <nav className={styles.toc} aria-label="Report sections">
+          <nav className={styles.toc} aria-label={t('report.tocAriaLabel')}>
             <h3 className={styles.tocTitle}>{t('report.contents')}</h3>
             <input
               type="search"
@@ -1107,7 +1611,14 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
             <ul className={styles.tocList}>
               {tocFiltered.map((item) => (
                 <li key={item.id}>
-                  <a href={`#${item.id}`}>{item.label}</a>
+                  <a
+                    href={`#${item.id}`}
+                    className={`${styles.tocLink} ${activeTocId === item.id ? styles.tocLinkActive : ''}`.trim()}
+                    aria-current={activeTocId === item.id ? 'location' : undefined}
+                    onClick={() => setActiveTocId(item.id)}
+                  >
+                    {item.label}
+                  </a>
                 </li>
               ))}
             </ul>
@@ -1675,7 +2186,7 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         <p className={styles.summaryHint}>{t('report.profileSummaryBody2')}</p>
       </section>
 
-      {report.scores.sensoryQuadrants && (
+      {report.scores.sensoryQuadrants && isGraphEnabled('quadrantHeatmap') && (
         <section id="sensory-quadrant" className={`${styles.sentimentCard} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}>
           <h2>{t('report.sensoryQuadrantModelTitle')}</h2>
           <p className={styles.sectionIntro}>{t('report.sensoryQuadrantIntro')}</p>
@@ -1719,10 +2230,31 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         title={t('report.charts')}
         intro={t('report.chartsIntro')}
         defaultExpanded={false}
-        sectionClassName={`${styles.chartsCollapsible} ${clinicalOnly ? styles.clinicalHidden : ''}`.trim()}
+        sectionClassName={styles.chartsCollapsible}
         contentClassName={styles.chartsCollapsibleContent}
         persistNamespace="report"
       >
+        <section className={styles.graphSettingsPanel} aria-label={t('report.sensoryGraphSettingsTitle')}>
+          <div>
+            <h3 className={styles.graphSettingsTitle}>{t('report.sensoryGraphSettingsTitle')}</h3>
+            <p className={styles.graphSettingsIntro}>{t('report.sensoryGraphSettingsIntro')}</p>
+          </div>
+          <div className={styles.graphSettingsGrid}>
+            {SENSORY_GRAPH_OPTIONS.map((option) => (
+              <label key={option.id} className={styles.graphSettingItem}>
+                <input
+                  type="checkbox"
+                  checked={selectedSensoryGraphs.includes(option.id)}
+                  onChange={() => toggleSensoryGraph(option.id)}
+                />
+                <span>
+                  <strong>{t(option.titleKey)}</strong>
+                  <small>{t(option.descriptionKey)}</small>
+                </span>
+              </label>
+            ))}
+          </div>
+        </section>
         <div className={styles.chartLegend} aria-label={t('report.chartLegendAria')}>
           <span className={styles.chartLegendItem}>
             <span className={styles.legendSwatch} style={{ background: '#0d9488' }} aria-hidden />
@@ -1734,6 +2266,7 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
           </span>
         </div>
         <div className={styles.chartsGrid}>
+          {isGraphEnabled('radarProfile') ? (
           <section className={styles.section} aria-labelledby="radar-chart-title">
             <h3 className={styles.chartBlockTitle} id="radar-chart-title">
               {t('report.radarChartTitle')}
@@ -1754,8 +2287,11 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
                 <p className={styles.chartEmpty}>No sensory category data available for this chart.</p>
               )}
             </div>
+            {radarInsight ? <p className={styles.chartInsight}>{radarInsight}</p> : null}
           </section>
+          ) : null}
 
+          {isGraphEnabled('seekingAvoidanceBars') ? (
           <section className={styles.section} aria-labelledby="bar-chart-title">
             <h3 className={styles.chartBlockTitle} id="bar-chart-title">
               {t('report.barChartTitle')}
@@ -1777,9 +2313,37 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
                 <p className={styles.chartEmpty}>No sensory category data available for this chart.</p>
               )}
             </div>
+            {barInsight ? <p className={styles.chartInsight}>{barInsight}</p> : null}
           </section>
+          ) : null}
 
-          {mentalHealthChartData.length > 0 ? (
+          {isGraphEnabled('stackedCategoryDistribution') ? (
+            <section className={styles.section} aria-labelledby="stacked-category-title">
+              <h3 className={styles.chartBlockTitle} id="stacked-category-title">
+                {t('report.stackedCategoryTitle')}
+              </h3>
+              <p className={styles.sectionIntro}>{t('report.stackedCategoryIntro')}</p>
+              <div className={styles.chart}>
+                {categorySummaryData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={320}>
+                    <BarChart data={categorySummaryData}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="name" interval={0} angle={-20} textAnchor="end" height={70} />
+                      <YAxis domain={[0, 100]} />
+                      <Tooltip />
+                      <Legend />
+                      <Bar dataKey="seeking" stackId="profile" fill="#0d9488" name={t('report.chartLegendSeeking')} />
+                      <Bar dataKey="avoidance" stackId="profile" fill="#b91c1c" name={t('report.chartLegendAvoidance')} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <p className={styles.chartEmpty}>No sensory category data available for this chart.</p>
+                )}
+              </div>
+            </section>
+          ) : null}
+
+          {isGraphEnabled('mentalHealthComparison') && mentalHealthChartData.length > 0 ? (
             <section className={styles.section} aria-labelledby="mental-health-chart-title">
               <h3 className={styles.chartBlockTitle} id="mental-health-chart-title">
                 {t('report.mentalHealthChartTitle')}
@@ -1827,11 +2391,12 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
                   </tbody>
                 </table>
               ) : null}
+              {mentalHealthInsight ? <p className={styles.chartInsight}>{mentalHealthInsight}</p> : null}
               <p className={styles.chartFootnote}>{t('report.mentalHealthChartNote')}</p>
             </section>
           ) : null}
 
-          {pieData.length > 0 ? (
+          {isGraphEnabled('interpretationDistribution') && pieData.length > 0 ? (
             <section className={styles.section} aria-labelledby="interpretation-bars-title">
               <h3 className={styles.chartBlockTitle} id="interpretation-bars-title">
                 {t('report.interpretationDistributionTitle')}
@@ -1855,7 +2420,7 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
             </section>
           ) : null}
 
-          {scatterData.length > 0 ? (
+          {isGraphEnabled('sensoryMentalHealthScatter') && scatterData.length > 0 ? (
             <section className={styles.section} aria-labelledby="scatter-chart-title">
               <h3 className={styles.chartBlockTitle} id="scatter-chart-title">
                 {t('report.scatterChartTitle')}
@@ -1881,6 +2446,224 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
                     <Scatter name="Categories" data={scatterData} fill="#14b8a6" />
                   </ScatterChart>
                 </ResponsiveContainer>
+              </div>
+              {scatterInsight ? <p className={styles.chartInsight}>{scatterInsight}</p> : null}
+            </section>
+          ) : null}
+
+          {isGraphEnabled('severityMatrixBubble') ? (
+            <section className={styles.section} aria-labelledby="severity-matrix-title">
+              <h3 className={styles.chartBlockTitle} id="severity-matrix-title">
+                {t('report.severityMatrixTitle')}
+              </h3>
+              <p className={styles.sectionIntro}>{t('report.severityMatrixIntro')}</p>
+              <div className={styles.chart}>
+                {severityMatrixData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={320}>
+                    <ScatterChart margin={{ top: 8, right: 16, bottom: 36, left: 8 }}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis type="number" dataKey="x" domain={[0, 100]} name="Seeking" />
+                      <YAxis type="number" dataKey="y" domain={[0, 100]} name="Avoidance" />
+                      <ZAxis type="number" dataKey="z" range={[60, 380]} />
+                      <Tooltip cursor={{ strokeDasharray: '3 3' }} />
+                      <Scatter data={severityMatrixData} fill="#0ea5e9" />
+                    </ScatterChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <p className={styles.chartEmpty}>No sensory category data available for this chart.</p>
+                )}
+              </div>
+            </section>
+          ) : null}
+
+          {isGraphEnabled('triggerPareto') ? (
+            <section className={styles.section} aria-labelledby="trigger-pareto-title">
+              <h3 className={styles.chartBlockTitle} id="trigger-pareto-title">
+                {t('report.triggerParetoTitle')}
+              </h3>
+              <p className={styles.sectionIntro}>{t('report.triggerParetoIntro')}</p>
+              <div className={styles.chart}>
+                {triggerParetoData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={320}>
+                    <ComposedChart data={triggerParetoData}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="name" interval={0} angle={-20} textAnchor="end" height={70} />
+                      <YAxis yAxisId="left" allowDecimals={false} />
+                      <YAxis yAxisId="right" orientation="right" domain={[0, 100]} />
+                      <Tooltip />
+                      <Legend />
+                      <Bar yAxisId="left" dataKey="count" fill="#0d9488" name={t('report.triggerCountLabel')} />
+                      <Line
+                        yAxisId="right"
+                        type="monotone"
+                        dataKey="cumulativePercent"
+                        stroke="#2563eb"
+                        strokeWidth={2}
+                        name={t('report.cumulativePercentLabel')}
+                      />
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <p className={styles.chartEmpty}>{t('report.triggerParetoEmpty')}</p>
+                )}
+              </div>
+            </section>
+          ) : null}
+
+          {isGraphEnabled('profileCards') ? (
+            <section className={styles.section} aria-labelledby="profile-cards-title">
+              <h3 className={styles.chartBlockTitle} id="profile-cards-title">
+                {t('report.profileCardsTitle')}
+              </h3>
+              <div className={styles.profileCardsGrid}>
+                {categorySummaryData.map((row) => (
+                  <article key={row.cat} className={styles.profileCard}>
+                    <h4>{row.name}</h4>
+                    <p>{row.interpretation}</p>
+                    <div className={styles.profileCardMeta}>
+                      <span>{t('report.chartLegendSeeking')}: {row.seeking}%</span>
+                      <span>{t('report.chartLegendAvoidance')}: {row.avoidance}%</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {isGraphEnabled('iconSummaryStrip') ? (
+            <section className={styles.section} aria-labelledby="summary-strip-title">
+              <h3 className={styles.chartBlockTitle} id="summary-strip-title">
+                {t('report.summaryStripTitle')}
+              </h3>
+              <p className={styles.sectionIntro}>{t('report.summaryStripIntro')}</p>
+              <div className={styles.summaryStrip}>
+                {iconRanked.map((row) => (
+                  <div key={row.cat} className={styles.summaryStripItem}>
+                    <span aria-hidden className={styles.summaryStripIcon}>◉</span>
+                    <span>{CATEGORY_LABELS[row.cat] || row.cat}</span>
+                    <strong>{Math.round(row.intensity)}%</strong>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {isGraphEnabled('bodyMap') ? (
+            <section className={styles.section} aria-labelledby="body-map-title">
+              <h3 className={styles.chartBlockTitle} id="body-map-title">
+                {t('report.bodyMapTitle')}
+              </h3>
+              <p className={styles.sectionIntro}>{t('report.bodyMapIntro')}</p>
+              <div className={styles.bodyMapWrap}>
+                <svg viewBox="0 0 320 360" className={styles.bodyMapSvg} role="img" aria-label={t('report.bodyMapTitle')}>
+                  <circle cx="160" cy="42" r="24" fill="#d1d5db" />
+                  <rect x="136" y="68" width="48" height="120" rx="24" fill="#d1d5db" />
+                  <rect x="104" y="88" width="24" height="94" rx="12" fill="#d1d5db" />
+                  <rect x="192" y="88" width="24" height="94" rx="12" fill="#d1d5db" />
+                  <rect x="140" y="186" width="16" height="124" rx="8" fill="#d1d5db" />
+                  <rect x="164" y="186" width="16" height="124" rx="8" fill="#d1d5db" />
+                  {bodyMapRegions.map((region) => {
+                    const raw = report.scores.categories[region.key]?.seekingNormalized ?? 0;
+                    const alpha = Math.min(0.8, Math.max(0.15, raw / 120));
+                    return (
+                      <g key={region.key}>
+                        <circle cx={region.x} cy={region.y} r="16" fill={`rgba(13,148,136,${alpha})`} />
+                        <text x={region.x} y={region.y + 4} textAnchor="middle" fontSize="8" fill="#0f172a">
+                          {Math.round(raw)}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </svg>
+              </div>
+            </section>
+          ) : null}
+
+          {isGraphEnabled('timeSensoryHeatmap') ? (
+            <section className={styles.section} aria-labelledby="time-heatmap-title">
+              <h3 className={styles.chartBlockTitle} id="time-heatmap-title">
+                {t('report.timeHeatmapTitle')}
+              </h3>
+              <p className={styles.sectionIntro}>{t('report.timeHeatmapIntro')}</p>
+              {sensoryTimeHeatmapData.length > 0 ? (
+                <div className={styles.heatmapTableWrap}>
+                  <table className={styles.chartDataTable}>
+                    <thead>
+                      <tr>
+                        <th scope="col">{t('report.chartTableAssessment')}</th>
+                        {heatSlots.map((slot) => (
+                          <th key={slot} scope="col">{slot}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sensoryTimeHeatmapData.map((row) => (
+                        <tr key={row.category}>
+                          <td>{row.category}</td>
+                          {heatSlots.map((slot) => (
+                            <td key={slot}>{String(row[slot as keyof typeof row])}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className={styles.chartEmpty}>{t('report.timeHeatmapEmpty')}</p>
+              )}
+            </section>
+          ) : null}
+
+          {isGraphEnabled('prePostIntervention') ? (
+            <section className={styles.section} aria-labelledby="pre-post-title">
+              <h3 className={styles.chartBlockTitle} id="pre-post-title">
+                {t('report.prePostTitle')}
+              </h3>
+              <p className={styles.sectionIntro}>{t('report.prePostIntro')}</p>
+              <div className={styles.chart}>
+                {prePostInterventionData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart data={prePostInterventionData}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="name" interval={0} angle={-20} textAnchor="end" height={70} />
+                      <YAxis />
+                      <Tooltip />
+                      <Legend />
+                      <Bar dataKey="baseline" fill="#94a3b8" name={t('report.compareBaseline')} />
+                      <Bar dataKey="current" fill="#0d9488" name={t('report.compareCurrent')} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <p className={styles.chartEmpty}>{t('report.prePostEmpty')}</p>
+                )}
+              </div>
+            </section>
+          ) : null}
+
+          {isGraphEnabled('sensoryTrendLines') ? (
+            <section className={styles.section} aria-labelledby="trend-lines-title">
+              <h3 className={styles.chartBlockTitle} id="trend-lines-title">
+                {t('report.sensoryTrendLinesTitle')}
+              </h3>
+              <p className={styles.sectionIntro}>{t('report.sensoryTrendLinesIntro')}</p>
+              <div className={styles.chart}>
+                {sensoryTrendLineData.length > 1 ? (
+                  <ResponsiveContainer width="100%" height={280}>
+                    <LineChart data={sensoryTrendLineData}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="date" />
+                      <YAxis domain={[0, 1]} ticks={[0, 1]} />
+                      <Tooltip />
+                      <Legend />
+                      <Line type="monotone" dataKey="lowRegistration" stroke="#0ea5e9" />
+                      <Line type="monotone" dataKey="sensationSeeking" stroke="#14b8a6" />
+                      <Line type="monotone" dataKey="sensorySensitivity" stroke="#f59e0b" />
+                      <Line type="monotone" dataKey="sensationAvoiding" stroke="#dc2626" />
+                    </LineChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <p className={styles.chartEmpty}>{t('report.sensoryTrendLinesEmpty')}</p>
+                )}
               </div>
             </section>
           ) : null}
@@ -2257,11 +3040,27 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
               {t('report.compareCurrent')}: {new Date(compare.current.createdAt).toLocaleDateString()}
             </p>
             <ul className={styles.compareList}>
-              {Object.entries(compare.comparison).map(([key, row]) => (
-                <li key={key}>
-                  <strong>{key}</strong>: {String(row.baseline)} → {String(row.current)} ({row.change})
-                </li>
-              ))}
+              {Object.entries(compare.comparison).map(([key, row]) => {
+                const trend = compareTrendFor(key, row);
+                return (
+                  <li key={key} className={styles.compareListItem}>
+                    <span>
+                      <strong>{key}</strong>: {String(row.baseline)} → {String(row.current)} ({row.change})
+                    </span>
+                    <span className={styles.compareTrendBadge} data-trend={trend}>
+                      {t(
+                        trend === 'improved'
+                          ? 'report.compareTrendImproved'
+                          : trend === 'worse'
+                            ? 'report.compareTrendWorse'
+                            : trend === 'stable'
+                              ? 'report.compareTrendStable'
+                              : 'report.compareTrendChanged',
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ) : null}
@@ -2321,21 +3120,22 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         persistNamespace="report"
       >
         <div className={styles.patientSummaryHeader}>
+          <select
+            className={styles.summaryPresetSelect}
+            value={summaryPreset}
+            onChange={(e) => setSummaryPreset(e.target.value as 'patient' | 'clinical' | 'ehr')}
+            aria-label={t('report.summaryPresetLabel')}
+          >
+            <option value="patient">{t('report.summaryPresetPatient')}</option>
+            <option value="clinical">{t('report.summaryPresetClinical')}</option>
+            <option value="ehr">{t('report.summaryPresetEhr')}</option>
+          </select>
           <button
             type="button"
             className={styles.copyBtn}
-            onClick={() => {
-              const text = [
-                report.scores.sensoryQuadrants ? `Your sensory profile: You tend to ${report.scores.sensoryQuadrants.dominantQuadrant.replace(/([A-Z])/g, ' $1').toLowerCase().trim()} sensory input.` : 'See the full report for details.',
-                report.sentimentScores && `Current mood: ${report.sentimentScores.moodLabel}.`,
-                report.recommendations?.keyStrengths?.length ? `Strengths: ${report.recommendations.keyStrengths.slice(0, 2).join('. ')}` : null,
-                report.recommendations?.sensoryInterventions?.length ? `Suggested strategies: ${report.recommendations.sensoryInterventions.slice(0, 3).join(' ')}` : null,
-              ].filter(Boolean).join('\n\n');
-              navigator.clipboard.writeText(text).then(() => setCopySuccess(true), () => setCopySuccess(false));
-              setTimeout(() => setCopySuccess(null), 2000);
-            }}
+            onClick={copyPresetText}
           >
-            {copySuccess === true ? t('report.copied') : copySuccess === false ? t('report.copyFailed') : t('report.copySummary')}
+            {summaryCopyStatus === true ? t('report.copied') : summaryCopyStatus === false ? t('report.copyFailed') : t('report.copySummary')}
           </button>
         </div>
         <div className={styles.patientSummaryContent}>
@@ -2529,6 +3329,40 @@ export default function Report({ previewReport, previewAssessments }: ReportProp
         >
           {t('report.backToTop')}
         </button>
+      ) : null}
+      {viewMode === 'report' ? (
+        <div className={styles.mobileTocWrap}>
+          <button
+            type="button"
+            className={styles.mobileTocBtn}
+            onClick={() => setShowMobileToc((v) => !v)}
+            aria-expanded={showMobileToc}
+            aria-controls="mobile-report-sections"
+          >
+            {showMobileToc ? t('report.mobileSectionsClose') : t('report.mobileSectionsOpen')}
+          </button>
+          {showMobileToc ? (
+            <nav id="mobile-report-sections" className={styles.mobileTocPanel} aria-label={t('report.tocAriaLabel')}>
+              <ul className={styles.mobileTocList}>
+                {tocEntries.map((item) => (
+                  <li key={item.id}>
+                    <a
+                      href={`#${item.id}`}
+                      className={`${styles.mobileTocLink} ${activeTocId === item.id ? styles.mobileTocLinkActive : ''}`.trim()}
+                      aria-current={activeTocId === item.id ? 'location' : undefined}
+                      onClick={() => {
+                        setActiveTocId(item.id);
+                        setShowMobileToc(false);
+                      }}
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

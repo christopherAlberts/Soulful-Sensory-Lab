@@ -37,6 +37,7 @@ export default function Dashboard() {
   const [questionnaires, setQuestionnaires] = useState<PatientQuestionnaireItem[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [resumeQuestionnaireIds, setResumeQuestionnaireIds] = useState<string[]>(() => scanResumeLaterIds());
+  const [startingQuestionnaireAccessCodeId, setStartingQuestionnaireAccessCodeId] = useState<string | null>(null);
 
   useEffect(() => {
     if (user?.role !== 'PATIENT') return;
@@ -62,6 +63,20 @@ export default function Dashboard() {
   }
 
   const paymentSuccess = new URLSearchParams(window.location.search).get('payment') === 'success';
+
+  const startAssignedQuestionnaire = async (accessCodeId: string) => {
+    setStartingQuestionnaireAccessCodeId(accessCodeId);
+    try {
+      const r = await api<{ questionnaireResponseId: string }>('/codes/my-questionnaires/' + accessCodeId + '/start', {
+        method: 'POST',
+      });
+      window.location.href = `/questionnaire/${r.questionnaireResponseId}`;
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setStartingQuestionnaireAccessCodeId(null);
+    }
+  };
 
   return (
     <div className={styles.dashboard}>
@@ -103,7 +118,12 @@ export default function Dashboard() {
         ) : questionnaires.length === 0 ? (
           <p className={styles.empty}>{t('dashboard.noCodes')}</p>
         ) : (
-          <PatientQuestionnairesList items={questionnaires} t={t} />
+          <PatientQuestionnairesList
+            items={questionnaires}
+            t={t}
+            onStartQuestionnaire={startAssignedQuestionnaire}
+            startingAccessCodeId={startingQuestionnaireAccessCodeId}
+          />
         )}
       </section>
       <section className={styles.section}>
@@ -138,7 +158,7 @@ export default function Dashboard() {
         <h2>{t('dashboard.yourCodes')}</h2>
         {codes.length === 0 ? (
           <p className={styles.empty}>
-            {t('dashboard.noCodes')} <Link to="/purchase">{t('nav.purchase')}</Link> or redeem a code below.
+            {t('dashboard.noCodes')} <Link to="/purchase">{t('nav.purchase')}</Link>
           </p>
         ) : (
           <div className={styles.codeList}>

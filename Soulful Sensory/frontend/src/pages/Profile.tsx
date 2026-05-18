@@ -22,6 +22,7 @@ export default function Profile() {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [questionnaires, setQuestionnaires] = useState<PatientQuestionnaireItem[] | null>(null);
+  const [startingQuestionnaireAccessCodeId, setStartingQuestionnaireAccessCodeId] = useState<string | null>(null);
 
   const isPatient = user?.role === 'PATIENT';
   const isStaff = user?.role === 'ADMIN' || user?.role === 'THERAPIST';
@@ -110,6 +111,20 @@ export default function Profile() {
       setMessage({ type: 'error', text: err.message });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const startAssignedQuestionnaire = async (accessCodeId: string) => {
+    setStartingQuestionnaireAccessCodeId(accessCodeId);
+    try {
+      const r = await api<{ questionnaireResponseId: string }>(`/codes/my-questionnaires/${accessCodeId}/start`, {
+        method: 'POST',
+      });
+      window.location.href = `/questionnaire/${r.questionnaireResponseId}`;
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err?.message || 'Could not start questionnaire' });
+    } finally {
+      setStartingQuestionnaireAccessCodeId(null);
     }
   };
 
@@ -327,7 +342,12 @@ export default function Profile() {
           {questionnaires === null ? (
             <p className={styles.ageHint}>{t('common.loading')}</p>
           ) : (
-            <PatientQuestionnairesList items={questionnaires} t={t} />
+            <PatientQuestionnairesList
+              items={questionnaires}
+              t={t}
+              onStartQuestionnaire={startAssignedQuestionnaire}
+              startingAccessCodeId={startingQuestionnaireAccessCodeId}
+            />
           )}
           {questionnaires && questionnaires.length === 0 && (
             <p className={styles.ageHint}>{t('dashboard.noCodes')}</p>

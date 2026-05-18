@@ -33,9 +33,43 @@ const prisma = new PrismaClient();
 const app = express();
 const PORT = process.env.PORT || 4000;
 
+const REPORT_VISIBLE_GRAPH_IDS = [
+  'quadrantHeatmap',
+  'radarProfile',
+  'seekingAvoidanceBars',
+  'stackedCategoryDistribution',
+  'mentalHealthComparison',
+  'interpretationDistribution',
+  'sensoryMentalHealthScatter',
+  'severityMatrixBubble',
+  'triggerPareto',
+  'profileCards',
+  'iconSummaryStrip',
+  'bodyMap',
+  'timeSensoryHeatmap',
+  'prePostIntervention',
+  'sensoryTrendLines',
+] as const;
+
 async function getClinicalStyleSetting() {
   const row = await prisma.systemSettings.findUnique({ where: { key: 'clinical_style' } });
   return normalizeClinicalStyle(row?.value);
+}
+
+async function getReportVisibleGraphsSetting() {
+  const row = await prisma.systemSettings.findUnique({ where: { key: 'report_visible_graphs' } });
+  if (!row?.value) return [...REPORT_VISIBLE_GRAPH_IDS];
+  try {
+    const parsed = JSON.parse(row.value) as unknown;
+    if (!Array.isArray(parsed)) return [...REPORT_VISIBLE_GRAPH_IDS];
+    const valid = parsed.filter(
+      (id): id is (typeof REPORT_VISIBLE_GRAPH_IDS)[number] =>
+        typeof id === 'string' && REPORT_VISIBLE_GRAPH_IDS.includes(id as (typeof REPORT_VISIBLE_GRAPH_IDS)[number])
+    );
+    return valid.length > 0 ? valid : [...REPORT_VISIBLE_GRAPH_IDS];
+  } catch {
+    return [...REPORT_VISIBLE_GRAPH_IDS];
+  }
 }
 
 app.use(cors({
@@ -86,6 +120,7 @@ app.get('/api/report-preview', authenticate, requireRole(Role.ADMIN), async (req
   const list = assessments.length > 0 ? assessments : ['sensory', 'sentiment'];
   const { scores, sentimentScores, additionalScores } = buildSampleReportData(list);
   const clinicalStyle = await getClinicalStyleSetting();
+  const reportVisibleGraphs = await getReportVisibleGraphsSetting();
   const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores, clinicalStyle);
   const responseEvidence = buildSampleResponseEvidence(list);
   const sampleStd = buildSampleStandardizedResponses(list);
@@ -112,14 +147,19 @@ app.get('/api/report-preview', authenticate, requireRole(Role.ADMIN), async (req
     questionnaireCompletedAt: null,
     responseEvidence,
     integrationInsights,
+    reportVisibleGraphs,
   });
 });
 
 app.post('/api/report-preview', authenticate, requireRole(Role.ADMIN), async (req, res) => {
   try {
     const payload = await computeAdminReportPreview(prisma, req.body);
+    const reportVisibleGraphs = await getReportVisibleGraphsSetting();
     res.setHeader('Cache-Control', 'private, no-store');
-    res.json(payload);
+    res.json({
+      ...payload,
+      reportVisibleGraphs,
+    });
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Preview failed';
     res.status(400).json({ error: msg });
@@ -163,6 +203,7 @@ app.get('/api/report-preview-pdf', authenticate, requireRole(Role.ADMIN), async 
   const list = assessments.length > 0 ? assessments : ['sensory', 'sentiment'];
   const { scores, sentimentScores, additionalScores } = buildSampleReportData(list);
   const clinicalStyle = await getClinicalStyleSetting();
+  const reportVisibleGraphs = await getReportVisibleGraphsSetting();
   const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores, clinicalStyle);
   const sampleStd = buildSampleStandardizedResponses(list);
   const integrationInsights = await gatherReportIntegrationInsights({

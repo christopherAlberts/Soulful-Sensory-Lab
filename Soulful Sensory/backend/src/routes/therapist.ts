@@ -194,7 +194,10 @@ router.get('/reports', async (req, res) => {
 });
 
 router.post('/code-request', async (req, res) => {
-  const { quantity = 10, assessments } = req.body;
+  const { quantity: rawQuantity, assessments } = req.body as {
+    quantity?: number | string;
+    assessments?: string[];
+  };
 
   const tp = await prisma.therapistProfile.findUnique({
     where: { userId: req.user!.userId },
@@ -204,6 +207,11 @@ router.post('/code-request', async (req, res) => {
     return res.status(404).json({ error: 'Therapist profile not found' });
   }
 
+  const quantity = Number(rawQuantity);
+  if (!Number.isInteger(quantity) || quantity < 1) {
+    return res.status(400).json({ error: 'quantity must be an integer greater than or equal to 1' });
+  }
+
   const assessmentsList = Array.isArray(assessments) && assessments.length > 0
     ? assessments.filter((id: string) => ASSESSMENT_IDS.includes(id as any))
     : null;
@@ -211,7 +219,7 @@ router.post('/code-request', async (req, res) => {
   const request = await prisma.codeRequest.create({
     data: {
       therapistId: tp.id,
-      quantity: Math.min(quantity, 100),
+      quantity,
       assessmentsJson: assessmentsList ? JSON.stringify(assessmentsList) : null,
       status: 'pending',
     },
@@ -394,8 +402,9 @@ router.get('/access-codes', async (req, res) => {
 });
 
 router.post('/access-codes/:accessCodeId/assign', async (req, res) => {
-  const body = req.body as { patientProfileId?: string | null };
+  const body = req.body as { patientProfileId?: string | null; assessments?: string[] };
   const hasKey = Object.prototype.hasOwnProperty.call(body, 'patientProfileId');
+  const hasAssessmentsKey = Object.prototype.hasOwnProperty.call(body, 'assessments');
 
   const tp = await prisma.therapistProfile.findUnique({
     where: { userId: req.user!.userId },
@@ -440,6 +449,17 @@ router.post('/access-codes/:accessCodeId/assign', async (req, res) => {
     return res.status(400).json({ error: 'patientProfileId is required (use null to return the code to your pool)' });
   }
 
+  let assessmentsList: string[] | null = null;
+  if (hasAssessmentsKey) {
+    if (!Array.isArray(body.assessments) || body.assessments.length === 0) {
+      return res.status(400).json({ error: 'At least one assessment must be selected' });
+    }
+    assessmentsList = body.assessments.filter((id: string) => ASSESSMENT_IDS.includes(id as any));
+    if (assessmentsList.length === 0) {
+      return res.status(400).json({ error: 'At least one valid assessment must be selected' });
+    }
+  }
+
   if (body.patientProfileId === null) {
     if (!code.userId) {
       return res.status(400).json({ error: 'Code is not assigned to a patient' });
@@ -473,6 +493,7 @@ router.post('/access-codes/:accessCodeId/assign', async (req, res) => {
       data: {
         userId: patient.user.id,
         assignedAt: new Date(),
+        ...(assessmentsList ? { assessmentsJson: JSON.stringify(assessmentsList) } : {}),
       },
     });
     return res.json({
@@ -493,6 +514,7 @@ router.post('/access-codes/:accessCodeId/assign', async (req, res) => {
     data: {
       userId: patient.user.id,
       assignedAt: new Date(),
+      ...(assessmentsList ? { assessmentsJson: JSON.stringify(assessmentsList) } : {}),
     },
   });
 

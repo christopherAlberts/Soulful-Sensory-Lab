@@ -42,9 +42,46 @@
   cursor: pointer;
 }
 
+.searchInput {
+  min-width: min(100%, 18rem);
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  font-size: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text);
+}
+
 .select:focus {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+.searchInput:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.toggleOnly {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.83rem;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.toggleOnly input {
+  width: 0.95rem;
+  height: 0.95rem;
+  accent-color: var(--primary);
+}
+
+.resultCount {
+  margin: 0 0 0.75rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
 }
 
 .panel {

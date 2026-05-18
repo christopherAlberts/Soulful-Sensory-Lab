@@ -34,6 +34,7 @@ import { SENSORY_SCALE_PRESET_LABELS } from '../config/sensoryScalePresets';
 import styles from './AdminDashboard.module.css';
 
 const ADMIN_PREVIEW_RESUME_KEY = 'ss:admin-preview-resume';
+const TODO_FILTERS_STORAGE_KEY = 'ss:admin-todo-filters';
 
 function readAdminPreviewResume(): { returnPath: string } | null {
   try {
@@ -96,6 +97,43 @@ const CLINICAL_STYLE_OPTIONS = [
   { value: 'strengths_based', label: 'Strengths-based' },
   { value: 'plain_language', label: 'Plain language' },
 ] as const;
+
+const REPORT_VISIBLE_GRAPH_OPTIONS = [
+  { id: 'quadrantHeatmap', label: 'Quadrant heatmap', description: 'Dunn quadrant profile tiles.' },
+  { id: 'radarProfile', label: 'Radar chart', description: 'Seeking and avoidance by category.' },
+  { id: 'seekingAvoidanceBars', label: 'Seeking vs avoidance bars', description: 'Horizontal category comparison.' },
+  { id: 'stackedCategoryDistribution', label: 'Stacked category distribution', description: 'Combined seeking/avoidance bars.' },
+  { id: 'mentalHealthComparison', label: 'Mental health comparison', description: 'Normalized cross-assessment snapshot.' },
+  { id: 'interpretationDistribution', label: 'Interpretation distribution', description: 'Counts by interpretation labels.' },
+  { id: 'sensoryMentalHealthScatter', label: 'Sensory vs mental health scatter', description: 'Category blend vs mental health index.' },
+  { id: 'severityMatrixBubble', label: 'Severity matrix bubble chart', description: 'Seeking vs avoidance with spread size.' },
+  { id: 'triggerPareto', label: 'Trigger Pareto chart', description: 'Top contributing categories and cumulative line.' },
+  { id: 'profileCards', label: 'Sensory profile cards', description: 'Quick per-category interpretation cards.' },
+  { id: 'iconSummaryStrip', label: 'Icon summary strip', description: 'Compact top intensity categories.' },
+  { id: 'bodyMap', label: 'Body map', description: 'Body-region intensity overlay.' },
+  { id: 'timeSensoryHeatmap', label: 'Time x sensory heatmap', description: 'Time-slot event counts by category.' },
+  { id: 'prePostIntervention', label: 'Pre/post intervention chart', description: 'Baseline vs current category values.' },
+  { id: 'sensoryTrendLines', label: 'Sensory trend lines', description: 'Dominant pattern over report history.' },
+] as const;
+
+type ReportVisibleGraphId = (typeof REPORT_VISIBLE_GRAPH_OPTIONS)[number]['id'];
+const DEFAULT_REPORT_VISIBLE_GRAPHS: ReportVisibleGraphId[] = REPORT_VISIBLE_GRAPH_OPTIONS.map((opt) => opt.id);
+
+function parseReportVisibleGraphsSetting(raw: unknown): ReportVisibleGraphId[] {
+  let parsed: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter(
+    (id): id is ReportVisibleGraphId =>
+      typeof id === 'string' && REPORT_VISIBLE_GRAPH_OPTIONS.some((opt) => opt.id === id)
+  );
+}
 
 interface Question {
   id: string;
@@ -279,6 +317,10 @@ interface UnassignedPatient {
 type AdminTodoStatus = 'ASSIGNED' | 'PENDING' | 'REJECTED' | 'COMPLETED' | 'RESOLVED';
 
 type AdminTodoCategory = 'GENERAL' | 'IT_DEVELOPMENT' | 'OPERATIONS' | 'CLINICAL';
+type TodoAssignmentFilter = 'all' | 'assignedToMe';
+type TodoStatusFilter = 'all' | AdminTodoStatus;
+type TodoCategoryFilter = 'all' | AdminTodoCategory;
+type TodoQuickFilter = 'none' | 'myOpen' | 'myResolved';
 
 const ADMIN_TODO_CATEGORY_OPTIONS: { value: AdminTodoCategory; label: string }[] = [
   { value: 'GENERAL', label: 'General' },
@@ -366,6 +408,8 @@ const ADMIN_TODO_COLUMNS: { status: AdminTodoStatus; label: string }[] = [
 
 const ADMIN_TODO_MAIN_COLUMNS = ADMIN_TODO_COLUMNS.filter((c) => c.status !== 'RESOLVED');
 const ADMIN_TODO_RESOLVED_COLUMN = ADMIN_TODO_COLUMNS.find((c) => c.status === 'RESOLVED')!;
+const TODO_ASSIGNMENT_FILTER_VALUES: TodoAssignmentFilter[] = ['all', 'assignedToMe'];
+const TODO_QUICK_FILTER_VALUES: TodoQuickFilter[] = ['none', 'myOpen', 'myResolved'];
 
 function formatAdminName(u: { firstName: string; lastName: string }) {
   return `${u.firstName} ${u.lastName}`.trim() || '—';
@@ -473,6 +517,8 @@ export default function AdminDashboard() {
   const [questionCategoryFilter, setQuestionCategoryFilter] = useState<string>('');
   const [questionStatusFilter, setQuestionStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [defaultAssessments, setDefaultAssessments] = useState<AssessmentId[]>(['sensory', 'sentiment']);
+  const [reportVisibleGraphs, setReportVisibleGraphs] = useState<ReportVisibleGraphId[]>(DEFAULT_REPORT_VISIBLE_GRAPHS);
+  const [reportGraphsExpanded, setReportGraphsExpanded] = useState(false);
   const [previewRandomLoading, setPreviewRandomLoading] = useState(false);
   const [questionnaireOrder, setQuestionnaireOrder] = useState<'specific' | 'random'>('specific');
   const [questionOrderMenuOpen, setQuestionOrderMenuOpen] = useState(false);
@@ -491,6 +537,15 @@ export default function AdminDashboard() {
     assigneeId: '',
     category: 'GENERAL' as AdminTodoCategory,
   });
+  const [todoSearchQuery, setTodoSearchQuery] = useState('');
+  const [todoAssignmentFilter, setTodoAssignmentFilter] = useState<TodoAssignmentFilter>('all');
+  const [todoStatusFilter, setTodoStatusFilter] = useState<TodoStatusFilter>('all');
+  const [todoCategoryFilter, setTodoCategoryFilter] = useState<TodoCategoryFilter>('all');
+  const [todoAssigneeFilter, setTodoAssigneeFilter] = useState<string>('all');
+  const [todoQuickFilter, setTodoQuickFilter] = useState<TodoQuickFilter>('none');
+  const [todoUpdatedFrom, setTodoUpdatedFrom] = useState('');
+  const [todoUpdatedTo, setTodoUpdatedTo] = useState('');
+  const [todoFiltersExpanded, setTodoFiltersExpanded] = useState(false);
   const draggingTodoIdRef = useRef<string | null>(null);
   const [todoDetailId, setTodoDetailId] = useState<string | null>(null);
   const [detailForm, setDetailForm] = useState<{
@@ -606,6 +661,8 @@ export default function AdminDashboard() {
         }
         setDefaultAssessments(da.filter((id: string) => ASSESSMENT_IDS.includes(id as AssessmentId)) as AssessmentId[]);
         setQuestionnaireOrder((st.questionnaire_order === 'random' ? 'random' : 'specific'));
+        const configuredGraphs = parseReportVisibleGraphsSetting(st.report_visible_graphs);
+        setReportVisibleGraphs(configuredGraphs.length > 0 ? configuredGraphs : DEFAULT_REPORT_VISIBLE_GRAPHS);
         setCodes((c as any).slice(0, 20) || []);
       })
       .catch(console.error)
@@ -636,6 +693,8 @@ export default function AdminDashboard() {
           setDefaultAssessments(['sensory', 'sentiment']);
         }
         setQuestionnaireOrder((st.questionnaire_order === 'random' ? 'random' : 'specific'));
+        const configuredGraphs = parseReportVisibleGraphsSetting(st.report_visible_graphs);
+        setReportVisibleGraphs(configuredGraphs.length > 0 ? configuredGraphs : DEFAULT_REPORT_VISIBLE_GRAPHS);
       } catch (err) {
         console.error('Failed to load settings', err);
       }
@@ -649,6 +708,77 @@ export default function AdminDashboard() {
   useEffect(() => {
     setPreviewWizardResume(readAdminPreviewResume());
   }, [activeTab]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(TODO_FILTERS_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<{
+        todoSearchQuery: string;
+        todoAssignmentFilter: TodoAssignmentFilter;
+        todoStatusFilter: TodoStatusFilter;
+        todoCategoryFilter: TodoCategoryFilter;
+        todoAssigneeFilter: string;
+        todoQuickFilter: TodoQuickFilter;
+        todoUpdatedFrom: string;
+        todoUpdatedTo: string;
+      }>;
+      if (typeof parsed.todoSearchQuery === 'string') setTodoSearchQuery(parsed.todoSearchQuery);
+      if (parsed.todoAssignmentFilter && TODO_ASSIGNMENT_FILTER_VALUES.includes(parsed.todoAssignmentFilter)) {
+        setTodoAssignmentFilter(parsed.todoAssignmentFilter);
+      }
+      if (
+        parsed.todoStatusFilter &&
+        (parsed.todoStatusFilter === 'all' || ADMIN_TODO_COLUMNS.some((c) => c.status === parsed.todoStatusFilter))
+      ) {
+        setTodoStatusFilter(parsed.todoStatusFilter);
+      }
+      if (
+        parsed.todoCategoryFilter &&
+        (parsed.todoCategoryFilter === 'all' ||
+          ADMIN_TODO_CATEGORY_OPTIONS.some((c) => c.value === parsed.todoCategoryFilter))
+      ) {
+        setTodoCategoryFilter(parsed.todoCategoryFilter);
+      }
+      if (typeof parsed.todoAssigneeFilter === 'string') setTodoAssigneeFilter(parsed.todoAssigneeFilter);
+      if (parsed.todoQuickFilter && TODO_QUICK_FILTER_VALUES.includes(parsed.todoQuickFilter)) {
+        setTodoQuickFilter(parsed.todoQuickFilter);
+      }
+      if (typeof parsed.todoUpdatedFrom === 'string') setTodoUpdatedFrom(parsed.todoUpdatedFrom);
+      if (typeof parsed.todoUpdatedTo === 'string') setTodoUpdatedTo(parsed.todoUpdatedTo);
+    } catch {
+      /* ignore invalid local storage payload */
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        TODO_FILTERS_STORAGE_KEY,
+        JSON.stringify({
+          todoSearchQuery,
+          todoAssignmentFilter,
+          todoStatusFilter,
+          todoCategoryFilter,
+          todoAssigneeFilter,
+          todoQuickFilter,
+          todoUpdatedFrom,
+          todoUpdatedTo,
+        })
+      );
+    } catch {
+      /* ignore persistence failures */
+    }
+  }, [
+    todoSearchQuery,
+    todoAssignmentFilter,
+    todoStatusFilter,
+    todoCategoryFilter,
+    todoAssigneeFilter,
+    todoQuickFilter,
+    todoUpdatedFrom,
+    todoUpdatedTo,
+  ]);
 
   useEffect(() => {
     if (!questionOrderMenuOpen) return;
@@ -753,6 +883,43 @@ export default function AdminDashboard() {
       body: JSON.stringify({ [key]: value }),
     });
     setSettings((prev) => ({ ...prev, [key]: typeof value === 'string' ? value : JSON.stringify(value) }));
+  };
+
+  const toggleReportVisibleGraph = (graphId: ReportVisibleGraphId) => {
+    setReportVisibleGraphs((prev) => {
+      let next: ReportVisibleGraphId[];
+      if (prev.includes(graphId)) {
+        next = prev.filter((id) => id !== graphId);
+        if (next.length === 0) return prev;
+      } else {
+        next = [...prev, graphId];
+      }
+      void updateSetting('report_visible_graphs', next).catch((err: unknown) => {
+        setToast({
+          message: err instanceof Error ? err.message : 'Could not update report chart visibility',
+          type: 'error',
+        });
+        setReportVisibleGraphs(prev);
+      });
+      return next;
+    });
+  };
+
+  const applyReportVisibleGraphs = (next: ReportVisibleGraphId[]) => {
+    setReportVisibleGraphs((prev) => {
+      const same =
+        prev.length === next.length &&
+        prev.every((id, idx) => id === next[idx]);
+      if (same) return prev;
+      void updateSetting('report_visible_graphs', next).catch((err: unknown) => {
+        setToast({
+          message: err instanceof Error ? err.message : 'Could not update report chart visibility',
+          type: 'error',
+        });
+        setReportVisibleGraphs(prev);
+      });
+      return next;
+    });
   };
 
   const selectAllAssessments = () => setDefaultAssessments([...ASSESSMENT_IDS]);
@@ -1372,11 +1539,142 @@ export default function AdminDashboard() {
     }
   };
 
+  const normalizedTodoSearchQuery = todoSearchQuery.trim().toLowerCase();
+  const filteredAdminTodos = adminTodos.filter((todo) => {
+    if (todoAssignmentFilter === 'assignedToMe') {
+      if (!currentUser?.id || todo.assigneeId !== currentUser.id) return false;
+    }
+    if (todoStatusFilter !== 'all' && todo.status !== todoStatusFilter) return false;
+    if (todoCategoryFilter !== 'all' && normalizeAdminTodoCategory(todo.category) !== todoCategoryFilter) {
+      return false;
+    }
+    if (todoAssigneeFilter !== 'all' && todo.assigneeId !== todoAssigneeFilter) return false;
+    if (todoQuickFilter === 'myOpen') {
+      if (!currentUser?.id || todo.assigneeId !== currentUser.id || todo.status === 'RESOLVED') return false;
+    }
+    if (todoQuickFilter === 'myResolved') {
+      if (!currentUser?.id || todo.assigneeId !== currentUser.id || todo.status !== 'RESOLVED') return false;
+    }
+    if (todoUpdatedFrom || todoUpdatedTo) {
+      const todoDate = new Date(todo.updatedAt);
+      if (!Number.isFinite(todoDate.getTime())) return false;
+      if (todoUpdatedFrom) {
+        const start = new Date(`${todoUpdatedFrom}T00:00:00`);
+        if (todoDate < start) return false;
+      }
+      if (todoUpdatedTo) {
+        const end = new Date(`${todoUpdatedTo}T23:59:59.999`);
+        if (todoDate > end) return false;
+      }
+    }
+    if (!normalizedTodoSearchQuery) return true;
+    const searchStack = [
+      String(todo.displayNumber),
+      todo.title,
+      todo.description ?? '',
+      formatAdminTodoCategory(normalizeAdminTodoCategory(todo.category)),
+      formatAdminName(todo.assigner),
+      todo.assigner.email,
+      formatAdminName(todo.assignee),
+      todo.assignee.email,
+    ]
+      .join(' ')
+      .toLowerCase();
+    return searchStack.includes(normalizedTodoSearchQuery);
+  });
+
+  const resetTodoFilters = () => {
+    setTodoSearchQuery('');
+    setTodoAssignmentFilter('all');
+    setTodoStatusFilter('all');
+    setTodoCategoryFilter('all');
+    setTodoAssigneeFilter('all');
+    setTodoQuickFilter('none');
+    setTodoUpdatedFrom('');
+    setTodoUpdatedTo('');
+  };
+
+  const activeTodoFilterChips = useMemo(() => {
+    const chips: { id: string; label: string; onClear: () => void }[] = [];
+    if (todoSearchQuery.trim()) {
+      chips.push({
+        id: 'search',
+        label: `Search: "${todoSearchQuery.trim()}"`,
+        onClear: () => setTodoSearchQuery(''),
+      });
+    }
+    if (todoAssignmentFilter === 'assignedToMe') {
+      chips.push({
+        id: 'show',
+        label: 'Show: Assigned to me',
+        onClear: () => setTodoAssignmentFilter('all'),
+      });
+    }
+    if (todoQuickFilter !== 'none') {
+      chips.push({
+        id: 'quick',
+        label: todoQuickFilter === 'myOpen' ? 'Quick: My open todos' : 'Quick: My resolved todos',
+        onClear: () => setTodoQuickFilter('none'),
+      });
+    }
+    if (todoStatusFilter !== 'all') {
+      chips.push({
+        id: 'status',
+        label: `Status: ${ADMIN_TODO_COLUMNS.find((c) => c.status === todoStatusFilter)?.label ?? todoStatusFilter}`,
+        onClear: () => setTodoStatusFilter('all'),
+      });
+    }
+    if (todoCategoryFilter !== 'all') {
+      chips.push({
+        id: 'category',
+        label: `Category: ${formatAdminTodoCategory(todoCategoryFilter)}`,
+        onClear: () => setTodoCategoryFilter('all'),
+      });
+    }
+    if (todoAssigneeFilter !== 'all') {
+      const assignee = adminUsersForTodos.find((u) => u.id === todoAssigneeFilter);
+      chips.push({
+        id: 'assignee',
+        label: `Assignee: ${
+          assignee ? `${formatAdminName(assignee)}${currentUser?.id === assignee.id ? ' (you)' : ''}` : 'Unknown'
+        }`,
+        onClear: () => setTodoAssigneeFilter('all'),
+      });
+    }
+    if (todoUpdatedFrom) {
+      chips.push({
+        id: 'updatedFrom',
+        label: `Updated from: ${todoUpdatedFrom}`,
+        onClear: () => setTodoUpdatedFrom(''),
+      });
+    }
+    if (todoUpdatedTo) {
+      chips.push({
+        id: 'updatedTo',
+        label: `Updated to: ${todoUpdatedTo}`,
+        onClear: () => setTodoUpdatedTo(''),
+      });
+    }
+    return chips;
+  }, [
+    todoSearchQuery,
+    todoAssignmentFilter,
+    todoQuickFilter,
+    todoStatusFilter,
+    todoCategoryFilter,
+    todoAssigneeFilter,
+    todoUpdatedFrom,
+    todoUpdatedTo,
+    adminUsersForTodos,
+    currentUser?.id,
+  ]);
+
   if (loading || !stats) {
     return <div className={styles.loading}>Loading...</div>;
   }
 
   const detailTodo = todoDetailId ? adminTodos.find((t) => t.id === todoDetailId) ?? null : null;
+  const advancedTodoFilterCount = activeTodoFilterChips.filter((chip) => chip.id !== 'show').length;
 
   const tabs: {
     id: 'overview' | 'settings' | 'users' | 'codes' | 'todos' | 'questionnaire' | 'demoTest';
@@ -1982,6 +2280,56 @@ export default function AdminDashboard() {
                     ))}
                   </select>
                 </label>
+                <div className={styles.assessmentSetting}>
+                  <div className={styles.reportChartSettingsHeader}>
+                    <div>
+                      <p className={styles.assessmentSettingTitle}>Visible charts in report</p>
+                      <p className={styles.assessmentSettingHint}>
+                        Choose which chart blocks are enabled by default across reports.
+                      </p>
+                      <p className={styles.reportChartSettingsMeta}>
+                        {reportVisibleGraphs.length} of {REPORT_VISIBLE_GRAPH_OPTIONS.length} selected
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className={styles.reportChartSettingsToggle}
+                    onClick={() => setReportGraphsExpanded((v) => !v)}
+                    aria-expanded={reportGraphsExpanded}
+                    aria-controls="report-graph-settings-list"
+                  >
+                    {reportGraphsExpanded ? 'Hide graph options' : 'Show graph options'}
+                  </button>
+                  {reportGraphsExpanded ? (
+                    <div id="report-graph-settings-list" className={styles.reportChartSettingsPanel}>
+                      <div className={styles.reportChartSettingsActions}>
+                        <button
+                          type="button"
+                          className={styles.smallBtn}
+                          onClick={() => applyReportVisibleGraphs(DEFAULT_REPORT_VISIBLE_GRAPHS)}
+                        >
+                          Select all
+                        </button>
+                      </div>
+                      <div className={styles.reportChartSettingsGrid}>
+                        {REPORT_VISIBLE_GRAPH_OPTIONS.map((option) => (
+                          <label key={option.id} className={styles.reportChartSettingItem}>
+                            <input
+                              type="checkbox"
+                              checked={reportVisibleGraphs.includes(option.id)}
+                              onChange={() => toggleReportVisibleGraph(option.id)}
+                            />
+                            <span>
+                              <strong>{option.label}</strong>
+                              <small>{option.description}</small>
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
               </div>
             </div>
           </section>
@@ -2013,9 +2361,142 @@ export default function AdminDashboard() {
               </button>
             </div>
 
+            <div className={styles.todoFilterTopRow}>
+              <label className={styles.todoFilterField}>
+                <span>Show</span>
+                <select
+                  value={todoAssignmentFilter}
+                  onChange={(e) => setTodoAssignmentFilter(e.target.value as TodoAssignmentFilter)}
+                >
+                  <option value="all">All team todos</option>
+                  <option value="assignedToMe">Only assigned to me</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                className={styles.todoFiltersToggle}
+                onClick={() => setTodoFiltersExpanded((v) => !v)}
+                aria-expanded={todoFiltersExpanded}
+              >
+                More filters {advancedTodoFilterCount > 0 ? `(${advancedTodoFilterCount})` : ''}
+              </button>
+            </div>
+
+            <div
+              className={`${styles.todoFiltersPanel} ${
+                todoFiltersExpanded ? styles.todoFiltersPanelOpen : ''
+              }`}
+            >
+              <div className={styles.todoFilterBar}>
+                <label className={styles.todoFilterField}>
+                  <span>Search todos</span>
+                  <input
+                    type="search"
+                    value={todoSearchQuery}
+                    onChange={(e) => setTodoSearchQuery(e.target.value)}
+                    placeholder="Search title, description, assignee, category…"
+                  />
+                </label>
+                <label className={styles.todoFilterField}>
+                  <span>Quick view</span>
+                  <select
+                    value={todoQuickFilter}
+                    onChange={(e) => setTodoQuickFilter(e.target.value as TodoQuickFilter)}
+                  >
+                    <option value="none">None</option>
+                    <option value="myOpen">My open todos</option>
+                    <option value="myResolved">My resolved todos</option>
+                  </select>
+                </label>
+                <label className={styles.todoFilterField}>
+                  <span>Status</span>
+                  <select
+                    value={todoStatusFilter}
+                    onChange={(e) => setTodoStatusFilter(e.target.value as TodoStatusFilter)}
+                  >
+                    <option value="all">All statuses</option>
+                    {ADMIN_TODO_COLUMNS.map((col) => (
+                      <option key={col.status} value={col.status}>
+                        {col.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className={styles.todoFilterField}>
+                  <span>Category</span>
+                  <select
+                    value={todoCategoryFilter}
+                    onChange={(e) => setTodoCategoryFilter(e.target.value as TodoCategoryFilter)}
+                  >
+                    <option value="all">All categories</option>
+                    {ADMIN_TODO_CATEGORY_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className={styles.todoFilterField}>
+                  <span>Assignee</span>
+                  <select
+                    value={todoAssigneeFilter}
+                    onChange={(e) => setTodoAssigneeFilter(e.target.value)}
+                  >
+                    <option value="all">All assignees</option>
+                    {adminUsersForTodos.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {formatAdminName(u)}
+                        {currentUser?.id === u.id ? ' (you)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className={styles.todoFilterField}>
+                  <span>Updated from</span>
+                  <input
+                    type="date"
+                    value={todoUpdatedFrom}
+                    onChange={(e) => setTodoUpdatedFrom(e.target.value)}
+                  />
+                </label>
+                <label className={styles.todoFilterField}>
+                  <span>Updated to</span>
+                  <input
+                    type="date"
+                    value={todoUpdatedTo}
+                    onChange={(e) => setTodoUpdatedTo(e.target.value)}
+                  />
+                </label>
+                <div className={styles.todoFilterActions}>
+                  <button type="button" className={styles.smallBtn} onClick={resetTodoFilters}>
+                    Clear filters
+                  </button>
+                </div>
+              </div>
+            </div>
+            {activeTodoFilterChips.length > 0 ? (
+              <div className={styles.todoActiveFilters}>
+                {activeTodoFilterChips.map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    className={styles.todoFilterChip}
+                    onClick={chip.onClear}
+                    title="Remove this filter"
+                  >
+                    <span>{chip.label}</span>
+                    <span aria-hidden>×</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <p className={styles.todoFilterSummary}>
+              Showing {filteredAdminTodos.length} of {adminTodos.length} todos
+            </p>
+
             <div className={styles.kanbanBoardWrap}>
               {ADMIN_TODO_MAIN_COLUMNS.map((col) => {
-                const columnTodos = adminTodos.filter((t) => t.status === col.status);
+                const columnTodos = filteredAdminTodos.filter((t) => t.status === col.status);
                 const colSurface = KANBAN_COLUMN_SURFACE[col.status];
                 return (
                   <div
@@ -2032,10 +2513,12 @@ export default function AdminDashboard() {
                       {columnTodos.length === 0 ? (
                         <p className={styles.kanbanEmpty}>Drop cards here</p>
                       ) : (
-                        columnTodos.map((todo) => (
+                        columnTodos.map((todo) => {
+                          const assignedToCurrentUser = !!currentUser?.id && todo.assigneeId === currentUser.id;
+                          return (
                           <div
                             key={todo.id}
-                            className={styles.kanbanCardMinimal}
+                            className={`${styles.kanbanCardMinimal} ${assignedToCurrentUser ? styles.kanbanCardAssignedToMe : ''}`}
                             role="button"
                             tabIndex={0}
                             onClick={() => setTodoDetailId(todo.id)}
@@ -2061,12 +2544,18 @@ export default function AdminDashboard() {
                               <span className={styles.kanbanCardTitleMinimal}>
                                 {truncateKanbanTitle(todo.title)}
                               </span>
-                              <span className={styles.kanbanTodoCategory}>
-                                {formatAdminTodoCategory(normalizeAdminTodoCategory(todo.category))}
-                              </span>
+                              <div className={styles.kanbanCardFooter}>
+                                <span className={styles.kanbanTodoCategory}>
+                                  {formatAdminTodoCategory(normalizeAdminTodoCategory(todo.category))}
+                                </span>
+                                {assignedToCurrentUser ? (
+                                  <span className={styles.kanbanAssignedToMePill}>Assigned to you</span>
+                                ) : null}
+                              </div>
                             </div>
                           </div>
-                        ))
+                          );
+                        })
                       )}
                     </div>
                   </div>
@@ -2074,7 +2563,7 @@ export default function AdminDashboard() {
               })}
               {(() => {
                 const col = ADMIN_TODO_RESOLVED_COLUMN;
-                const columnTodos = adminTodos.filter((t) => t.status === col.status);
+                const columnTodos = filteredAdminTodos.filter((t) => t.status === col.status);
                 const colSurface = KANBAN_COLUMN_SURFACE[col.status];
                 return (
                   <div
@@ -2091,10 +2580,12 @@ export default function AdminDashboard() {
                         {columnTodos.length === 0 ? (
                           <p className={styles.kanbanEmpty}>Drop cards here</p>
                         ) : (
-                          columnTodos.map((todo) => (
+                          columnTodos.map((todo) => {
+                            const assignedToCurrentUser = !!currentUser?.id && todo.assigneeId === currentUser.id;
+                            return (
                             <div
                               key={todo.id}
-                              className={styles.kanbanCardMinimal}
+                              className={`${styles.kanbanCardMinimal} ${assignedToCurrentUser ? styles.kanbanCardAssignedToMe : ''}`}
                               role="button"
                               tabIndex={0}
                               onClick={() => setTodoDetailId(todo.id)}
@@ -2120,12 +2611,18 @@ export default function AdminDashboard() {
                                 <span className={styles.kanbanCardTitleMinimal}>
                                   {truncateKanbanTitle(todo.title)}
                                 </span>
-                                <span className={styles.kanbanTodoCategory}>
-                                  {formatAdminTodoCategory(normalizeAdminTodoCategory(todo.category))}
-                                </span>
+                                <div className={styles.kanbanCardFooter}>
+                                  <span className={styles.kanbanTodoCategory}>
+                                    {formatAdminTodoCategory(normalizeAdminTodoCategory(todo.category))}
+                                  </span>
+                                  {assignedToCurrentUser ? (
+                                    <span className={styles.kanbanAssignedToMePill}>Assigned to you</span>
+                                  ) : null}
+                                </div>
                               </div>
                             </div>
-                          ))
+                            );
+                          })
                         )}
                       </div>
                     </div>
@@ -2148,6 +2645,9 @@ export default function AdminDashboard() {
                   <p className={styles.todoDetailMeta}>
                     From <strong>{formatAdminName(detailTodo.assigner)}</strong>
                     {currentUser?.id === detailTodo.assignerId ? ' (you)' : ''}
+                    {' · '}
+                    Assigned to <strong>{formatAdminName(detailTodo.assignee)}</strong>
+                    {currentUser?.id === detailTodo.assigneeId ? ' (you)' : ''}
                     {' · '}
                     Last updated {new Date(detailTodo.updatedAt).toLocaleString()}
                   </p>

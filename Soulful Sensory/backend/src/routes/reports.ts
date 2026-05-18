@@ -15,9 +15,43 @@ import { normalizeClinicalStyle } from '../config/clinicalStyle';
 const router = Router();
 const prisma = new PrismaClient();
 
+const REPORT_VISIBLE_GRAPH_IDS = [
+  'quadrantHeatmap',
+  'radarProfile',
+  'seekingAvoidanceBars',
+  'stackedCategoryDistribution',
+  'mentalHealthComparison',
+  'interpretationDistribution',
+  'sensoryMentalHealthScatter',
+  'severityMatrixBubble',
+  'triggerPareto',
+  'profileCards',
+  'iconSummaryStrip',
+  'bodyMap',
+  'timeSensoryHeatmap',
+  'prePostIntervention',
+  'sensoryTrendLines',
+] as const;
+
 async function getClinicalStyleSetting() {
   const row = await prisma.systemSettings.findUnique({ where: { key: 'clinical_style' } });
   return normalizeClinicalStyle(row?.value);
+}
+
+async function getReportVisibleGraphsSetting() {
+  const row = await prisma.systemSettings.findUnique({ where: { key: 'report_visible_graphs' } });
+  if (!row?.value) return [...REPORT_VISIBLE_GRAPH_IDS];
+  try {
+    const parsed = JSON.parse(row.value) as unknown;
+    if (!Array.isArray(parsed)) return [...REPORT_VISIBLE_GRAPH_IDS];
+    const valid = parsed.filter(
+      (id): id is (typeof REPORT_VISIBLE_GRAPH_IDS)[number] =>
+        typeof id === 'string' && REPORT_VISIBLE_GRAPH_IDS.includes(id as (typeof REPORT_VISIBLE_GRAPH_IDS)[number])
+    );
+    return valid.length > 0 ? valid : [...REPORT_VISIBLE_GRAPH_IDS];
+  } catch {
+    return [...REPORT_VISIBLE_GRAPH_IDS];
+  }
 }
 
 function parseStandardizedResponsesJson(raw: string | null): Record<string, Record<string, number>> | null {
@@ -170,6 +204,7 @@ router.get('/preview', authenticate, requireRole(Role.ADMIN), async (req, res) =
   const list = assessments.length > 0 ? assessments : ['sensory', 'sentiment'];
   const { scores, sentimentScores, additionalScores } = buildSampleReportData(list);
   const clinicalStyle = await getClinicalStyleSetting();
+  const reportVisibleGraphs = await getReportVisibleGraphsSetting();
   const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores, clinicalStyle);
   const responseEvidence = buildSampleResponseEvidence(list);
   const sampleStd = buildSampleStandardizedResponses(list);
@@ -196,6 +231,7 @@ router.get('/preview', authenticate, requireRole(Role.ADMIN), async (req, res) =
     questionnaireCompletedAt: null,
     responseEvidence,
     integrationInsights,
+    reportVisibleGraphs,
     auditMeta: {
       questionnaireSchemaVersion: QUESTIONNAIRE_SCHEMA_VERSION,
       apiVersion: process.env.npm_package_version || '1.0.0',
@@ -215,6 +251,7 @@ router.get('/preview/pdf', authenticate, requireRole(Role.ADMIN), async (req, re
   const list = assessments.length > 0 ? assessments : ['sensory', 'sentiment'];
   const { scores, sentimentScores, additionalScores } = buildSampleReportData(list);
   const clinicalStyle = await getClinicalStyleSetting();
+  const reportVisibleGraphs = await getReportVisibleGraphsSetting();
   const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores, clinicalStyle);
   const sampleStd = buildSampleStandardizedResponses(list);
   const integrationInsights = await gatherReportIntegrationInsights({
@@ -474,6 +511,7 @@ router.get('/:id', authenticate, async (req, res) => {
     : null;
 
   const clinicalStyle = await getClinicalStyleSetting();
+  const reportVisibleGraphs = await getReportVisibleGraphsSetting();
   const recommendations = generateReportRecommendations(
     scores,
     sentimentScores,
@@ -529,6 +567,7 @@ router.get('/:id', authenticate, async (req, res) => {
     questionnaireCompletedAt: questionnaireResponse?.completedAt?.toISOString() ?? null,
     responseEvidence,
     integrationInsights,
+    reportVisibleGraphs,
     auditMeta,
   });
 });

@@ -130,6 +130,71 @@ router.get('/my-questionnaires', authenticate, async (req, res) => {
   });
 });
 
+router.post('/my-questionnaires/:accessCodeId/start', authenticate, async (req, res) => {
+  if (req.user!.role !== Role.PATIENT) {
+    return res.status(403).json({ error: 'Only patients can start questionnaires' });
+  }
+
+  const accessCode = await prisma.accessCode.findFirst({
+    where: {
+      id: req.params.accessCodeId,
+      userId: req.user!.userId,
+    },
+  });
+
+  if (!accessCode) {
+    return res.status(404).json({ error: 'Assigned questionnaire not found' });
+  }
+
+  if (accessCode.expiresAt && accessCode.expiresAt < new Date()) {
+    return res.status(400).json({ error: 'Questionnaire access has expired' });
+  }
+
+  const inProgress = await prisma.questionnaireResponse.findFirst({
+    where: {
+      accessCodeId: accessCode.id,
+      userId: req.user!.userId,
+      completedAt: null,
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  if (inProgress) {
+    return res.json({
+      success: true,
+      questionnaireResponseId: inProgress.id,
+      completed: false,
+    });
+  }
+
+  const assessments = accessCode.assessmentsJson
+    ? parseAssessmentsJson(accessCode.assessmentsJson)
+    : await prisma.systemSettings
+        .findUnique({ where: { key: 'default_assessments' } })
+        .then((s) => parseAssessmentsJson(s?.value ?? null));
+
+  const orderMode = await prisma.systemSettings
+    .findUnique({ where: { key: 'questionnaire_order' } })
+    .then((s) => (s?.value === 'random' ? 'random' : 'specific'));
+
+  const sectionOrder = buildSectionOrder(assessments, orderMode);
+
+  const response = await prisma.questionnaireResponse.create({
+    data: {
+      userId: req.user!.userId,
+      accessCodeId: accessCode.id,
+      assessmentsJson: JSON.stringify(assessments),
+      sectionOrderJson: JSON.stringify(sectionOrder),
+    },
+  });
+
+  return res.json({
+    success: true,
+    questionnaireResponseId: response.id,
+    completed: false,
+  });
+});
+
 router.post('/generate', authenticate, requireRole(Role.ADMIN), async (req, res) => {
   const { count = 1, expiresAt, assessments } = req.body;
   const assessmentsList = Array.isArray(assessments) && assessments.length > 0
