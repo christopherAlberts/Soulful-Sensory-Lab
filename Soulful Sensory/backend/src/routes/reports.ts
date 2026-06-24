@@ -11,6 +11,7 @@ import { ASSESSMENT_IDS, parseAssessmentsJson } from '../config/assessments';
 import { batteryFingerprint, QUESTIONNAIRE_SCHEMA_VERSION } from '../config/reportAudit';
 import { buildReportResponseEvidence, buildSampleResponseEvidence } from '../services/reportEvidence';
 import { normalizeClinicalStyle } from '../config/clinicalStyle';
+import { computeAdminReportPreview } from '../services/adminReportPreviewCompute';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -202,42 +203,16 @@ router.get('/preview', authenticate, requireRole(Role.ADMIN), async (req, res) =
     : ['sensory', 'sentiment'];
 
   const list = assessments.length > 0 ? assessments : ['sensory', 'sentiment'];
-  const { scores, sentimentScores, additionalScores } = buildSampleReportData(list);
-  const clinicalStyle = await getClinicalStyleSetting();
-  const reportVisibleGraphs = await getReportVisibleGraphsSetting();
-  const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores, clinicalStyle);
-  const responseEvidence = buildSampleResponseEvidence(list);
-  const sampleStd = buildSampleStandardizedResponses(list);
-  const integrationInsights = await gatherReportIntegrationInsights({
-    scores,
-    sentimentScores,
-    additionalScores,
-    recommendations,
-    standardizedResponses: sampleStd,
-    assessmentsIncluded: list,
+  const payload = await computeAdminReportPreview(prisma, {
+    assessments: list,
+    randomize: true,
   });
+  const reportVisibleGraphs = await getReportVisibleGraphsSetting();
 
   res.setHeader('Cache-Control', 'private, no-store');
   res.json({
-    patientName: 'Sample Patient (Preview)',
-    createdAt: new Date().toISOString(),
-    scores,
-    sentimentScores,
-    additionalScores,
-    recommendations,
-    therapistNotes: [],
-    followUpResponses: [],
-    assessmentsIncluded: list,
-    questionnaireCompletedAt: null,
-    responseEvidence,
-    integrationInsights,
+    ...payload,
     reportVisibleGraphs,
-    auditMeta: {
-      questionnaireSchemaVersion: QUESTIONNAIRE_SCHEMA_VERSION,
-      apiVersion: process.env.npm_package_version || '1.0.0',
-      batteryFingerprint: batteryFingerprint(list),
-      questionnaireResponseId: 'preview',
-    },
   });
 });
 

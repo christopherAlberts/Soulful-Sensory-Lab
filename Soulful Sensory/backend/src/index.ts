@@ -21,7 +21,6 @@ import { buildSampleReportData, buildSampleStandardizedResponses } from './servi
 import { gatherReportIntegrationInsights } from './services/integrations/gatherReportIntegrations';
 import { generateReportRecommendations } from './services/reportRecommendations';
 import { ASSESSMENT_IDS } from './config/assessments';
-import { buildSampleResponseEvidence } from './services/reportEvidence';
 import { PrismaClient } from '@prisma/client';
 import { normalizeClinicalStyle } from './config/clinicalStyle';
 import {
@@ -118,35 +117,15 @@ app.get('/api/report-preview', authenticate, requireRole(Role.ADMIN), async (req
     : ['sensory', 'sentiment'];
 
   const list = assessments.length > 0 ? assessments : ['sensory', 'sentiment'];
-  const { scores, sentimentScores, additionalScores } = buildSampleReportData(list);
-  const clinicalStyle = await getClinicalStyleSetting();
-  const reportVisibleGraphs = await getReportVisibleGraphsSetting();
-  const recommendations = generateReportRecommendations(scores, sentimentScores, additionalScores, clinicalStyle);
-  const responseEvidence = buildSampleResponseEvidence(list);
-  const sampleStd = buildSampleStandardizedResponses(list);
-  const integrationInsights = await gatherReportIntegrationInsights({
-    scores,
-    sentimentScores,
-    additionalScores,
-    recommendations,
-    standardizedResponses: sampleStd,
-    assessmentsIncluded: list,
+  const payload = await computeAdminReportPreview(prisma, {
+    assessments: list,
+    randomize: true,
   });
+  const reportVisibleGraphs = await getReportVisibleGraphsSetting();
 
   res.setHeader('Cache-Control', 'private, no-store');
   res.json({
-    patientName: 'Sample Patient (Preview)',
-    createdAt: new Date().toISOString(),
-    scores,
-    sentimentScores,
-    additionalScores,
-    recommendations,
-    therapistNotes: [],
-    followUpResponses: [],
-    assessmentsIncluded: list,
-    questionnaireCompletedAt: null,
-    responseEvidence,
-    integrationInsights,
+    ...payload,
     reportVisibleGraphs,
   });
 });
